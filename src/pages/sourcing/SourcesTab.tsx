@@ -1,7 +1,7 @@
 // Sources: add, edit, rename and merge where you buy; register names typed on lots; assign a
 // source to records that have none. Every change is explicit and listed in the change log.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GitMerge, Pencil, Plus, Trash2 } from 'lucide-react';
 import { createSource, deleteSource, guessSourceType, mergeSources, assignSource, similarSources, SOURCE_TYPE_LABELS, SOURCE_TYPES, updateSource } from '../../domain/sourcing';
@@ -160,7 +160,9 @@ function SourceDialog({ source, prefill, open, onClose }: { source: Source | nul
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  useEffect(() => {
+  // Reset before the form is painted (a layout effect): it never shows the last form's values, and
+  // nothing typed straight after opening is overwritten.
+  useLayoutEffect(() => {
     if (!open) return;
     setName(source?.name ?? prefill?.name ?? '');
     setType(source?.type ?? prefill?.type ?? 'other');

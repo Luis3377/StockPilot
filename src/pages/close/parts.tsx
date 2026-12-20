@@ -1,7 +1,7 @@
 // Shared pieces for Monthly Close: state badges, basis tags, the month picker and the dialogs
 // for checklist decisions, finalizing and reopening a month.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import type { AppData, CloseStepKey } from '../../domain/types';
 import { closeMonth, decideStep, reopenMonth } from '../../domain/close';
 import { isDomainError } from '../../domain/errors';
@@ -133,7 +133,9 @@ export function FinalizeDialog({ list, open, onClose }: { list: Checklist; open:
   const [ack, setAck] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
-  useEffect(() => {
+  // Reset before the form is painted (a layout effect): it never shows the last form's values, and
+  // nothing typed straight after opening is overwritten.
+  useLayoutEffect(() => {
     if (open) {
       setAck(false);
       setNote('');
@@ -205,7 +207,7 @@ export function ReopenDialog({ month, open, onClose }: { month: string; open: bo
   const finalizedYear = useAppState((s) => currentReview(s.data, month.slice(0, 4)));
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       setReason('');
       setError('');

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import { addItem, itemInputErrors, updateItem, type ItemInput } from '../../domain/actions';
 import { lotForItem } from '../../domain/lots';
@@ -134,7 +134,9 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
   };
   const [source, setSource] = useState<SourceDraft>(sourceDraft);
 
-  useEffect(() => {
+  // Reset before the form is painted (a layout effect): it never shows the last form's values, and
+  // nothing typed straight after opening is overwritten.
+  useLayoutEffect(() => {
     if (open) {
       setSource(sourceDraft());
       setForm(initialState(item, settings.defaultLowStockThreshold));

@@ -1,5 +1,5 @@
 import { isDomainError } from '../../domain/errors';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { CheckCircle2, FileUp, AlertTriangle, Download } from 'lucide-react';
 import { applyInventoryImport, importTemplateCsv, previewInventoryImport, type DuplicateHandling, type ImportPreview } from '../../csv/inventoryImport';
 import { PRACTICE_DATA_LOCK, PracticeLockError, store, useAppState } from '../../data/store';
@@ -20,7 +20,9 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [handling, setHandling] = useState<DuplicateHandling>('skip');
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Reset before the form is painted (a layout effect): it never shows the last form's values, and
+  // nothing typed straight after opening is overwritten.
+  useLayoutEffect(() => {
     if (open) {
       setFileName('');
       setText(null);

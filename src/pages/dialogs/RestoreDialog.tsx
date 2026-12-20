@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FileUp } from 'lucide-react';
 import { parseBackup, type ParsedBackup } from '../../data/backup';
 import { PRACTICE_DATA_LOCK, store, useAppState } from '../../data/store';
@@ -22,7 +22,9 @@ export function RestoreDialog({ open, onClose, onRestored }: { open: boolean; on
   const [withSettings, setWithSettings] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // Reset before the form is painted (a layout effect): it never shows the last form's values, and
+  // nothing typed straight after opening is overwritten.
+  useLayoutEffect(() => {
     if (open) {
       setBackup(null);
       setError(null);
