@@ -50,6 +50,9 @@ recommendations are in `docs/INTEGRATION_PLAN.md` and `docs/BETA_PLAN.md`.
 3. **Go-ahead to land the PR stack top-down** (#16 → #15 → … → #2; deploys nothing), then **when**
    to merge #1 and approve the one deploy.
 4. **Feedback channel** for testers (a form or an email address) for `docs/BETA_TESTER_GUIDE.md`.
+5. Optional: **version guard** before going live on the main site (stops an Oct 28 tab left open
+   from saving over new records, and makes a rollback fail safely; can't be undone). See
+   `docs/INTEGRATION_PLAN.md`, "Data compatibility". Not needed for a separate beta site.
 
 **Important for any release:** never roll back the live site to the Oct 28 version once users
 have the new one. The old code would delete the new kinds of records on its next save.

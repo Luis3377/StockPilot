@@ -33,7 +33,7 @@ Plan: `docs/BETA_PLAN.md`; testers get `docs/BETA_TESTER_GUIDE.md`.
 | 2.1 | Hosting: live site vs. separate beta site | **(owner)**, see the integration plan |
 | 2.2 | Feedback channel (form or email) | **(owner)** |
 | 2.3 | "Copy diagnostics" in Settings: app version, browser, mode, record counts (no record contents), to paste into a report | Small; makes reports actionable |
-| 2.4 | "A new version is available, reload" notice, plus a warning when two versions are open in two tabs | Prevents the old-tab overwrite described in the integration plan |
+| 2.4 | "A new version is available, reload" notice, plus a warning when two versions are open in two tabs | Prevents the old-tab overwrite described in the integration plan between future versions. A tab still on the Oct 28 version can't be warned (its code can't change); only the optional version guard in the integration plan covers that |
 | 2.5 | Backup reminders tuned from what testers do (how many back up unprompted?) | Data safety |
 | 2.6 | Fix S1/S2 findings within days; batch S3/S4 | Triage rules in the beta plan |
 

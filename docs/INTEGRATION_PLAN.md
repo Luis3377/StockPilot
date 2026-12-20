@@ -32,6 +32,16 @@ or deployed. Written 2026-12-20._
    feature hidden, never `281d57b`.
 2. Tell users before the update: download a backup, and close other StockPilot tabs (or reload
    them) after updating. An in-app "update available" check could do this later (see ROADMAP).
+   - **Optional "version guard" (owner decision, not built).** The new code could open the
+     database as version 2 (no data changed, only the version number). Then: (a) while an old
+     tab is open, a new tab can't open the database, so the two can never run side by side;
+     (b) the old code can no longer open the database at all, so a mistaken rollback fails
+     safely instead of deleting records. Costs: it can't be undone; a new tab blocked by an old
+     one needs its own "close your other StockPilot tabs" screen (today any open failure falls
+     back to an unsaved in-memory session whose warning blames private browsing); and a
+     rollback would leave users unable to open their data until it's fixed forward. Worth it if
+     the live site has real users who might keep a tab open across the update; not needed for a
+     separate beta site.
 3. Before going live, run the **upgrade test** in "Pre-flight" below on real old data.
 
 ## Recommended approach: land the stack top-down, gate the single deploy
@@ -106,3 +116,5 @@ apply before anything goes live.
 3. **Go-ahead** to open #16 and run the top-down merges (Steps 2–3). These deploy nothing, but they
    merge into the PR branches you own, so they wait for your OK.
 4. **When to go live** (Step 4 approval), after the pre-flight results.
+5. Optional: **build the version guard** ("Data compatibility", consequence 2) before going live
+   on the main site? Recommended only if the live site has real users; not needed for option B.
