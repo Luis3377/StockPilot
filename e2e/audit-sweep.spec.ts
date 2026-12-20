@@ -172,6 +172,28 @@ test('dark mode: every screen with a full sample business passes the same checks
   report(info, 'dark', await sweep(page, info, 'dark', screensFor(backup), { salesOn: true }));
 });
 
+test('demo mode: every screen with the demo data passes the same checks, in both themes', async ({ page }, info) => {
+  // The demo shows lots, Max Bid plans, sources and planning (SP-009): sweep it like real data.
+  test.setTimeout(300_000);
+  await onboard(page, 'Reseller', true);
+  const data = await page.evaluate(
+    () =>
+      new Promise<unknown>((resolve, reject) => {
+        const open = indexedDB.open('stockpilot');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction('kv').objectStore('kv').get('data:demo');
+          get.onsuccess = () => resolve(get.result);
+          get.onerror = () => reject(get.error);
+        };
+      }),
+  );
+  const screens = screensFor({ data } as BackupFile);
+  report(info, 'demo', await sweep(page, info, 'demo', screens, { salesOn: true }));
+  await page.emulateMedia({ colorScheme: 'dark' });
+  report(info, 'demo-dark', await sweep(page, info, 'demo-dark', screens, { salesOn: true }));
+});
+
 // The Demo and Practice banners sit on every screen while they're on, in white text on the demo
 // colour: check them in both themes (the sweeps above use your own records, so they never show).
 for (const scheme of ['light', 'dark'] as const) {

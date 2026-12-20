@@ -2,8 +2,12 @@
 // the demo never mixes with (or overwrites) the user's real records.
 
 import { addItem, completeCount, recordSale, setCount, startCount, upsertSnapshot, type ItemInput } from '../domain/actions';
+import { createBidPlan, defaultAssumptions, lotPrefillFromPlan, recordBidPurchase } from '../domain/bids';
 import { addDays, todayISO } from '../domain/dates';
+import { createLot } from '../domain/lots';
 import { roundMoney } from '../domain/money';
+import { addEntry, setTaxPercent } from '../domain/planning';
+import { addTimeEntry, assignSource, createSession, resolveSource } from '../domain/sourcing';
 import { emptyData, type AppData, type ValueSnapshot } from '../domain/types';
 
 interface DemoItem extends ItemInput {
@@ -81,6 +85,111 @@ function iso(date: string): Date {
   return new Date(`${date}T15:00:00`);
 }
 
+function sell(data: AppData, itemId: string, qty: number, price: number, saleDate: string, platform: string, fees = 0, shipping = 0): AppData {
+  return recordSale(data, { itemId, quantity: qty, salePrice: price, priceMode: 'per_unit', platform, fees, shipping, otherExpenses: 0, saleDate }, { now: iso(saleDate) }).data;
+}
+
+/** Items made from a lot carry the sample note too, so they're never labelled as added by you. */
+function markSample(data: AppData, ids: string[]): AppData {
+  const set = new Set(ids);
+  return { ...data, items: data.items.map((i) => (set.has(i.id) ? { ...i, notes: i.notes ? `${SAMPLE_NOTE} ${i.notes}` : SAMPLE_NOTE } : i)) };
+}
+
+/**
+ * The signature features, so the demo shows more than a list: a bulk lot split by value, a Max Bid
+ * plan and a plan that was bought (Predicted vs. actual), sources with a sourcing trip and logged
+ * time, and a tax reserve. Monthly Close and eBay payouts are left for you to try: a closed month
+ * would lock the demo's older sales, and payout reports have to be your own.
+ */
+function addShowcase(input: AppData, today: string): AppData {
+  let data = input;
+  const day = (n: number) => addDays(today, -n);
+  const named = (prefix: string) => data.items.find((i) => i.name.startsWith(prefix))!;
+
+  // A bulk lot from an estate sale, split by estimated resale value, partly sold.
+  const lot = createLot(
+    data,
+    {
+      name: 'Estate sale box — retro games',
+      purchasePrice: 120,
+      extraCosts: [{ label: 'Buyer’s premium', amount: 12 }, { label: 'Gas', amount: 8 }],
+      purchaseDate: day(65),
+      source: '',
+      notes: SAMPLE_NOTE,
+      method: 'relative_value',
+      lines: [
+        { name: 'Game Boy Color — Teal', quantity: 1, estimatedUnitValue: 90, category: 'Video Games' },
+        { name: 'Super Mario World (SNES, cart only)', quantity: 2, estimatedUnitValue: 35, category: 'Video Games' },
+        { name: 'N64 controller — Grey', quantity: 3, estimatedUnitValue: 25, category: 'Video Games' },
+      ],
+    },
+    { now: iso(day(65)) },
+  );
+  data = markSample(lot.data, lot.items.map((i) => i.id));
+  data = sell(data, lot.items[0].id, 1, 95, day(50), 'eBay', 12.6, 8.4);
+  data = sell(data, lot.items[2].id, 2, 24, day(28), 'Facebook Marketplace');
+
+  // Max Bid: a plan for an upcoming auction, and a pallet that was bought (Predicted vs. actual).
+  data = createBidPlan(
+    data,
+    {
+      name: 'Storage unit #214 — Tuesday auction',
+      description: 'Sample plan. Furniture and boxes, photos only.',
+      kind: 'storage_unit',
+      assumptions: { ...defaultAssumptions(), totalResaleValue: 1500, targetRoiPct: 80, buyerPremiumPct: 10, salesTaxPct: 7, budget: 600, plannedBid: 450 },
+    },
+    { now: iso(day(2)) },
+  ).data;
+  const planned = createBidPlan(
+    data,
+    {
+      name: 'Electronics returns pallet',
+      description: 'Sample plan. Manifested returns pallet.',
+      kind: 'pallet',
+      assumptions: {
+        ...defaultAssumptions(),
+        valueMode: 'items',
+        targetRoiPct: 60,
+        items: [
+          { id: 'demo-speaker', name: 'Bluetooth speaker', quantity: 4, unitValue: 45, category: 'Electronics', condition: 'Open box', notes: '', aiFields: [] },
+          { id: 'demo-headphones', name: 'Noise-cancelling headphones', quantity: 2, unitValue: 120, category: 'Electronics', condition: 'Open box', notes: '', aiFields: [] },
+        ],
+      },
+    },
+    { now: iso(day(58)) },
+  );
+  data = planned.data;
+  const prefill = lotPrefillFromPlan(planned.plan, 175, day(55));
+  const bought = recordBidPurchase(data, planned.plan.id, prefill.input, prefill.lineBidItemIds, { now: iso(day(55)) });
+  data = markSample(bought.data, bought.items.map((i) => i.id));
+  data = sell(data, bought.items[0].id, 2, 42, day(40), 'eBay', 10.92, 16);
+  data = sell(data, bought.items[1].id, 1, 135, day(18), 'eBay', 17.55, 9.8);
+
+  // Where things came from: a thrift store (with a sourcing trip) and the estate sale.
+  const thrift = resolveSource(data, 'Goodwill — Main St', 'thrift', { now: iso(day(130)) });
+  data = thrift.data;
+  for (const prefix of ['Vintage Levi', 'Carhartt Detroit', 'Patagonia Synchilla', 'Grateful Dead']) {
+    data = assignSource(data, 'item', named(prefix).id, thrift.sourceId, { now: iso(day(130)) }, { newRecord: true });
+  }
+  const estate = resolveSource(data, 'Maple Ave estate sale', 'estate_sale', { now: iso(day(65)) });
+  data = assignSource(estate.data, 'lot', lot.lot.id, estate.sourceId, { now: iso(day(65)) }, { newRecord: true });
+  const trip = createSession(
+    data,
+    { name: 'Saturday thrift run', date: day(100), sourceIds: [thrift.sourceId!], notes: SAMPLE_NOTE, expenses: [{ label: 'Gas', amount: 14.5, kind: 'operating' }], split: null },
+    { now: iso(day(100)) },
+  );
+  data = trip.data;
+  data = addTimeEntry(data, { date: day(100), minutes: 150, activity: 'sourcing', links: [{ kind: 'session', id: trip.session.id, sharePct: null }], split: 'equal' }, { now: iso(day(100)) }).data;
+  data = addTimeEntry(data, { date: day(65), minutes: 90, activity: 'sourcing', links: [{ kind: 'source', id: estate.sourceId!, sharePct: null }], split: 'equal' }, { now: iso(day(65)) }).data;
+  data = addTimeEntry(data, { date: day(20), minutes: 45, activity: 'listing', links: [], split: 'equal' }, { now: iso(day(20)) }).data;
+
+  // Financial Planning: a 25% tax set-aside with one deposit.
+  data = setTaxPercent(data, 25, { now: iso(day(3)) });
+  const tax = data.planning.categories.find((c) => c.kind === 'tax');
+  if (tax) data = addEntry(data, { categoryId: tax.id, date: day(3), kind: 'deposit', amount: 150, note: 'Sample deposit.' }, {}, { now: iso(day(3)) }).data;
+  return data;
+}
+
 /** Builds the full demo dataset relative to `today` so dates always look recent. */
 export function buildDemoData(today: string = todayISO()): AppData {
   let data = emptyData();
@@ -110,6 +219,8 @@ export function buildDemoData(today: string = todayISO()): AppData {
       ).data;
     }
   }
+
+  data = addShowcase(data, today);
 
   // A completed Count Check from two weeks ago with one approved shortage.
   const countDay = iso(addDays(today, -14));
