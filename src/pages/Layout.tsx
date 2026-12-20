@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
 import { ScreenError, ScreenLoading } from './ErrorScreens';
 import { UpdateBanner } from './UpdateBanner';
+import { useBackup } from '../lib/useBackup';
 import { CHANNEL } from '../lib/buildInfo';
 import {
   AlertTriangle,
@@ -270,13 +271,7 @@ function ResumeTour() {
 function StorageWarnings() {
   const storageKind = useAppState((s) => s.storageKind);
   const saveError = useAppState((s) => s.saveError);
-  if (saveError) {
-    return (
-      <div className="flex items-center justify-center gap-2 bg-bad px-4 py-2 text-sm text-white" role="alert">
-        <AlertTriangle className="size-4 shrink-0" /> Your latest change couldn’t be saved ({saveError}). Free up device storage, then try again.
-      </div>
-    );
-  }
+  if (saveError) return <SaveErrorBar message={saveError} />;
   if (storageKind === 'memory') {
     return (
       <div className="flex items-center justify-center gap-2 bg-warn px-4 py-2 text-sm text-black" role="alert">
@@ -285,6 +280,38 @@ function StorageWarnings() {
     );
   }
   return null;
+}
+
+/**
+ * A change couldn't be written to storage (usually the device is full). The records on screen are
+ * still in memory: save them again, or download a backup, before closing the tab.
+ */
+function SaveErrorBar({ message }: { message: string }) {
+  const toast = useToast();
+  const { backup, busy } = useBackup();
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    const ok = await store.retrySave();
+    setRetrying(false);
+    if (ok) toast.success('Saved. Everything on screen is stored again.');
+  };
+  const btn = 'shrink-0 rounded-lg px-2.5 py-1 font-medium ring-1 ring-white hover:bg-black/20 disabled:opacity-70';
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-bad px-4 py-2 text-sm text-white" role="alert" data-testid="save-error">
+      <span className="flex items-center gap-2">
+        <AlertTriangle className="size-4 shrink-0" aria-hidden /> Your latest change couldn’t be saved ({message}). Free up device storage, then save again. Until then, don’t close this tab.
+      </span>
+      <span className="flex gap-2">
+        <button type="button" className={btn} onClick={() => void retry()} disabled={retrying}>
+          Save again
+        </button>
+        <button type="button" className={btn} onClick={() => void backup()} disabled={busy || store.practicing}>
+          Download a backup
+        </button>
+      </span>
+    </div>
+  );
 }
 
 export function Layout() {

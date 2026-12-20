@@ -129,7 +129,8 @@ async function sweep(page: Page, info: TestInfo, label: string, screens: Screen[
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 1) problems.push({ screen: s.name, kind: 'overflow', detail: `${overflow}px sideways scroll` });
-    const { violations } = await new AxeBuilder({ page }).exclude('.animate-toast-in').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    // WCAG 2.2 AA (adds e.g. 24 px minimum tap targets) on top of 2.1 AA.
+    const { violations } = await new AxeBuilder({ page }).exclude('.animate-toast-in').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     for (const v of violations)
       problems.push({ screen: s.name, kind: `axe:${v.id}`, detail: `${v.help} — ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}` });
     await page.screenshot({ path: `${info.project.outputDir}/sweep/${info.project.name}/${label}/${s.name}.png`, fullPage: true });
@@ -162,6 +163,18 @@ for (const [label, mode] of MODES) {
     report(info, `${mode}-empty`, await sweep(page, info, `${mode}-empty`, [...EMPTY_SCREENS, ...MISSING_SCREENS], { salesOn: mode !== 'collector' }));
   });
 }
+
+test.describe('small phone (320 px wide)', () => {
+  // The narrowest screen we support (e.g. iPhone SE 1st gen, small Androids): no sideways scroll.
+  test.use({ viewport: { width: 320, height: 568 } });
+  test('every screen with a full sample business passes the same checks', async ({ page }, info) => {
+    test.skip(info.project.name !== 'mobile', 'one phone-sized run is enough');
+    test.setTimeout(240_000);
+    const backup = sampleBusinessBackup(undefined, 'business');
+    await restore(page, backup);
+    report(info, 'phone-320', await sweep(page, info, 'phone-320', screensFor(backup), { salesOn: true }));
+  });
+});
 
 test('dark mode: every screen with a full sample business passes the same checks', async ({ page }, info) => {
   test.setTimeout(240_000);

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { addItem, nav, onboard } from './helpers';
+import { addItem, nav, onboard, reloadWhenSaved, saved } from './helpers';
 import { sampleBusinessBackup } from './fixtures/sampleBusiness';
 import { BETA_FEEDBACK_URL, BETA_PORT } from '../playwright.config';
 
@@ -142,6 +142,12 @@ test.describe('beta build', () => {
   test.use({ baseURL: `http://localhost:${BETA_PORT}/` });
 
   test('is labeled Beta, links to the feedback form, and has no AI scanner', async ({ page }) => {
+    await page.goto('./');
+    const note = page.getByTestId('onboarding-beta-note');
+    await expect(note).toContainText('This beta site keeps its own records, separate from the main StockPilot site');
+    await expect(note).toContainText('Settings → Feedback & problems');
+    const { violations } = await new AxeBuilder({ page }).withTags(AA).analyze();
+    expect(violations).toEqual([]);
     await onboard(page);
     await expect(page.getByTestId('beta-badge').filter({ visible: true })).toHaveText('Beta');
     await nav(page, 'Settings');
@@ -156,10 +162,42 @@ test.describe('beta build', () => {
 });
 
 test('the production build has no Beta label and no feedback link', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByTestId('onboarding-beta-note')).toHaveCount(0);
   await onboard(page);
   await nav(page, 'Settings');
   await expect(page.getByTestId('beta-badge')).toHaveCount(0);
   await expect(page.getByTestId('app-version')).toContainText('Early prototype');
   await expect(page.getByTestId('feedback-link')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Reporting a problem' })).toBeVisible();
+});
+
+test('when a change can’t be saved (device full), "Save again" stores it once there’s room', async ({ page }) => {
+  await onboard(page);
+  await addItem(page, { name: 'Oak stool', quantity: 1, cost: '8', asking: '30' });
+  await saved(page);
+  // Make every write fail, as a full device does.
+  await page.evaluate(() => {
+    const w = window as unknown as { __put: typeof IDBObjectStore.prototype.put };
+    w.__put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function () {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    };
+  });
+  await addItem(page, { name: 'Pine shelf', quantity: 1, cost: '5', asking: '20' });
+  const bar = page.getByTestId('save-error');
+  await expect(bar).toContainText('Your latest change couldn’t be saved (The quota has been exceeded.)');
+  await expect(bar).toContainText('don’t close this tab');
+  // Room again: save what's on screen.
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = (window as unknown as { __put: typeof IDBObjectStore.prototype.put }).__put;
+  });
+  await bar.getByRole('button', { name: 'Save again' }).click();
+  await expect(toast(page, 'Saved. Everything on screen is stored again.')).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await reloadWhenSaved(page);
+  await nav(page, 'Inventory');
+  await expect(page.getByText('Pine shelf').first()).toBeVisible();
+  await expect(page.getByText('Oak stool').first()).toBeVisible();
 });

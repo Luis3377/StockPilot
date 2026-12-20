@@ -232,6 +232,16 @@ export class AppStore {
     return result;
   }
 
+  /** After a failed save: writes the records and settings shown now again (they're still in memory). */
+  async retrySave(): Promise<boolean> {
+    const { dataset, data, settings } = this.state;
+    await this.persist(async () => {
+      await this.storage.putData(dataset, data);
+      await this.storage.putSettings(settings);
+    }, 'data');
+    return this.state.saveError === null;
+  }
+
   /** Like commit, for actions that just return the new data. */
   update(action: (data: AppData) => AppData): void {
     this.commit((d) => ({ data: action(d) }));

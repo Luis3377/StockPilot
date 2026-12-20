@@ -23,6 +23,12 @@ All notable user-visible changes to StockPilot. Format follows
   back (damaged records, missing photos) before you confirm.
 - **Download a backup** from the full-page error screen, so records can be saved even when the app
   won't open.
+- **"Save again" and "Download a backup"** on the bar that appears when a change couldn't be saved
+  (e.g. the device is full): the records on screen are still in memory, so nothing is lost if
+  you save again or back up before closing the tab.
+- **Beta welcome note** on the first onboarding step of the beta build: the beta site keeps its own
+  records, and where to send feedback.
+- `scripts/perf/first-load.mjs`: first-screen timing on throttled phone profiles.
 - **Private beta build** (`npm run build:beta`): a "Beta" label, a "Send feedback" link when a form
   is configured, and the AI scanner refused at build time.
 - Project documentation for continued development: `CLAUDE.md`, `PROJECT_STATUS.md`,
