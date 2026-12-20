@@ -38,21 +38,30 @@ All nine phases have a first complete pass. What's left needs the owner, or is o
 3. Optional, from `ROADMAP.md` stage 2: "Copy diagnostics" in Settings, a "new version available"
    notice, more code splitting (assistant panel, charts).
 
+## Owner decisions (2026-12-20)
+
+1. **Beta hosting:** a separate, access-restricted beta site on its own hostname (so its browser
+   storage is separate). Production stays unchanged.
+2. **Deploy gate:** approved. Claude prepares it; the owner applies the settings that need their
+   own GitHub/Cloudflare login (see `docs/DEPLOYMENT.md`).
+3. **PRs:** Claude may open PR #16 and prepare integration. **No merging of existing PRs and no
+   deploys** until the owner explicitly authorizes them.
+4. **Feedback:** a structured, private feedback form. Prepare questions, process and tester
+   instructions; **don't publish it yet**.
+5. **Version guard:** wanted before production. Develop and test it on an isolated branch with
+   disposable test data only; no irreversible database change in any existing user environment.
+6. **Improvements:** go ahead with copy diagnostics, new-version notice, justified performance
+   work, error recovery, backup/restore verification, mobile/accessibility, first-run polish.
+7. **Beta:** 5–10 testers, paid AI off. Prepare hosting recommendation, costs, deploy steps,
+   tester onboarding and a release readiness checklist.
+
+Standing rule: no expenses, nothing published, no tester contact, no production change without
+the owner's explicit approval.
+
 ## Decisions needed from the owner
 
-Nothing is blocked on these yet; they're needed before anything goes live. Details and
-recommendations are in `docs/INTEGRATION_PLAN.md` and `docs/BETA_PLAN.md`.
-
-1. **Gate production deploys**: add yourself as a required reviewer on the `github-pages`
-   environment (Settings → Environments). Recommended: merging and going live become separate steps.
-2. **Beta hosting**: testers on the live site, or on a separate beta site (production stays on the
-   Oct 28 version until the beta ends)?
-3. **Go-ahead to land the PR stack top-down** (#16 → #15 → … → #2; deploys nothing), then **when**
-   to merge #1 and approve the one deploy.
-4. **Feedback channel** for testers (a form or an email address) for `docs/BETA_TESTER_GUIDE.md`.
-5. Optional: **version guard** before going live on the main site (stops an Oct 28 tab left open
-   from saving over new records, and makes a rollback fail safely; can't be undone). See
-   `docs/INTEGRATION_PLAN.md`, "Data compatibility". Not needed for a separate beta site.
+_None open._ Actions only the owner can take are listed in `docs/DEPLOYMENT.md` ("What needs
+you").
 
 **Important for any release:** never roll back the live site to the Oct 28 version once users
 have the new one. The old code would delete the new kinds of records on its next save.
