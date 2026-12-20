@@ -20,21 +20,23 @@ _Last updated: 2026-12-20 (session 1, continued)_
 | 3 | Audit of every feature in all three modes | Done: SP-003, SP-010, SP-014 fixed |
 | 4 | Fix confirmed defects, regression tests, flaky-test investigation | Done: SP-008, SP-013 fixed; SP-001 verified; SP-002 root-caused and fixed |
 | 5 | UI/UX polish (usability, consistency, accessibility, first-run) | Done for beta: SP-009 (demo), SP-011; SP-012 by design |
-| 6 | Data integrity, backup/recovery, financial accuracy, performance, privacy, readiness | Partly: upgrade check passed; SP-004 (dev deps) and SP-005 (bundle size) open |
+| 6 | Data integrity, backup/recovery, financial accuracy, performance, privacy, readiness | Done for beta: upgrade check passed, SP-004 and SP-005 fixed; privacy checked (no network calls with the AI off) |
 | 7 | Integration strategy for the 15 PRs + Pages auto-deploy | Done: `docs/INTEGRATION_PLAN.md` (needs owner decisions) |
 | 8 | Private beta preparation (5–10 testers) | Done: `docs/BETA_PLAN.md`, `docs/BETA_TESTER_GUIDE.md` (needs owner decisions) |
 | 9 | Prioritized roadmap to commercial release | Done: `ROADMAP.md` |
 
 ## Next step
 
-1. **SP-004:** patch dev dependencies (`vite` 8.3.5 → 8.4.4 in the app and `worker/`, `wrangler`
-   → 4.176.0), then `npm run check`, `npm run test:worker`, full e2e.
-2. **SP-005:** route-level code splitting (`React.lazy` per route in `src/App.tsx`, with a small
-   loading state), measure the first-load size, correct the README's "~155 kB". Full e2e after:
-   lessons wait for their targets, so lazy screens should be fine, but check.
-3. Rerun `scripts/upgrade-check/run.sh` and the full suite on the final branch before the owner's
-   go-ahead (`docs/INTEGRATION_PLAN.md`).
-4. Then wait for the owner's decisions below. Nothing is merged or deployed without them.
+All nine phases have a first complete pass. What's left needs the owner, or is optional polish:
+
+1. **Owner decisions** below (deploy gate, beta hosting, go-ahead for the top-down merges, feedback
+   channel). Nothing is merged or deployed without them.
+2. Both were green on the branch's latest commit (full suite #4: 374 passed, 0 flaky; upgrade check
+   passed). If anything changes before the go-ahead, rerun `scripts/upgrade-check/run.sh` and the
+   full e2e suite, then open PR #16 (`claude/funny-mccarthy-g5cp6t` → `fix/tutorial-beta-readiness`) as in
+   `docs/INTEGRATION_PLAN.md` step 2 (only once the owner says go).
+3. Optional, from `ROADMAP.md` stage 2: "Copy diagnostics" in Settings, a "new version available"
+   notice, more code splitting (assistant panel, charts).
 
 ## Decisions needed from the owner
 
@@ -57,6 +59,18 @@ have the new one. The old code would delete the new kinds of records on its next
 _None._
 
 ## Session log
+
+### Session 1 (later) — 2026-12-20
+- Phase 5: the demo now shows the signature features: a lot, a Max Bid plan, sourcing, a trip,
+  time, a tax reserve (SP-009, `b3bc974`).
+- Phases 6–9: `docs/INTEGRATION_PLAN.md`, `docs/BETA_PLAN.md`, `docs/BETA_TESTER_GUIDE.md`,
+  `ROADMAP.md` rewritten, and `scripts/upgrade-check/` (live data opens unchanged here: passed)
+  (`e1863e8`).
+- Phase 4: SP-002 (guided tour flaky on phones) root-caused and fixed, 80/80 stress runs
+  (`f09e5a8`). Full suite #3: 372 passed, 0 flaky.
+- Phase 6: dev-dependency advisories patched (SP-004; `npm audit` 0) and screens split into
+  their own files (SP-005; first load 1.3 MB → 868 kB, 369 → 262 kB gzip), with a "couldn't be
+  loaded" screen. Vite 8.4's new process lock needed `--bypass-lock` on the test servers.
 
 ### Session 1 (continued) — 2026-12-20
 - Phase 2: new `e2e/verify-lessons.spec.ts` walks all 17 lessons in every mode with independent

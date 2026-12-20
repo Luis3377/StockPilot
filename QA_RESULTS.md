@@ -5,6 +5,20 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-20 — Phase 6: dependency patch (SP-004), screens loaded on demand (SP-005)
+
+| Run | Scope | Result |
+| --- | --- | --- |
+| `npm audit` | app and `worker/` after Vite 8.4.4 and wrangler 4.176.0 | **0 vulnerabilities** in both |
+| `npm run check`, worker tests | typecheck, unit, build | 439/439 unit, build OK; worker 88/88 |
+| Build size | `dist/` after splitting | First load: one 868 kB entry chunk (**262 kB gzip**, was 1,302 kB / 369 kB); 43 screen chunks load on first visit (largest: Insights, 104 kB / 31 kB gzip) |
+| **Full suite #4** | `CI=1`, both projects, 384 tests, incl. the new "screen couldn't be loaded" test (aborts a screen's file, then reloads) | **374 passed, 0 failed, 0 flaky, 10 skipped** (16.1 min), exit 0 |
+| **Upgrade check** (rerun on the final code) | Live `281d57b` data → this build, same origin and profile | **Passed**: no differences after opening, after a change, or after restoring an old backup |
+
+The first attempt at suite #4 did not start: Vite 8.4 added a per-project process lock, and a
+leftover `vite preview` (and, in every run, the second test server) tripped it. Test servers and
+the upgrade check now pass `--bypass-lock`; `--strictPort` still guards the ports.
+
 ## 2026-12-20 — Phase 4: the two historical flaky tests (SP-001, SP-002)
 
 Stress runs on iPhone 13 (`--repeat-each`, `--retries=0`, 4 workers):

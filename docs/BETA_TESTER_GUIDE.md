@@ -72,8 +72,8 @@ Send reports to: **[feedback channel, set by the owner]**.
 - Amounts are in one currency; changing the currency symbol doesn't convert amounts.
 - Payout reconciliation reads eBay reports only.
 - Tax figures are planning aids, not tax advice. StockPilot doesn't know your tax situation.
-- Opening StockPilot needs an internet connection (about 370 kB, compressed); it doesn't yet open
-  offline.
+- Opening StockPilot needs an internet connection (about 260 kB, compressed, the first time); it
+  doesn't yet open offline.
 
 ## Your privacy
 

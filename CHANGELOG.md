@@ -22,7 +22,14 @@ All notable user-visible changes to StockPilot. Format follows
   set-aside. It applies to new demos and **Reset demo**; a demo you already have is never changed
   (SP-009).
 
+- If a screen can't be loaded (for example StockPilot was updated since the tab was opened), it
+  says so and offers a reload.
+
 ### Changed
+- StockPilot opens faster: screens other than Overview are fetched the first time they're opened,
+  so the first load is about 28% smaller (about 265 kB compressed instead of 369 kB) (SP-005).
+- Development tools updated to fix security advisories (Vite 8.4.4, wrangler 4.176.0); no change
+  to the app itself (SP-004).
 - Dark mode: primary buttons are a slightly deeper blue (`#2e6fd4`) and the Practice badge text a
   little lighter, so both meet WCAG AA contrast (SP-003).
 - The Demo and Practice banners use a slightly deeper purple, and Exit demo a darker button, so

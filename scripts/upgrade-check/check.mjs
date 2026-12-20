@@ -14,7 +14,7 @@ const problems = [];
 const log = (...a) => console.log(...a);
 
 function serve(cwd, outDir) {
-  const p = spawn('npx', ['vite', 'preview', '--outDir', outDir, '--port', String(PORT), '--strictPort'], { cwd, stdio: 'pipe', detached: true });
+  const p = spawn('npx', ['vite', 'preview', '--outDir', outDir, '--port', String(PORT), '--strictPort', '--bypass-lock'], { cwd, stdio: 'pipe', detached: true });
   p.stderr.on('data', (d) => log('[preview]', String(d).trim()));
   return new Promise((resolve) => {
     p.stdout.on('data', (d) => { if (String(d).includes(String(PORT))) resolve(p); });

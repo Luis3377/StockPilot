@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, useEffect } from 'react';
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAppState } from './data/store';
@@ -8,33 +8,36 @@ import { DialogHub } from './pages/dialogs/DialogHub';
 import { Layout } from './pages/Layout';
 import { Onboarding } from './pages/Onboarding';
 import { OverviewPage } from './pages/overview/OverviewPage';
-import { InventoryPage } from './pages/InventoryPage';
-import { ItemDetailPage } from './pages/ItemDetailPage';
-import { LotsPage } from './pages/LotsPage';
-import { LotDetailPage } from './pages/LotDetailPage';
-import { BidsPage } from './pages/BidsPage';
-import { BidPlanPage } from './pages/BidPlanPage';
-import { LotPerformancePage } from './pages/performance/LotPerformancePage';
-import { HistoryPage } from './pages/performance/HistoryPage';
-import { SourcingPage } from './pages/sourcing/SourcingPage';
-import { SourceDetailPage } from './pages/sourcing/SourceDetailPage';
-import { TripPage } from './pages/sourcing/TripPage';
-import { MonthlyClosePage } from './pages/close/MonthlyClosePage';
-import { ReportPage } from './pages/close/ReportPage';
-import { CloseHistoryPage } from './pages/close/CloseHistoryPage';
-import { YearEndPage } from './pages/yearEnd/YearEndPage';
-import { YearReportPage } from './pages/yearEnd/YearReportPage';
-import { PlanningPage } from './pages/planning/PlanningPage';
-import { PayoutsPage } from './pages/payouts/PayoutsPage';
-import { PayoutDetailPage } from './pages/payouts/PayoutDetailPage';
-import { SalesPage } from './pages/SalesPage';
-import { InsightsPage } from './pages/InsightsPage';
-import { CountCheckPage } from './pages/CountCheckPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { NotFound } from './pages/NotFound';
-import { LearnPage } from './pages/LearnPage';
 import { TourProvider } from './learn/TourProvider';
 import { CrashProbe } from './ui/ErrorBoundary';
+
+// Screens load on first visit (SP-005): the first load carries the app shell, Overview, the shared
+// forms and the Learning Center; each other screen is a small file fetched when it's opened.
+const InventoryPage = lazy(() => import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage })));
+const ItemDetailPage = lazy(() => import('./pages/ItemDetailPage').then((m) => ({ default: m.ItemDetailPage })));
+const LotsPage = lazy(() => import('./pages/LotsPage').then((m) => ({ default: m.LotsPage })));
+const LotDetailPage = lazy(() => import('./pages/LotDetailPage').then((m) => ({ default: m.LotDetailPage })));
+const BidsPage = lazy(() => import('./pages/BidsPage').then((m) => ({ default: m.BidsPage })));
+const BidPlanPage = lazy(() => import('./pages/BidPlanPage').then((m) => ({ default: m.BidPlanPage })));
+const LotPerformancePage = lazy(() => import('./pages/performance/LotPerformancePage').then((m) => ({ default: m.LotPerformancePage })));
+const HistoryPage = lazy(() => import('./pages/performance/HistoryPage').then((m) => ({ default: m.HistoryPage })));
+const SourcingPage = lazy(() => import('./pages/sourcing/SourcingPage').then((m) => ({ default: m.SourcingPage })));
+const SourceDetailPage = lazy(() => import('./pages/sourcing/SourceDetailPage').then((m) => ({ default: m.SourceDetailPage })));
+const TripPage = lazy(() => import('./pages/sourcing/TripPage').then((m) => ({ default: m.TripPage })));
+const MonthlyClosePage = lazy(() => import('./pages/close/MonthlyClosePage').then((m) => ({ default: m.MonthlyClosePage })));
+const ReportPage = lazy(() => import('./pages/close/ReportPage').then((m) => ({ default: m.ReportPage })));
+const CloseHistoryPage = lazy(() => import('./pages/close/CloseHistoryPage').then((m) => ({ default: m.CloseHistoryPage })));
+const YearEndPage = lazy(() => import('./pages/yearEnd/YearEndPage').then((m) => ({ default: m.YearEndPage })));
+const YearReportPage = lazy(() => import('./pages/yearEnd/YearReportPage').then((m) => ({ default: m.YearReportPage })));
+const PlanningPage = lazy(() => import('./pages/planning/PlanningPage').then((m) => ({ default: m.PlanningPage })));
+const PayoutsPage = lazy(() => import('./pages/payouts/PayoutsPage').then((m) => ({ default: m.PayoutsPage })));
+const PayoutDetailPage = lazy(() => import('./pages/payouts/PayoutDetailPage').then((m) => ({ default: m.PayoutDetailPage })));
+const SalesPage = lazy(() => import('./pages/SalesPage').then((m) => ({ default: m.SalesPage })));
+const InsightsPage = lazy(() => import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })));
+const CountCheckPage = lazy(() => import('./pages/CountCheckPage').then((m) => ({ default: m.CountCheckPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const LearnPage = lazy(() => import('./pages/LearnPage').then((m) => ({ default: m.LearnPage })));
 
 function useTheme() {
   const theme = useAppState((s) => s.settings.theme);

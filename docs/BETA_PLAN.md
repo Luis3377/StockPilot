@@ -25,7 +25,7 @@ least three on iPhone, three on Android or desktop Chrome. Prefer people who'll 
 | 1 | Hosting decided (live site or separate beta site) and deploy gate set (`INTEGRATION_PLAN.md`) | Owner | Open |
 | 2 | Full e2e suite green on the release branch, both projects | Claude | Done for `d0301f0` (see `QA_RESULTS.md`) |
 | 3 | Upgrade test: data from the Oct 28 version opens unchanged | Claude | Done: `scripts/upgrade-check/run.sh` passed (rerun on the final branch) |
-| 4 | Dev-dependency advisories patched (SP-004) | Claude | Open (Phase 6) |
+| 4 | Dev-dependency advisories patched (SP-004) | Claude | Done: `npm audit` 0 in app and worker |
 | 5 | Feedback channel chosen and its address put in the tester guide | Owner | Open |
 | 6 | Tester guide reviewed (wording, tone, the feedback address) | Owner | Open |
 | 7 | AI scanner stays off in the beta build (`VITE_SCAN_API_URL` unset) | Claude | Done (production default) |

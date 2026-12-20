@@ -19,15 +19,18 @@ export default defineConfig({
     // iPhone-sized viewport with touch, run in Chromium.
     { name: 'mobile', use: { ...devices['iPhone 13'], browserName: 'chromium' } },
   ],
+  // --bypass-lock: Vite 8.4+ refuses a second `vite preview` of the same project and mode, and
+  // both servers below preview this project in production mode (only their outDir differs).
+  // --strictPort still stops a run if a port is genuinely taken.
   webServer: [
     {
-      command: `npx vite build && npx vite preview --port ${PORT} --strictPort`,
+      command: `npx vite build && npx vite preview --port ${PORT} --strictPort --bypass-lock`,
       port: PORT,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
     {
-      command: `npx vite build --mode scantest --outDir dist-scan-test && npx vite preview --outDir dist-scan-test --port ${SCAN_PORT} --strictPort`,
+      command: `npx vite build --mode scantest --outDir dist-scan-test && npx vite preview --outDir dist-scan-test --port ${SCAN_PORT} --strictPort --bypass-lock`,
       port: SCAN_PORT,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

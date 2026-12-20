@@ -15,8 +15,8 @@ problem with a workaround · **S4** minor polish.
 | SP-001 | Flaky: M3 "centred New calculation" lesson test on mobile | S2 | Tests / Learning Center | Verified (fixed in `ee62b94`) |
 | SP-002 | Lesson box covers the Overview cards on phones (intermittent; flaky test) | S2 | Learning Center / Mobile | Fixed |
 | SP-003 | Dark mode fails WCAG AA contrast on 13 screens (primary buttons 3.6:1, Practice badge) | S3 | UI / Accessibility | Fixed |
-| SP-004 | Dev dependencies have known advisories (Vite critical; wrangler/miniflare/ws high) | S3 | Tooling / Security | Open |
-| SP-005 | Bundle is 1.3 MB (369 kB gzip), README says ~155 kB; no code splitting | S3 | Performance / Docs | Open |
+| SP-004 | Dev dependencies have known advisories (Vite critical; wrangler/miniflare/ws high) | S3 | Tooling / Security | Fixed |
+| SP-005 | Bundle is 1.3 MB (369 kB gzip), config comment says ~155 kB; no code splitting | S3 | Performance / Docs | Fixed |
 | SP-006 | "Adding a collectible" lesson skips its Estimated market value step outside Collector mode | S3 | Learning Center | Fixed |
 | SP-007 | Lesson's last step: a long "Next: …" lesson button runs off a phone screen | S3 | Learning Center / Mobile | Fixed |
 | SP-008 | No error boundary: a render error on any screen blanks the whole app | S2 | Resilience | Fixed |
@@ -84,14 +84,26 @@ problem with a workaround · **S4** minor polish.
     wrangler 4.176.0 (minor).
 - **Risk now:** low (dev tooling only; `vite dev` binds to localhost by default), but it should
   be patched before testers or contributors run the dev server.
-- **Status:** Open (Phase 6).
+- **Fix:** `vite` 8.4.4 (app and worker), `wrangler` 4.176.0 (worker), exact versions as before.
+  `npm audit`: **0 vulnerabilities** in both. Worker tests 88/88, app checks and full e2e pass.
+- **Side effect handled:** Vite 8.4 adds a per-project process lock: a second `vite preview` of
+  the same project and mode refuses to start ("Found another Vite preview process…"). The e2e
+  suite previews this project twice (ports 4174 and 4175, same mode, different `outDir`), and
+  the upgrade check previews it once more, so those commands now pass `--bypass-lock`
+  (`--strictPort` still stops a run when a port is really taken).
 
 ### SP-005 — Bundle size and README claim
 - **Found:** `npm run build`, 2026-12-20: `index-*.js` 1,302 kB (369 kB gzip). The
   `vite.config.ts` comment said "~155 kB (gzip)". No route-level code splitting.
 - **Impact:** slower first load on phones over mobile data, on every visit that isn't cached by
   the browser (there's no service worker, so the app doesn't open offline either).
-- **Status:** Open (Phase 6).
+- **Fix:** every screen except Overview loads on first visit (`React.lazy` in `src/App.tsx`, a
+  `Suspense` spinner in `Layout`). First-load JavaScript: **~870 kB / ~265 kB gzip** (was 1,302 kB /
+  369 kB). A screen whose file can't be fetched (an old tab after a new deploy, or a dropped
+  connection) shows "This screen couldn't be loaded… Reload" instead of a generic error. The config
+  comment states the real figures. Further gains (the assistant panel, charts) are in the ROADMAP.
+- **Regression test:** `e2e/error-boundary.spec.ts` "a screen whose file can't be fetched…"; the
+  whole e2e suite runs against the split build.
 
 ### SP-006 — "Adding a collectible" skips Estimated market value outside Collector mode
 - **Found:** Phase 2 independent lesson walk (`e2e/verify-lessons.spec.ts`), Reseller and Small

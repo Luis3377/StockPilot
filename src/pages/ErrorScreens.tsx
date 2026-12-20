@@ -1,12 +1,43 @@
-import { TriangleAlert } from 'lucide-react';
+import { Loader2, TriangleAlert } from 'lucide-react';
 import { Button, LinkButton, buttonClass } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { ErrorDetails } from '../ui/ErrorBoundary';
 
 const SAVED = 'Records you’ve already saved are still stored in this browser.';
 
+/** While a screen's file is being fetched (the first visit to it). */
+export function ScreenLoading() {
+  return (
+    <div className="flex justify-center py-16 text-ink-2" role="status" aria-live="polite" data-testid="screen-loading">
+      <Loader2 className="size-6 animate-spin" aria-hidden />
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
+}
+
+/** A screen's file couldn't be fetched: usually StockPilot was updated since this tab opened, or the connection dropped. */
+export function isLoadError(error: Error): boolean {
+  return /dynamically imported module|Importing a module script failed|Failed to fetch|Loading chunk|error loading dynamically/i.test(error.message);
+}
+
 /** Shown in place of one screen that failed to render. The menus around it keep working. */
 export function ScreenError({ error, reset }: { error: Error; reset: () => void }) {
+  if (isLoadError(error)) {
+    return (
+      <div className="mx-auto max-w-lg py-10 text-center" data-testid="screen-error">
+        <div role="alert">
+          <TriangleAlert className="mx-auto size-8 text-warn-text" aria-hidden />
+          <h1 className="mt-3 text-xl font-semibold">This screen couldn’t be loaded</h1>
+          <p className="mt-2 text-sm text-ink-2">
+            StockPilot may have been updated since you opened it, or the connection dropped. Reload to get the latest version. {SAVED}
+          </p>
+        </div>
+        <Button variant="primary" className="mt-6" onClick={() => window.location.reload()}>
+          Reload StockPilot
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-lg py-10 text-center" data-testid="screen-error">
       <div role="alert">

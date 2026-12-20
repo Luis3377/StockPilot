@@ -61,7 +61,9 @@ scripts/upgrade-check/run.sh   # data saved by the live version must open unchan
 - The e2e suite builds and serves two apps: the standard build on port 4174 and a build with
   the AI scanner enabled (mocked API at `http://scan.test`) on 4175. `CI=1` gives 1 retry and
   forbids `.only`. Without `CI`, an already-running server on those ports is reused, so a stale
-  `vite preview` can serve old code: kill it or set `CI=1`.
+  `vite preview` can serve old code: kill it or set `CI=1`. Vite 8.4+ refuses a second
+  `vite preview` of this project ("Found another Vite preview process"), so the test servers and
+  the upgrade check pass `--bypass-lock`; add it to any new preview command too.
 - No test calls a real AI service. Never add one that does.
 
 ## Architecture

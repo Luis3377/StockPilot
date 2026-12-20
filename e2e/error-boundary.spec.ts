@@ -103,6 +103,19 @@ test('if the whole app fails, a full-page message offers a reload, and reloading
 test.describe('standard build', () => {
   test.use({ baseURL: 'http://localhost:4174/' });
 
+  test('a screen whose file can’t be fetched (e.g. after an update) offers a reload', async ({ page }) => {
+    // Screens load on first visit (SP-005). An old tab after a new deploy, or a dropped connection,
+    // can't fetch one: say so, and offer the reload that fixes it.
+    await page.route(/\/assets\/CountCheckPage-[^/]+\.js$/, (r) => r.abort());
+    await nav(page, 'Count Check');
+    const err = page.getByTestId('screen-error');
+    await expect(err.getByRole('heading', { level: 1, name: 'This screen couldn’t be loaded' })).toBeVisible();
+    await expect(err).toContainText('Records you’ve already saved are still stored in this browser.');
+    await page.unroute(/\/assets\/CountCheckPage-[^/]+\.js$/);
+    await err.getByRole('button', { name: 'Reload StockPilot' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Count Check' })).toBeVisible();
+  });
+
   test('has no test hook: setting the crash flag does nothing', async ({ page }) => {
     await crash(page, 'screen');
     await nav(page, 'Inventory');

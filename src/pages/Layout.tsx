@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
-import { ScreenError } from './ErrorScreens';
+import { ScreenError, ScreenLoading } from './ErrorScreens';
 import {
   AlertTriangle,
   BarChart3,
@@ -351,7 +351,9 @@ export function Layout() {
             {/* A screen that fails to render shows an error in its place; the menus keep working. */}
             <ErrorBoundary resetKey={location.pathname} fallback={(error, reset) => <ScreenError error={error} reset={reset} />}>
               <CrashProbe area="screen" />
-              <Outlet />
+              <Suspense fallback={<ScreenLoading />}>
+                <Outlet />
+              </Suspense>
             </ErrorBoundary>
           </div>
         </main>
