@@ -9,6 +9,37 @@ All notable user-visible changes to StockPilot. Format follows
 ### Added
 - Project documentation for continued development: `CLAUDE.md`, `PROJECT_STATUS.md`,
   `ROADMAP.md`, `BUG_TRACKER.md`, `QA_RESULTS.md`, `CHANGELOG.md`.
+- Browser tests: an independent walk of all 17 lessons in every mode with practice-data
+  isolation checks (`e2e/verify-lessons.spec.ts`), and a sweep of every screen with a realistic
+  sample business, an empty account, missing records and dark mode (`e2e/audit-sweep.spec.ts`).
+
+- When a screen, form or lesson fails to show, a message appears in its place (with Try again,
+  Go to Overview or Reload, and technical details for a bug report) instead of a blank page. A
+  lesson that fails can be paused, which leaves Practice Mode (SP-008).
+
+- Demo mode now shows the signature features: a bulk lot split by value, a Max Bid plan and a
+  bought pallet (Predicted vs. actual), sources with a sourcing trip and logged time, and a 25% tax
+  set-aside. It applies to new demos and **Reset demo**; a demo you already have is never changed
+  (SP-009).
+
+### Changed
+- Dark mode: primary buttons are a slightly deeper blue (`#2e6fd4`) and the Practice badge text a
+  little lighter, so both meet WCAG AA contrast (SP-003).
+- The Demo and Practice banners use a slightly deeper purple, and Exit demo a darker button, so
+  their text meets WCAG AA contrast in both themes (SP-014).
+- On phones, an item without a photo shows a short coloured band instead of a screen-wide square,
+  so its name and figures are visible straight away (SP-011).
+
+### Fixed
+- "Adding a collectible" lesson now asks for the estimated market value in Reseller and Small
+  business modes too, after opening More details (SP-006).
+- A long "Next: …" lesson button on a lesson's last step wraps instead of running off a phone
+  screen (SP-007).
+- Pages for an item, lot, bid plan, payout, source or trip that no longer exists now have a page
+  heading for screen readers; "Month not found" and "Year not found" link back to Monthly Close
+  and Year-End Review (SP-010).
+- Forms no longer show the previous form's values for a moment when opened, and typing straight
+  after opening is never overwritten (SP-013).
 
 ## History of the stacked branches (open PRs #1–#15, not yet on the default branch)
 

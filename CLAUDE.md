@@ -53,6 +53,7 @@ npm test                  # unit tests (Vitest, ~5 s, 438+ tests)
 npm run test:worker       # AI backend unit tests
 CI=1 npx playwright test --trace off            # full browser suite, desktop + iPhone 13 (~12 min, 4 CPUs)
 npx playwright test e2e/tutorial.spec.ts --project=mobile --trace off   # one file/project
+scripts/upgrade-check/run.sh   # data saved by the live version must open unchanged here (~1 min)
 ```
 
 - Playwright 1.63 and Chromium are preinstalled in cloud sessions (`/opt/pw-browsers`). Don't run

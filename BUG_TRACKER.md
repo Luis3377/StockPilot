@@ -14,9 +14,18 @@ problem with a workaround · **S4** minor polish.
 | --- | --- | --- | --- | --- |
 | SP-001 | Flaky: M3 "centred New calculation" lesson test on mobile | S2 | Tests / Learning Center | Investigating |
 | SP-002 | Flaky: "guided tour: getting around" headline covered on mobile | S2 | Tests / Learning Center | Investigating |
-| SP-003 | Dark-mode primary buttons fail WCAG AA contrast (3.6:1) | S3 | UI / Accessibility | Open |
+| SP-003 | Dark mode fails WCAG AA contrast on 13 screens (primary buttons 3.6:1, Practice badge) | S3 | UI / Accessibility | Fixed |
 | SP-004 | Dev dependencies have known advisories (Vite critical; wrangler/miniflare/ws high) | S3 | Tooling / Security | Open |
 | SP-005 | Bundle is 1.3 MB (369 kB gzip), README says ~155 kB; no code splitting | S3 | Performance / Docs | Open |
+| SP-006 | "Adding a collectible" lesson skips its Estimated market value step outside Collector mode | S3 | Learning Center | Fixed |
+| SP-007 | Lesson's last step: a long "Next: …" lesson button runs off a phone screen | S3 | Learning Center / Mobile | Fixed |
+| SP-008 | No error boundary: a render error on any screen blanks the whole app | S2 | Resilience | Fixed |
+| SP-009 | Demo data shows none of the signature features (lots, Max Bid, payouts, sourcing, close) | S3 | First-run / Demo | Fixed |
+| SP-010 | Missing-record pages have no page heading; "Month/Year not found" are dead ends | S3 | Accessibility / Navigation | Fixed |
+| SP-011 | Item page on phones: a screen-sized placeholder letter when the item has no photo | S4 | UI / Mobile | Fixed |
+| SP-012 | "Data lives only in this browser" notice is large on phones | S4 | UI / First-run | Won't fix (by design) |
+| SP-013 | Forms show the previous form's values for a frame, and early typing can be overwritten | S3 | Forms / Tests | Fixed |
+| SP-014 | Demo/Practice banners and the Exit demo button fail WCAG AA contrast | S3 | UI / Accessibility | Fixed |
 
 ## Details
 
@@ -36,10 +45,17 @@ problem with a workaround · **S4** minor polish.
 - **Related known issue:** `docs/TUTORIAL_BETA_READINESS.md` → "Phones and two tall cards (M2)".
 - **Status:** Investigating (Phase 4).
 
-### SP-003 — Dark-mode primary buttons fail WCAG AA contrast
+### SP-003 — Dark mode fails WCAG AA contrast
 - **Found:** `docs/TUTORIAL_QA_1.md` → "Not fixed". White on `#3987e5` = 3.6:1 (AA needs 4.5:1
-  for normal text). Fixed inside the lesson box only.
-- **Status:** Open (Phase 5).
+  for normal text). Fixed inside the lesson box only. The Phase 3 sweep (`e2e/audit-sweep.spec.ts`,
+  axe in dark mode) found it on **13 screens** (every `bg-accent` button), plus the Practice badge
+  (`text-demo` on `bg-demo-soft`).
+- **Fix:** dark-theme tokens in `src/index.css`: `--accent` `#3987e5` → `#2e6fd4` (white text
+  4.84:1; still ≥ 3:1 against dark surfaces for focus rings and borders), `--accent-hover` →
+  `#2560c0`, `--demo` `#9085e9` → `#a297ee` (5.2:1 on the badge). Light theme unchanged.
+  This is a small visible change: primary buttons are a slightly deeper blue in dark mode.
+- **Regression test:** `e2e/audit-sweep.spec.ts` "dark mode" runs axe on every screen with the
+  full sample business, both viewports.
 
 ### SP-004 — Dev dependencies have known advisories
 - **Found:** `npm audit`, 2026-12-20. The production bundle has 0 advisories.
@@ -54,5 +70,118 @@ problem with a workaround · **S4** minor polish.
 ### SP-005 — Bundle size and README claim
 - **Found:** `npm run build`, 2026-12-20: `index-*.js` 1,302 kB (369 kB gzip). The README and
   `vite.config.ts` comment say "~155 kB (gzip)". No route-level code splitting.
-- **Impact:** slower first load on phones over mobile data. The app works offline afterwards.
+- **Impact:** slower first load on phones over mobile data, on every visit that isn't cached by
+  the browser (there's no service worker, so the app doesn't open offline either).
 - **Status:** Open (Phase 6).
+
+### SP-006 — "Adding a collectible" skips Estimated market value outside Collector mode
+- **Found:** Phase 2 independent lesson walk (`e2e/verify-lessons.spec.ts`), Reseller and Small
+  business. The lesson ended with "you paid $15.50." and never asked for the estimated value its
+  summary promises.
+- **Root cause:** Collector mode shows *Est. market value* on the main item form; the other modes
+  keep it under **More details**. The lesson's optional `value` step came *before* the
+  `more` step, so outside Collector mode its field wasn't on screen and the step was silently skipped.
+- **Fix:** the step is included before More details in Collector mode, and as `value-details`
+  right after More details opens in the other modes (`src/learn/lessons.ts`). The More details
+  step says it also holds the estimated value there.
+- **Regression tests:** `src/learn/learn.test.ts` (each mode walks the estimate exactly once, in
+  the right place); `e2e/verify-lessons.spec.ts` (the closing text quotes the estimate in every mode).
+
+### SP-007 — Long "Next: …" lesson button runs off a phone screen
+- **Found:** Phase 2, iPhone 13 (390 px): on the last step of "Checking inventory levels", the
+  "Next: Sourcing Performance and profit per hour" button ended at x = 395.5 px.
+- **Root cause:** the button is a flex-wrap child with `whitespace-normal` but no width limit, so it
+  kept its one-line width instead of wrapping inside the lesson box.
+- **Fix:** `max-w-full` on the button (`src/learn/TourRunner.tsx`), so long titles wrap.
+- **Regression tests:** `e2e/verify-lessons.spec.ts` checks that every button of every step of every
+  lesson is inside the screen (iPhone 13), plus a 320 px-wide test of the long button.
+
+### SP-008 — No error boundary
+- **Found:** Phase 3 code review. There is no React error boundary anywhere (`src/App.tsx`).
+- **Impact:** any unexpected render error on one screen unmounts the whole app (blank page), with no
+  message and no way back except a manual reload. Data isn't lost (it's in IndexedDB).
+- **Fix:** `src/ui/ErrorBoundary.tsx` plus messages in `src/pages/ErrorScreens.tsx`, at four levels:
+  - **a screen** (around the routed page in `Layout`): "This screen ran into a problem" in its
+    place, with Try again, Go to Overview and Reload. The menus keep working, and moving to another
+    screen clears it;
+  - **a form** (around the shared dialogs in `DialogHub`): "This form ran into a problem… nothing
+    was saved from it", with Close;
+  - **a lesson** (around `TourRunner`): offers **Pause the lesson**, which also leaves Practice Mode,
+    so a broken lesson can't leave backup/restore locked;
+  - **the app** (in `main.tsx`): a full-page message with Reload.
+  Each says records already saved are still stored in this browser, and has collapsed technical
+  details for a bug report.
+- **Regression tests:** `e2e/error-boundary.spec.ts`, on the test build: `VITE_E2E_HOOKS=1` in
+  `.env.scantest` enables a `CrashProbe` that throws when a test sets `window.__stockpilotCrash`.
+  The standard build compiles the hook away; the spec checks that too.
+
+### SP-009 — Demo data doesn't show the signature features
+- **Found:** Phase 3 review of `src/data/demo.ts`: the demo has items, sales, a count and value
+  snapshots only. Bulk lots, Max Bid plans, Predicted vs. actual, sourcing, payouts, Monthly Close,
+  Year-End and Financial Planning all show empty states in the demo.
+- **Impact:** beta testers who explore the demo first won't see most of what StockPilot does.
+- **Fix:** `buildDemoData` now adds (after the existing items, so their SKUs don't change) a
+  $120 estate-sale lot split by value and partly sold, a draft storage-unit Max Bid plan, a pallet
+  plan that was bought (Predicted vs. actual) with sales, two sources, a sourcing trip with gas and
+  logged time, and a 25% tax set-aside with a deposit. Lot items carry the sample note, so they're
+  never labelled "added by you". No month is closed (it would lock the demo's older sales) and no
+  payout reports are included (they must be your own). **A demo already stored on a device is
+  never changed;** the new demo appears on first use or **Reset demo**.
+- **Regression tests:** `src/data/demo.test.ts` (the showcase records exist, every item is labelled
+  sample, nothing is closed); `e2e/audit-sweep.spec.ts` "demo mode: every screen with the demo data"
+  (light and dark, both projects).
+
+### SP-010 — Missing-record pages have no heading; "not found" months/years are dead ends
+- **Found:** Phase 3 sweep. Opening an item, lot, bid plan, payout, source, trip or lot-performance
+  link whose record no longer exists (for example an old bookmark, or after a restore) shows an
+  `EmptyState` whose title is an `h3`: the page has no `h1`, which screen-reader users rely on to
+  know where they are. "Month not found" (Controller's Report) and "Year not found" (Year-End
+  report) offered no way back except the browser's back button.
+- **Fix:** `EmptyState` takes a `level` (default 3, unchanged for in-page empty states); the 10
+  page-level fallbacks use `level={1}`. The two report fallbacks link back to Monthly Close and
+  Year-End Review.
+- **Regression test:** `e2e/audit-sweep.spec.ts` "missing records" visits each detail route with a
+  bad id in every mode: it must render an `h1`, a link or button in `main`, and be axe-clean.
+
+### SP-011 — Item page on phones: a screen-sized placeholder when there's no photo
+- **Found:** Phase 3 visual review (iPhone 13). Without a photo, the item page opens with a
+  358 × 358 px square holding the item's first letter, pushing the name, figures and actions
+  below the fold.
+- **Fix:** below the desktop breakpoint the placeholder is a 96 px band (`src/pages/ItemDetailPage.tsx`);
+  desktop keeps the square beside the details. Real photos are unchanged.
+- **Regression test:** `e2e/inventory.spec.ts` "an item without a photo shows its name and figures
+  straight away" (both projects).
+
+### SP-012 — The device-storage notice is large on phones
+- **Found:** Phase 3 visual review (iPhone 13). Until dismissed, "Your data lives only in this
+  browser on this device…" takes about a quarter of the first screen on Overview and Inventory.
+- **Decision:** Won't fix, by design. It's shown once, goes away for good with **Got it**, and it's
+  the main data-loss warning in an app that keeps everything in the browser. Shortening it would
+  change trust wording, which is the owner's call.
+
+### SP-013 — Forms show the previous form's values for a frame; early typing can be overwritten
+- **Found:** Phase 3 full browser run: `e2e/inventory.spec.ts` "restock averages the cost…" [desktop]
+  failed once (passed on retry). Adjust quantity received "43" after filling "3".
+- **Root cause:** nine forms reset their fields in a `useEffect` when they open: Add/Edit item,
+  Record sale, Add stock/Adjust quantity, Edit lot, Import CSV, Restore, the two Monthly Close
+  dialogs and the source form. Passive effects run *after* the browser paints, so for one frame the
+  form showed the previous form's values (Adjust quantity showed the last restock's "2"), and input
+  in that window could be overwritten. Playwright's `fill` selected "2", the reset put in "4" and
+  moved the caret, and "3" was appended. A person typing instantly on a slow phone could hit
+  the same thing.
+- **Fix:** those resets are `useLayoutEffect`s, which run before paint; the form is never shown, and
+  can't be typed into, with stale values.
+- **Regression test:** `e2e/inventory.spec.ts` "a form opens with its own values, never the previous
+  form's": a `MutationObserver` records the field's value the instant the form enters the page.
+  It must be the item's quantity (4), not the last restock's 2.
+
+### SP-014 — Demo/Practice banners and the Exit demo button fail WCAG AA contrast
+- **Found:** while fixing SP-003. The banners put white text on `--demo`. In dark mode that was
+  3.1:1 (and 2.6:1 after SP-003's lighter badge colour). The **Exit demo** button's translucent
+  white background made its 12 px text 3.9:1 in light mode too. No test covered the banners: the
+  sweeps use your own records.
+- **Fix:** a separate `--demo-strong` token for the banner background (light `#6250d6`, 5.8:1;
+  dark `#5b4bc4`, 6.5:1), so `--demo` can stay light for text on dark surfaces. Exit demo uses the
+  same darker overlay as Leave practice (8.6:1).
+- **Regression test:** `e2e/audit-sweep.spec.ts` "light/dark theme: the Demo and Practice banners
+  meet WCAG AA contrast" (axe, both projects).
