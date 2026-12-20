@@ -42,7 +42,7 @@ export function PayoutDetailPage() {
 
   if (!p) {
     return (
-      <EmptyState
+      <EmptyState level={1}
         icon={<Landmark className="size-6" />}
         title="Payout not found"
         actions={

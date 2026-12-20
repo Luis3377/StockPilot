@@ -43,7 +43,7 @@ export function ItemDetailPage() {
 
   if (!item) {
     return (
-      <EmptyState
+      <EmptyState level={1}
         icon={<Package className="size-6" />}
         title="Item not found"
         actions={

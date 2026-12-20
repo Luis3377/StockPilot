@@ -13,7 +13,7 @@ import { useAppState } from '../../data/store';
 import { downloadText } from '../../lib/download';
 import { Card, PageHeader } from '../../ui/Card';
 import { Badge, type Tone } from '../../ui/Badge';
-import { Button } from '../../ui/Button';
+import { Button, LinkButton } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 
 const KIND: Record<ReportLineKind, [string, Tone] | null> = {
@@ -30,7 +30,12 @@ export function YearReportPage() {
   const [params] = useSearchParams();
   const data = useAppState((s) => s.data);
   const settings = useAppState((s) => s.settings);
-  if (!YEAR_KEY.test(year)) return <EmptyState title="Year not found">Choose a year in Year-End Review.</EmptyState>;
+  if (!YEAR_KEY.test(year))
+    return (
+      <EmptyState level={1} title="Year not found" actions={<LinkButton to="/sales/year-end">Year-End Review</LinkButton>}>
+        Choose a year in Year-End Review.
+      </EmptyState>
+    );
   const versions = data.yearEnd.reviews.filter((r) => r.periodKey === year);
   const wanted = params.get('version');
   const review = wanted ? versions.find((r) => String(r.version) === wanted) : params.get('live') === '1' ? null : currentReview(data, year);

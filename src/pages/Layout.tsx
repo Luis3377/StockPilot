@@ -165,14 +165,14 @@ export function ModeSwitcher({ compact = false }: { compact?: boolean }) {
 function DemoBanner() {
   const toast = useToast();
   return (
-    <div className="flex items-center justify-center gap-3 bg-demo px-4 py-2 text-center text-sm text-white" role="status" data-testid="demo-banner">
+    <div className="flex items-center justify-center gap-3 bg-demo-strong px-4 py-2 text-center text-sm text-white" role="status" data-testid="demo-banner">
       <FlaskConical className="size-4 shrink-0" />
       <span>
         <strong>Demo mode</strong> — you’re viewing sample data. Your real inventory is kept separately.
       </span>
       <button
         type="button"
-        className="shrink-0 rounded-lg bg-white/20 px-2.5 py-1 text-xs font-semibold hover:bg-white/30"
+        className="shrink-0 rounded-lg bg-black/25 px-2.5 py-1 text-xs font-semibold hover:bg-black/35"
         onClick={async () => {
           await store.setDemoActive(false);
           toast.success('Left demo mode. Showing your real inventory.');
@@ -187,7 +187,7 @@ function DemoBanner() {
 function PracticeBanner() {
   const toast = useToast();
   return (
-    <div className="flex items-center justify-center gap-3 bg-demo px-4 py-2 text-center text-sm text-white" role="status" data-testid="practice-banner">
+    <div className="flex items-center justify-center gap-3 bg-demo-strong px-4 py-2 text-center text-sm text-white" role="status" data-testid="practice-banner">
       <GraduationCap className="size-4 shrink-0" />
       <span>
         <strong>Practice mode</strong> — a Learning Center lesson is using sample records. Your own records aren’t changed.

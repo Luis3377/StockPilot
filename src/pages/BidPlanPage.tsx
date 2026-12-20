@@ -50,7 +50,7 @@ export function BidPlanPage() {
 
   if (!isNew && !plan) {
     return (
-      <EmptyState
+      <EmptyState level={1}
         icon={<Calculator className="size-6" />}
         title="Plan not found"
         actions={

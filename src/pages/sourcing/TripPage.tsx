@@ -32,7 +32,7 @@ export function TripPage() {
   const session = data.sourcing.sessions.find((s) => s.id === id);
   if (!session) {
     return (
-      <EmptyState title="Trip not found" actions={<Button onClick={() => navigate('/insights/sourcing?tab=trips')}>All trips</Button>}>
+      <EmptyState level={1} title="Trip not found" actions={<Button onClick={() => navigate('/insights/sourcing?tab=trips')}>All trips</Button>}>
         It may have been deleted.
       </EmptyState>
     );
