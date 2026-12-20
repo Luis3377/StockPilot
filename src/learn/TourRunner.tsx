@@ -851,7 +851,8 @@ function Popover(p: PopoverProps) {
                     variant="primary"
                     icon={<GraduationCap className="size-4" />}
                     onClick={p.onNextLesson}
-                    className="h-auto min-h-8 py-1 text-left whitespace-normal"
+                    // max-w-full: a long lesson title wraps inside the lesson box instead of running off a phone screen.
+                    className="h-auto min-h-8 max-w-full py-1 text-left whitespace-normal"
                     data-testid="tour-next-lesson"
                   >
                     Next: {p.nextLesson.title}
