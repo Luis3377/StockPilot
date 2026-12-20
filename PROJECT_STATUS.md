@@ -15,25 +15,26 @@ _Last updated: 2026-12-20 (session 1, continued)_
 
 | # | Phase | Status |
 | --- | --- | --- |
-| 1 | Persistent docs (`CLAUDE.md` + tracking docs) | Done (`3281458`) |
-| 2 | Browser verification of PR #15 tutorial fixes (17 lessons, finance, mobile, practice isolation) | Done: 2 defects fixed (SP-006, SP-007) |
-| 3 | Audit of every feature in all three modes | Done: sweep of every screen; SP-003, SP-010, SP-014 fixed |
-| 4 | Fix confirmed defects, regression tests, flaky-test investigation | In progress: SP-008, SP-013 fixed; SP-001/002 stress run next |
-| 5 | UI/UX polish (usability, consistency, accessibility, first-run) | Started: SP-011 fixed; SP-009 (demo data) open |
-| 6 | Data integrity, backup/recovery, financial accuracy, performance, privacy, readiness | Not started |
-| 7 | Integration strategy for the 15 PRs + Pages auto-deploy | Not started |
-| 8 | Private beta preparation (5–10 testers) | Not started |
-| 9 | Prioritized roadmap to commercial release | Not started |
+| 1 | Persistent docs (`CLAUDE.md` + tracking docs) | Done |
+| 2 | Browser verification of PR #15 tutorial fixes (17 lessons, finance, mobile, practice isolation) | Done: SP-006, SP-007 fixed |
+| 3 | Audit of every feature in all three modes | Done: SP-003, SP-010, SP-014 fixed |
+| 4 | Fix confirmed defects, regression tests, flaky-test investigation | Done: SP-008, SP-013 fixed; SP-001 verified; SP-002 root-caused and fixed |
+| 5 | UI/UX polish (usability, consistency, accessibility, first-run) | Done for beta: SP-009 (demo), SP-011; SP-012 by design |
+| 6 | Data integrity, backup/recovery, financial accuracy, performance, privacy, readiness | Partly: upgrade check passed; SP-004 (dev deps) and SP-005 (bundle size) open |
+| 7 | Integration strategy for the 15 PRs + Pages auto-deploy | Done: `docs/INTEGRATION_PLAN.md` (needs owner decisions) |
+| 8 | Private beta preparation (5–10 testers) | Done: `docs/BETA_PLAN.md`, `docs/BETA_TESTER_GUIDE.md` (needs owner decisions) |
+| 9 | Prioritized roadmap to commercial release | Done: `ROADMAP.md` |
 
 ## Next step
 
-1. Confirm the full e2e run on `d0301f0` (log in `QA_RESULTS.md`), then push.
-2. Phase 4: stress-run the two historical flaky tests on mobile (SP-001, SP-002):
-   `CI=1 npx playwright test e2e/beta-readiness.spec.ts:279 e2e/tutorial.spec.ts:42 --project=mobile --repeat-each=25 --retries=0 --trace off`.
-   Both had targeted fixes (`ee62b94`, `a9bade8`) after the CI failures. Close them if they pass.
-3. Phase 5: richer demo data (SP-009), first-run review.
-4. Phase 6: patch dev dependencies (SP-004), code splitting (SP-005), backup/restore and
-   data-integrity review.
+1. **SP-004:** patch dev dependencies (`vite` 8.3.5 → 8.4.4 in the app and `worker/`, `wrangler`
+   → 4.176.0), then `npm run check`, `npm run test:worker`, full e2e.
+2. **SP-005:** route-level code splitting (`React.lazy` per route in `src/App.tsx`, with a small
+   loading state), measure the first-load size, correct the README's "~155 kB". Full e2e after:
+   lessons wait for their targets, so lazy screens should be fine, but check.
+3. Rerun `scripts/upgrade-check/run.sh` and the full suite on the final branch before the owner's
+   go-ahead (`docs/INTEGRATION_PLAN.md`).
+4. Then wait for the owner's decisions below. Nothing is merged or deployed without them.
 
 ## Decisions needed from the owner
 

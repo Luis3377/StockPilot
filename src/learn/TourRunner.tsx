@@ -617,6 +617,8 @@ interface PopoverProps {
 }
 
 type Side = 'below' | 'above' | 'right' | 'left' | 'corner';
+/** How long after a step starts its controls may still be moving into view (smooth scrolling). */
+const SETTLE_MS = 1500;
 const GAP = PAD + 12;
 /** The app's dark-mode accent is too light for white text (3.6:1); the lesson box's primary buttons use a deeper blue (5.7:1). */
 const PRIMARY_DARK = 'dark:bg-[#2563c4] dark:hover:bg-[#1d4f9e]';
@@ -651,8 +653,14 @@ function Popover(p: PopoverProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [size, setSize] = useState({ w: 352, h: 240 });
   const vp = useViewport();
-  const side = useRef<{ index: number; side: Side; sheet: 'top' | 'bottom' } | null>(null);
+  const side = useRef<{ index: number; side: Side; sheet: 'top' | 'bottom'; at: number } | null>(null);
   const coveredFor = useRef<string | null>(null);
+
+  // Coming back to a step (Back, then Next) checks again whether the box covers its control (SP-002).
+  // Declared before the check below, so it runs first.
+  useLayoutEffect(() => {
+    coveredFor.current = null;
+  }, [p.index]);
 
   useLayoutEffect(() => {
     const r = ref.current?.getBoundingClientRect();
@@ -691,21 +699,32 @@ function Popover(p: PopoverProps) {
     // A sheet at the top or bottom, whichever leaves more room, kept for the whole step.
     const roomAbove = p.box.top;
     const roomBelow = vp.h - (p.box.top + p.box.height);
-    if (side.current?.index !== p.index) {
+    // Decided when the step starts, from where the control is then. In the step's first moments the
+    // page may still be scrolling a control into view that started off screen: if the box now covers
+    // every control it must leave free, decide again from where they ended up (SP-002). A box that
+    // leaves one free stays put, so it never jumps onto a control the person scrolled to (M3).
+    const now = Date.now();
+    const sheetCoversAll = (sheet: 'top' | 'bottom') => {
+      const top = sheet === 'top' ? 12 : vp.h - 12 - size.h;
+      return p.boxes.length > 0 && p.boxes.every((b) => top < b.top + b.height && top + size.h > b.top);
+    };
+    if (side.current?.index === p.index && now - side.current.at < SETTLE_MS && sheetCoversAll(side.current.sheet)) {
+      side.current = { ...side.current, sheet: roomAbove > roomBelow ? 'top' : 'bottom' };
+    } else if (side.current?.index !== p.index) {
       // Stay at the same end of the screen as the last step unless that would cover this control,
       // so the box doesn't jump between top and bottom from one step to the next.
       const was = side.current?.sheet;
       const fitsTop = p.box.top >= 12 + size.h + 8;
       const fitsBottom = p.box.top + p.box.height <= vp.h - 12 - size.h - 8;
       const sheet = was === 'top' && fitsTop ? 'top' : was === 'bottom' && fitsBottom ? 'bottom' : roomAbove > roomBelow ? 'top' : 'bottom';
-      side.current = { index: p.index, side: 'below', sheet };
+      side.current = { index: p.index, side: 'below', sheet, at: now };
     }
     style = side.current.sheet === 'top' ? { left: 12, right: 12, top: 12 } : { left: 12, right: 12, bottom: 12 };
     anchoredBottom = side.current.sheet === 'bottom';
   } else {
     const keep = side.current?.index === p.index ? side.current.side : null;
     const chosen = placeBox(p.box, size.w, size.h, vp.w, vp.h, keep);
-    side.current = { index: p.index, side: chosen, sheet: 'bottom' };
+    side.current = { index: p.index, side: chosen, sheet: 'bottom', at: 0 };
     const b = p.box;
     const clampLeft = (x: number) => Math.min(Math.max(8, x), vp.w - size.w - 8);
     const clampTop = (y: number) => Math.min(Math.max(8, y), vp.h - size.h - 8);

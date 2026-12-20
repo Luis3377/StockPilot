@@ -12,8 +12,8 @@ problem with a workaround · **S4** minor polish.
 
 | ID | Title | Sev | Area | Status |
 | --- | --- | --- | --- | --- |
-| SP-001 | Flaky: M3 "centred New calculation" lesson test on mobile | S2 | Tests / Learning Center | Investigating |
-| SP-002 | Flaky: "guided tour: getting around" headline covered on mobile | S2 | Tests / Learning Center | Investigating |
+| SP-001 | Flaky: M3 "centred New calculation" lesson test on mobile | S2 | Tests / Learning Center | Verified (fixed in `ee62b94`) |
+| SP-002 | Lesson box covers the Overview cards on phones (intermittent; flaky test) | S2 | Learning Center / Mobile | Fixed |
 | SP-003 | Dark mode fails WCAG AA contrast on 13 screens (primary buttons 3.6:1, Practice badge) | S3 | UI / Accessibility | Fixed |
 | SP-004 | Dev dependencies have known advisories (Vite critical; wrangler/miniflare/ws high) | S3 | Tooling / Security | Open |
 | SP-005 | Bundle is 1.3 MB (369 kB gzip), README says ~155 kB; no code splitting | S3 | Performance / Docs | Open |
@@ -35,7 +35,10 @@ problem with a workaround · **S4** minor polish.
 - **Test:** `e2e/beta-readiness.spec.ts:279` [mobile].
 - **Symptom:** after tapping the centred New calculation button, the lesson stays on step
   `new` (expected `resale`), with retries failing too.
-- **Status:** Investigating (Phase 4).
+- **Root cause and fix:** both failures predate `ee62b94` ("M3 on phones: don't scroll away from a
+  highlighted control in view"): the lesson scrolled back to the first of the two buttons, so the
+  click landed elsewhere.
+- **Verified:** stress runs on iPhone 13, no retries: **25/25**, then **40/40** twice (2026-12-20).
 
 ### SP-002 — Flaky: "guided tour: getting around" headline covered on mobile
 - **Found:** CI run 44022983850 (`ac587e4`, push), passed on retry ("flaky").
@@ -43,7 +46,23 @@ problem with a workaround · **S4** minor polish.
 - **Symptom:** "the highlighted control (headline) should not be covered". The lesson box
   overlapped the highlighted Overview cards for > 5 s.
 - **Related known issue:** `docs/TUTORIAL_BETA_READINESS.md` → "Phones and two tall cards (M2)".
-- **Status:** Investigating (Phase 4).
+- **Still failing after `a9bade8`:** a stress run (25 repeats, no retries) failed **2/25**. So this was
+  a real, intermittent layout problem a person would see, not a test problem.
+- **Root cause** (found by sampling positions every 100 ms and logging every `scrollIntoView`):
+  1. On a phone the lesson box picks the top or bottom of the screen **once per step**, from where the
+     controls are at that moment. The profit card, which the step explains first, started off screen
+     (y = 864), so "more room above" chose the **top**. The page then scrolled the card into view, to
+     the bottom of the page, and the decision was never revisited: the top sheet ended up over the
+     cards.
+  2. The safety net, scrolling the control clear of the box, ran **once per step index**. The test
+     (and a person) going Back and then Next returned to the same index, so it never ran again.
+- **Fix** (`src/learn/TourRunner.tsx`): in a step's first 1.5 s, if the box covers *every* control it
+  must leave free, it picks its end of the screen again from where they ended up. A box that leaves
+  one free stays put, so it never jumps onto a control the person scrolled to (M3). The covered check
+  resets on each visit to a step.
+- **Verified:** stress runs on iPhone 13, no retries: **40/40** for this test and **40/40** for M3.
+  An intermediate attempt (re-checking without the "every control" condition) fixed this test but
+  broke M3 40/40, which is why the condition is there.
 
 ### SP-003 — Dark mode fails WCAG AA contrast
 - **Found:** `docs/TUTORIAL_QA_1.md` → "Not fixed". White on `#3987e5` = 3.6:1 (AA needs 4.5:1
@@ -68,8 +87,8 @@ problem with a workaround · **S4** minor polish.
 - **Status:** Open (Phase 6).
 
 ### SP-005 — Bundle size and README claim
-- **Found:** `npm run build`, 2026-12-20: `index-*.js` 1,302 kB (369 kB gzip). The README and
-  `vite.config.ts` comment say "~155 kB (gzip)". No route-level code splitting.
+- **Found:** `npm run build`, 2026-12-20: `index-*.js` 1,302 kB (369 kB gzip). The
+  `vite.config.ts` comment said "~155 kB (gzip)". No route-level code splitting.
 - **Impact:** slower first load on phones over mobile data, on every visit that isn't cached by
   the browser (there's no service worker, so the app doesn't open offline either).
 - **Status:** Open (Phase 6).

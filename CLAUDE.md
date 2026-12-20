@@ -124,7 +124,9 @@ worker/        Cloudflare Worker for the AI scanner (invite codes, limits, budge
 - Keep commits focused, with messages explaining *why*. Run `npm run check` before pushing;
   run the affected e2e specs (both projects) for UI changes.
 
-## Known flaky tests (see BUG_TRACKER.md for status)
+## Flaky tests
 
-- `e2e/beta-readiness.spec.ts` "M3: the large centred New calculation button…" (mobile)
-- `e2e/tutorial.spec.ts` "guided tour: getting around…" (mobile, "headline should not be covered")
+None known. The two historical ones (SP-001 M3, SP-002 guided tour) passed 40/40 stress runs on
+mobile after their fixes. To check a suspect test:
+`CI=1 npx playwright test <file>:<line> --project=mobile --repeat-each=40 --retries=0 --trace off`.
+A flaky lesson test usually means a real timing problem a person would also hit (SP-002, SP-013).

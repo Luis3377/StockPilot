@@ -21,7 +21,7 @@ Goal: what's in the 15 PRs, verified and safe to put in front of testers.
 | 1.4 | Upgrade test: Oct 28 data opens unchanged in the new version | Data safety | **Done** (`scripts/upgrade-check/run.sh`) |
 | 1.5 | Patch dev-dependency advisories (Vite 8.4.4, wrangler 4.176) | Security hygiene | Next (SP-004) |
 | 1.6 | Route-level code splitting (1.3 MB → much smaller first load); fix the README's size claim | Phone performance | Next (SP-005) |
-| 1.7 | Confirm the two historical flaky tests are fixed (stress run) | Reliable CI | Next (SP-001, SP-002) |
+| 1.7 | Confirm the two historical flaky tests are fixed (stress run) | Reliable CI | **Done**: SP-001 verified; SP-002 was a real bug, fixed; both 40/40 |
 | 1.8 | Land the stack (`docs/INTEGRATION_PLAN.md`): deploy gate, top-down merges, one gated deploy | Ship | **(owner)** go-ahead |
 
 ## Stage 2: Private beta (5–10 testers, ~3 weeks)

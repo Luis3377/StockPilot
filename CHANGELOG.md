@@ -40,6 +40,8 @@ All notable user-visible changes to StockPilot. Format follows
   and Year-End Review (SP-010).
 - Forms no longer show the previous form's values for a moment when opened, and typing straight
   after opening is never overwritten (SP-013).
+- On phones, the lesson box no longer ends up covering the Overview cards it's explaining when they
+  start off screen, or after going Back and then Next (SP-002).
 
 ## History of the stacked branches (open PRs #1–#15, not yet on the default branch)
 

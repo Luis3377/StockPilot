@@ -5,6 +5,23 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-20 — Phase 4: the two historical flaky tests (SP-001, SP-002)
+
+Stress runs on iPhone 13 (`--repeat-each`, `--retries=0`, 4 workers):
+
+| Run | M3 (SP-001) | Guided tour (SP-002) |
+| --- | --- | --- |
+| Baseline (`e1863e8`) | 25/25 | **23/25** (2 failures: "headline should not be covered") |
+| First attempt (retry coverage + flip sheet) | 40/40 | **30/40**, worse; reverted |
+| Second attempt (re-decide the sheet while settling, any movement) | **0/40** | 40/40; broke M3 |
+| **Final fix** (re-decide only when the box covers every control it must leave free; covered check resets per visit) | **40/40** | **40/40** |
+
+**Full suite #3** with the final SP-002 fix and the richer demo (`CI=1`, both projects, 382 tests):
+**372 passed, 0 failed, 0 flaky, 10 skipped** (14.6 min).
+
+Diagnosis: a temporary spec sampled the lesson box, the cards and `scrollY` every 100 ms and
+logged every `scrollIntoView` call. See SP-002 in `BUG_TRACKER.md`.
+
 ## 2026-12-20 — Phase 5/6: richer demo, upgrade check
 
 | Run | Scope | Result |
