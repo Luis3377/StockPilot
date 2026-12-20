@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
+import { ScreenError } from './ErrorScreens';
 import {
   AlertTriangle,
   BarChart3,
@@ -346,7 +348,11 @@ export function Layout() {
         <main className="min-w-0 px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pt-8 lg:pb-12 print:p-0">
           <div className="mx-auto max-w-6xl">
             {location.pathname === '/' && <ResumeTour />}
-            <Outlet />
+            {/* A screen that fails to render shows an error in its place; the menus keep working. */}
+            <ErrorBoundary resetKey={location.pathname} fallback={(error, reset) => <ScreenError error={error} reset={reset} />}>
+              <CrashProbe area="screen" />
+              <Outlet />
+            </ErrorBoundary>
           </div>
         </main>
       </div>

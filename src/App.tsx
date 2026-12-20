@@ -34,6 +34,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { NotFound } from './pages/NotFound';
 import { LearnPage } from './pages/LearnPage';
 import { TourProvider } from './learn/TourProvider';
+import { CrashProbe } from './ui/ErrorBoundary';
 
 function useTheme() {
   const theme = useAppState((s) => s.settings.theme);
@@ -85,6 +86,7 @@ export function App() {
 
   return (
     <ToastProvider>
+      <CrashProbe area="app" />
       <ConfirmProvider>
         {!onboarded ? (
           <Onboarding />

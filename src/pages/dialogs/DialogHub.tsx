@@ -8,6 +8,8 @@ import { ImportDialog } from './ImportDialog';
 import { RestoreDialog } from './RestoreDialog';
 import { LotFormDialog, type BidLotPrefill } from './LotFormDialog';
 import { LotEditDialog } from './LotEditDialog';
+import { CrashProbe, ErrorBoundary } from '../../ui/ErrorBoundary';
+import { FormError } from '../ErrorScreens';
 
 interface DialogApi {
   addItem(): void;
@@ -80,6 +82,9 @@ export function DialogHub({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
+      {/* A form that fails to render is replaced by a message; closing it (or opening another) tries again. */}
+      <ErrorBoundary resetKey={open} fallback={(error) => <FormError error={error} onClose={close} />}>
+      {open && <CrashProbe area="dialog" />}
       <ItemFormDialog
         open={open?.kind === 'item'}
         itemId={open?.kind === 'item' ? open.itemId : null}
@@ -100,6 +105,7 @@ export function DialogHub({ children }: { children: ReactNode }) {
       <PayoutImportDialog open={open?.kind === 'payouts'} onClose={close} />
       <LotFormDialog open={open?.kind === 'lot'} fromBid={open?.kind === 'lot' ? (open.fromBid ?? null) : null} onClose={close} />
       <LotEditDialog open={open?.kind === 'editLot'} lotId={open?.kind === 'editLot' ? open.lotId : null} onClose={close} />
+      </ErrorBoundary>
     </Ctx.Provider>
   );
 }
