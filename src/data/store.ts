@@ -14,7 +14,8 @@ import { emptyData, defaultSettings, type AppData, type DatasetId, type PhotoRec
 import { sanitizeAppData, sanitizeSettings } from './sanitize';
 import { buildDemoData } from './demo';
 import { openStorage, type StorageAdapter } from './storage';
-import { createBackup, type ParsedBackup } from './backup';
+import { countRecords, createBackup, type ParsedBackup } from './backup';
+import { BUILD_ID, BUILT_AT } from '../lib/buildInfo';
 
 export interface AppState {
   status: 'loading' | 'ready' | 'error';
@@ -25,6 +26,19 @@ export interface AppState {
   storageKind: 'indexeddb' | 'memory';
   persistGranted: boolean | null;
   saveError: string | null;
+  /**
+   * Another open tab runs a different version: 'newer' (reload this one) or 'older' (that tab
+   * could save over records it doesn't know about). Null when none has been seen.
+   */
+  otherVersion: 'newer' | 'older' | null;
+}
+
+/** Messages between open tabs. Versions before Dec 2026 send only `from` and `kind`. */
+interface TabMessage {
+  from: string;
+  kind: 'data' | 'settings' | 'hello' | 'here';
+  build?: string;
+  builtAt?: string;
 }
 
 type Listener = () => void;
@@ -57,6 +71,7 @@ export class AppStore {
     storageKind: 'indexeddb',
     persistGranted: null,
     saveError: null,
+    otherVersion: null,
   };
   private listeners = new Set<Listener>();
   private adapter: StorageAdapter | null = null;
@@ -124,17 +139,36 @@ export class AppStore {
   private listenToOtherTabs() {
     if (typeof BroadcastChannel === 'undefined') return;
     this.channel = new BroadcastChannel('stockpilot-sync');
-    this.channel.onmessage = async (event: MessageEvent<{ from: string; kind: 'data' | 'settings' }>) => {
-      if (event.data?.from === TAB_ID || !this.adapter) return;
+    this.channel.onmessage = async (event: MessageEvent<TabMessage>) => {
+      const msg = event.data;
+      if (!msg || msg.from === TAB_ID || !this.adapter) return;
+      this.noteOtherVersion(msg);
+      // A tab saying it's open: answer, so it learns this tab's version too. Nothing to reload.
+      if (msg.kind === 'hello') return this.post('here');
+      if (msg.kind === 'here') return;
       const settings = sanitizeSettings(await this.adapter.getSettings());
       const dataset = datasetFor(settings);
       const data = await this.loadDataset(dataset);
       this.set({ settings, dataset, data });
     };
+    this.post('hello');
+  }
+
+  /** Remembers that another tab runs a different build (an old tab sends no build at all). */
+  private noteOtherVersion(msg: TabMessage) {
+    if (msg.build === BUILD_ID) return;
+    const otherIsNewer = Boolean(msg.builtAt && BUILT_AT && msg.builtAt > BUILT_AT);
+    const otherVersion = otherIsNewer ? 'newer' : 'older';
+    // 'older' wins: it's the case that can lose records.
+    if (this.state.otherVersion !== otherVersion && this.state.otherVersion !== 'older') this.set({ otherVersion });
+  }
+
+  private post(kind: TabMessage['kind']) {
+    this.channel?.postMessage({ from: TAB_ID, kind, build: BUILD_ID, builtAt: BUILT_AT } satisfies TabMessage);
   }
 
   private notifyOtherTabs(kind: 'data' | 'settings') {
-    this.channel?.postMessage({ from: TAB_ID, kind });
+    this.post(kind);
   }
 
   private pendingWrites = 0;
@@ -293,7 +327,8 @@ export class AppStore {
    * ones are removed, so a failure part-way (e.g. storage full) leaves the current data intact.
    * Photos get fresh ids so a backup restored into another dataset can't collide with it.
    */
-  async restore(backup: ParsedBackup, restoreSettings: boolean): Promise<void> {
+  /** Replaces the open records with a backup's, then reads them back from storage to confirm they were all saved. */
+  async restore(backup: ParsedBackup, restoreSettings: boolean): Promise<{ verified: boolean; problems: string[] }> {
     this.assertCanManageData();
     await this.flush();
     this.assertCanManageData();
@@ -310,6 +345,7 @@ export class AppStore {
     await this.storage.putData(dataset, data);
     this.set({ data });
     await this.storage.deletePhotos(oldPhotoIds).catch(() => undefined);
+    const problems = await this.checkStored(dataset, data, photos.length);
     if (restoreSettings) {
       // Which dataset is open stays as it is; tutorial progress comes from the backup, minus any running lesson.
       const { demoActive, practiceActive, onboarded, lastBackupAt } = this.state.settings;
@@ -328,6 +364,23 @@ export class AppStore {
       });
     }
     this.notifyOtherTabs('data');
+    return { verified: problems.length === 0, problems };
+  }
+
+  /** Compares what storage now holds with what was meant to be saved: record counts by kind, and photos. */
+  private async checkStored(dataset: DatasetId, expected: AppData, photoCount: number): Promise<string[]> {
+    try {
+      const want = countRecords(expected);
+      const got = countRecords(sanitizeAppData(await this.storage.getData(dataset)));
+      const problems = Object.entries(want)
+        .filter(([key, n]) => got[key] !== n)
+        .map(([key, n]) => `${key}: ${got[key] ?? 0} saved of ${n}`);
+      const storedPhotos = (await this.storage.listPhotos(dataset)).length;
+      if (storedPhotos < photoCount) problems.push(`photos: ${storedPhotos} saved of ${photoCount}`);
+      return problems;
+    } catch (e) {
+      return [`the saved records couldn’t be read back (${e instanceof Error ? e.message : 'unknown error'})`];
+    }
   }
 
   /** Applies a CSV import to the open records (refused while practicing). */

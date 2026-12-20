@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { FileUp } from 'lucide-react';
+import { CheckCircle2, FileUp } from 'lucide-react';
 import { parseBackup, type ParsedBackup } from '../../data/backup';
 import { PRACTICE_DATA_LOCK, store, useAppState } from '../../data/store';
 import { isDomainError } from '../../domain/errors';
@@ -11,8 +11,13 @@ import { Button } from '../../ui/Button';
 import { Checkbox } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
 import { plural } from '../../domain/format';
+import { recordProblem } from '../../lib/diagnostics';
 
-export function RestoreDialog({ open, onClose, onRestored }: { open: boolean; onClose: () => void; onRestored?: (restoredSettings: boolean) => void }) {
+/**
+ * Restore from a backup file, or (checkOnly) just read one and say what's in it and whether it can
+ * be restored completely. Checking changes nothing.
+ */
+export function RestoreDialog({ open, onClose, onRestored, checkOnly = false }: { open: boolean; onClose: () => void; onRestored?: (restoredSettings: boolean) => void; checkOnly?: boolean }) {
   const current = useAppState((s) => s.data);
   const dataset = useAppState((s) => s.dataset);
   const toast = useToast();
@@ -49,10 +54,15 @@ export function RestoreDialog({ open, onClose, onRestored }: { open: boolean; on
     setBusy(true);
     try {
       forgetPhotos(current.items.flatMap((i) => i.photoIds));
-      await store.restore(backup, withSettings);
+      const result = await store.restore(backup, withSettings);
       // The data now matches that backup file, so it counts as this data's latest backup.
       if (dataset === 'real' && backup.exportedAt && !Number.isNaN(Date.parse(backup.exportedAt))) store.updateSettings({ lastBackupAt: backup.exportedAt });
-      toast.success(`Restored ${plural(backup.data.items.length, 'item')} and ${plural(backup.data.sales.length, 'sale')}.`);
+      if (result.verified) {
+        toast.success(`Restored and checked: ${plural(backup.data.items.length, 'item')} and ${plural(backup.data.sales.length, 'sale')}.`);
+      } else {
+        recordProblem('restore check', new Error(result.problems.join('; ')));
+        toast.error(`Restored, but checking what was saved found a difference (${result.problems[0]}). Keep the backup file, and please report this (Settings → Copy diagnostics).`);
+      }
       onClose();
       onRestored?.(withSettings);
     } catch {
@@ -66,20 +76,32 @@ export function RestoreDialog({ open, onClose, onRestored }: { open: boolean; on
     <Dialog
       open={open}
       onClose={onClose}
-      title="Restore from backup"
-      description={dataset === 'demo' ? 'This replaces the demo data.' : 'This replaces all the data saved here (in this browser or app). The backup file itself isn’t changed.'}
-      testId="restore-dialog"
+      title={checkOnly ? 'Check a backup file' : 'Restore from backup'}
+      description={
+        checkOnly
+          ? 'See what a backup file contains and whether it can be restored completely. Nothing here is changed.'
+          : dataset === 'demo'
+            ? 'This replaces the demo data.'
+            : 'This replaces all the data saved here (in this browser or app). The backup file itself isn’t changed.'
+      }
+      testId={checkOnly ? 'check-backup-dialog' : 'restore-dialog'}
       footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button variant="danger" onClick={() => void restore()} disabled={!backup || dataset === 'practice'} loading={busy}>
-            Replace my data
+        checkOnly ? (
+          <Button variant="primary" onClick={onClose}>
+            Done
           </Button>
-        </>
+        ) : (
+          <>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button variant="danger" onClick={() => void restore()} disabled={!backup || dataset === 'practice'} loading={busy}>
+              Replace my data
+            </Button>
+          </>
+        )
       }
     >
       <div className="space-y-4">
-        {dataset === 'practice' && (
+        {dataset === 'practice' && !checkOnly && (
           <p role="note" className="rounded-xl bg-demo-soft p-3 text-sm text-ink" data-testid="practice-data-lock">
             {PRACTICE_DATA_LOCK}
           </p>
@@ -110,10 +132,33 @@ export function RestoreDialog({ open, onClose, onRestored }: { open: boolean; on
               <li>{plural(backup.data.countHistory.length, 'count')}</li>
               {backup.data.lots.length > 0 && <li>{plural(backup.data.lots.length, 'bulk lot')}</li>}
             </ul>
-            <p className="rounded-lg bg-warn-soft p-2 text-warn-text">
-              Your current {plural(current.items.length, 'item')} and {plural(current.sales.length, 'sale')} will be replaced. Consider downloading a backup of them first.
-            </p>
-            <Checkbox checked={withSettings} onChange={setWithSettings} label="Also restore settings" description="Mode, theme, currency, alert thresholds and Learning Center progress." />
+            {backup.problems.length > 0 ? (
+              <div className="rounded-lg bg-warn-soft p-2 text-warn-text" role="alert" data-testid="backup-problems">
+                <p className="font-medium">Not everything in this file can be restored:</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {backup.problems.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+                <p className="mt-1">Everything else restores normally. If you have a newer backup, try that one.</p>
+              </div>
+            ) : (
+              <p className="flex items-center gap-2 text-good-text" data-testid="backup-complete">
+                <CheckCircle2 className="size-4 shrink-0" aria-hidden /> Every record and photo in this file can be restored.
+              </p>
+            )}
+            {checkOnly ? (
+              <p className="text-ink-2">
+                The records here now: {plural(current.items.length, 'item')} and {plural(current.sales.length, 'sale')}.
+              </p>
+            ) : (
+              <>
+                <p className="rounded-lg bg-warn-soft p-2 text-warn-text">
+                  Your current {plural(current.items.length, 'item')} and {plural(current.sales.length, 'sale')} will be replaced. Consider downloading a backup of them first.
+                </p>
+                <Checkbox checked={withSettings} onChange={setWithSettings} label="Also restore settings" description="Mode, theme, currency, alert thresholds and Learning Center progress." />
+              </>
+            )}
           </div>
         )}
       </div>

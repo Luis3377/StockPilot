@@ -7,3 +7,5 @@ playwright-report
 .DS_Store
 dist-scan-preview
 dist-scan-test
+dist-beta
+dist-beta-test

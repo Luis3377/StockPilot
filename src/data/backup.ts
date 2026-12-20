@@ -42,6 +42,79 @@ export interface ParsedBackup {
   settings: Settings;
   data: AppData;
   photos: BackupPhoto[];
+  /** What in the file can't be restored as it is (damaged records, missing photos). Empty when complete. */
+  problems: string[];
+}
+
+/** How many records of each kind: array lengths at the top level and one level down (e.g. "sourcing.trips"). */
+export function countRecords(data: unknown): Record<string, number> {
+  const counts: Record<string, number> = {};
+  if (!data || typeof data !== 'object') return counts;
+  for (const [key, value] of Object.entries(data)) {
+    if (Array.isArray(value)) counts[key] = value.length;
+    else if (value && typeof value === 'object') {
+      for (const [sub, inner] of Object.entries(value)) if (Array.isArray(inner)) counts[`${key}.${sub}`] = inner.length;
+    }
+  }
+  return counts;
+}
+
+const LABELS: Record<string, [string, string]> = {
+  items: ['item', 'items'],
+  sales: ['sale', 'sales'],
+  adjustments: ['adjustment', 'adjustments'],
+  countHistory: ['count', 'counts'],
+  snapshots: ['value snapshot', 'value snapshots'],
+  lots: ['bulk lot', 'bulk lots'],
+  bidPlans: ['Max Bid plan', 'Max Bid plans'],
+};
+const label = (key: string, n: number) => {
+  const l = LABELS[key];
+  return l ? `${n} ${n === 1 ? l[0] : l[1]}` : `${n} ${key} record${n === 1 ? '' : 's'}`;
+};
+
+/** Records present in `raw` that didn't survive into `clean` (damaged or unreadable). */
+function lostRecords(raw: unknown, clean: AppData): string[] {
+  const before = countRecords(raw);
+  const after = countRecords(clean);
+  return Object.entries(before)
+    .filter(([key, n]) => key in after && n > after[key])
+    .map(([key, n]) => label(key, n - after[key]));
+}
+
+/** Same value regardless of object key order, so two copies of the same records compare equal. */
+function stable(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${stable((value as Record<string, unknown>)[k])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+export interface BackupCheck {
+  ok: boolean;
+  problems: string[];
+}
+
+/**
+ * Reads a backup back exactly as Restore would, and confirms it gives back the same records and
+ * photos. Run on every backup before it's reported as saved.
+ */
+export function verifyBackup(file: BackupFile, text: string): BackupCheck {
+  let parsed: ParsedBackup;
+  try {
+    parsed = parseBackup(text);
+  } catch (e) {
+    return { ok: false, problems: [e instanceof Error ? e.message : 'The file could not be read back.'] };
+  }
+  const problems = [...parsed.problems];
+  if (parsed.photos.length < file.photos.length) problems.push(`${file.photos.length - parsed.photos.length} photo(s) couldn’t be read back`);
+  if (!problems.length && stable(parsed.data) !== stable(file.data)) problems.push('some details would read back differently');
+  return { ok: problems.length === 0, problems };
 }
 
 const isImageDataUrl = (v: unknown): v is string => typeof v === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(v);
@@ -61,6 +134,7 @@ export function parseBackup(text: string): ParsedBackup {
     throw new DomainError('This backup was made by a newer version of StockPilot. Update the app and try again.');
   }
   const data = sanitizeAppData(b.data);
+  const problems = lostRecords(b.data, data).map((what) => `${what} in the file ${what.startsWith('1 ') ? 'is' : 'are'} damaged and can’t be restored`);
   const photos = Array.isArray(b.photos)
     ? b.photos.filter(
         (p): p is BackupPhoto =>
@@ -69,6 +143,8 @@ export function parseBackup(text: string): ParsedBackup {
     : [];
   // Drop references to photos that aren't in the file so the UI never shows broken images.
   const photoIds = new Set(photos.map((p) => p.id));
+  const missing = new Set(data.items.flatMap((i) => i.photoIds).filter((id) => !photoIds.has(id))).size;
+  if (missing) problems.push(`${missing} photo${missing === 1 ? ' is' : 's are'} missing from the file (those items are restored without ${missing === 1 ? 'it' : 'them'})`);
   data.items = data.items.map((i) => ({ ...i, photoIds: i.photoIds.filter((id) => photoIds.has(id)) }));
   return {
     exportedAt: typeof b.exportedAt === 'string' ? b.exportedAt : '',
@@ -76,5 +152,6 @@ export function parseBackup(text: string): ParsedBackup {
     settings: sanitizeSettings(b.settings),
     data,
     photos,
+    problems,
   };
 }

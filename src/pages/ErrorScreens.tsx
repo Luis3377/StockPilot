@@ -1,4 +1,8 @@
-import { Loader2, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import { Download, Loader2, TriangleAlert } from 'lucide-react';
+import { store } from '../data/store';
+import { downloadText, fileStamp } from '../lib/download';
+import { CopyDiagnostics } from './CopyDiagnostics';
 import { Button, LinkButton, buttonClass } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { ErrorDetails } from '../ui/ErrorBoundary';
@@ -56,6 +60,9 @@ export function ScreenError({ error, reset }: { error: Error; reset: () => void 
       </div>
       <p className="mt-4 text-sm text-ink-2">If it keeps happening, please note what you were doing and include the details below when you report it.</p>
       <ErrorDetails error={error} />
+      <div className="mt-4 text-left">
+        <CopyDiagnostics />
+      </div>
     </div>
   );
 }
@@ -89,10 +96,46 @@ export function AppError({ error }: { error: Error }) {
         <h1 className="mt-3 text-xl font-semibold">StockPilot ran into a problem</h1>
         <p className="mt-2 text-sm text-ink-2">{SAVED} Reloading usually fixes this.</p>
       </div>
-      <button type="button" className={buttonClass('primary', 'md', 'mt-6')} onClick={() => window.location.reload()}>
-        Reload StockPilot
-      </button>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <button type="button" className={buttonClass('primary', 'md')} onClick={() => window.location.reload()}>
+          Reload StockPilot
+        </button>
+        <EmergencyBackup />
+      </div>
       <ErrorDetails error={error} />
+      <div className="mt-4 text-left">
+        <CopyDiagnostics />
+      </div>
     </main>
+  );
+}
+
+/**
+ * If StockPilot fails every time it opens, a backup is the way to keep your records safe (and to
+ * send them to a fixed version). Offered while the records are loaded; never in a practice lesson.
+ */
+function EmergencyBackup() {
+  const [status, setStatus] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const { status: loadStatus, dataset } = store.getState();
+  if (loadStatus !== 'ready' || dataset === 'practice') return null;
+  const run = async () => {
+    setStatus('busy');
+    try {
+      const { file, dataset: ds } = await store.createBackupFile();
+      downloadText(`stockpilot-${ds === 'demo' ? 'demo-' : ''}backup-${fileStamp()}.json`, JSON.stringify(file), 'application/json');
+      setStatus('done');
+    } catch {
+      setStatus('failed');
+    }
+  };
+  return (
+    <>
+      <button type="button" className={buttonClass('secondary', 'md')} onClick={() => void run()} disabled={status === 'busy'} data-testid="emergency-backup">
+        <Download className="size-4" aria-hidden /> Download a backup
+      </button>
+      <p className="w-full text-sm text-ink-2" role="status">
+        {status === 'done' ? 'Backup downloaded. Keep the file somewhere safe.' : status === 'failed' ? 'The backup couldn’t be created.' : ''}
+      </p>
+    </>
   );
 }

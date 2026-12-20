@@ -5,6 +5,7 @@
 // `window.__stockpilotCrash` to an area makes that area throw on its next render. Normal builds
 // compile the hook away (checked at the end).
 
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { addItem, nav, onboard, reloadWhenSaved } from './helpers';
 import { lessonRow, openLearn } from './tourHelpers';
@@ -94,6 +95,14 @@ test('if the whole app fails, a full-page message offers a reload, and reloading
   const err = page.getByTestId('app-error');
   await expect(err.getByRole('heading', { level: 1, name: 'StockPilot ran into a problem' })).toBeVisible();
   await expect(err).toContainText('Records you’ve already saved are still stored in this browser.');
+  // Even with the app down, the records can be saved to a backup file.
+  const download = page.waitForEvent('download');
+  await err.getByTestId('emergency-backup').click();
+  const backup = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
+  expect(backup.format).toBe('stockpilot-backup');
+  expect(backup.data.items.map((i: { name: string }) => i.name)).toEqual(['Brass lamp']);
+  await expect(err.getByRole('status').filter({ hasText: 'Backup downloaded' })).toBeVisible();
+  await expect(err.getByTestId('copy-diagnostics')).toBeVisible();
   await err.getByRole('button', { name: 'Reload StockPilot' }).click(); // the reload clears the test flag
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   await nav(page, 'Inventory');

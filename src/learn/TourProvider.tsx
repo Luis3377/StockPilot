@@ -150,7 +150,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
       {children}
       {active && lesson ? (
         mine ? (
-          <ErrorBoundary resetKey={lesson.id} fallback={(_, reset) => <LessonError practice={lesson.practice} reset={reset} />}>
+          <ErrorBoundary area="lesson" resetKey={lesson.id} fallback={(_, reset) => <LessonError practice={lesson.practice} reset={reset} />}>
             <CrashProbe area="lesson" />
             <TourRunner key={lesson.id} lesson={lesson} active={active} staticEnv={staticEnv} />
           </ErrorBoundary>

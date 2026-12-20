@@ -2,6 +2,8 @@ import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } fr
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
 import { ScreenError, ScreenLoading } from './ErrorScreens';
+import { UpdateBanner } from './UpdateBanner';
+import { CHANNEL } from '../lib/buildInfo';
 import {
   AlertTriangle,
   BarChart3,
@@ -90,6 +92,11 @@ function Logo() {
     <div className="flex items-center gap-2.5">
       <img src="./icon.svg" alt="" className="size-8 rounded-[9px]" />
       <span className="text-[17px] font-semibold tracking-tight text-ink">StockPilot</span>
+      {CHANNEL === 'beta' && (
+        <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-text" data-testid="beta-badge">
+          Beta
+        </span>
+      )}
     </div>
   );
 }
@@ -336,6 +343,7 @@ export function Layout() {
           {dataset === 'demo' && <DemoBanner />}
           {dataset === 'practice' && <PracticeBanner />}
           <StorageWarnings />
+          <UpdateBanner />
           {/* Mobile top bar */}
           <header className="flex h-14 items-center justify-between border-b border-line bg-canvas/90 px-4 backdrop-blur lg:hidden">
             <Logo />
@@ -349,7 +357,7 @@ export function Layout() {
           <div className="mx-auto max-w-6xl">
             {location.pathname === '/' && <ResumeTour />}
             {/* A screen that fails to render shows an error in its place; the menus keep working. */}
-            <ErrorBoundary resetKey={location.pathname} fallback={(error, reset) => <ScreenError error={error} reset={reset} />}>
+            <ErrorBoundary area="screen" resetKey={location.pathname} fallback={(error, reset) => <ScreenError error={error} reset={reset} />}>
               <CrashProbe area="screen" />
               <Suspense fallback={<ScreenLoading />}>
                 <Outlet />

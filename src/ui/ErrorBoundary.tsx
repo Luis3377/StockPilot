@@ -1,10 +1,13 @@
 import { Component, type ReactNode } from 'react';
+import { recordProblem } from '../lib/diagnostics';
 
 type Props = {
   /** What to show instead of the children after one of them throws while rendering. */
   fallback: (error: Error, reset: () => void) => ReactNode;
   /** When this changes (e.g. the route), a boundary showing its fallback tries its children again. */
   resetKey?: unknown;
+  /** Names the part of the app in "Copy diagnostics" (screen, form, lesson, app). */
+  area?: string;
   children: ReactNode;
 };
 
@@ -20,6 +23,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(error: unknown): State {
     return { error: error instanceof Error ? error : new Error(String(error)) };
+  }
+
+  componentDidCatch(error: unknown) {
+    recordProblem(this.props.area ?? 'app', error);
   }
 
   componentDidUpdate(prev: Props) {

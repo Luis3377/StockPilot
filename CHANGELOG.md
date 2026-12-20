@@ -7,6 +7,24 @@ All notable user-visible changes to StockPilot. Format follows
 ## [Unreleased] — `claude/funny-mccarthy-g5cp6t` (from `fix/tutorial-beta-readiness` @ a9bade8)
 
 ### Added
+- **"A new version is available"**: open copies check the site's `version.json` (written by each
+  build) after opening, every 30 minutes and when you come back to the tab, and offer a reload.
+  The check is a request to StockPilot's own site and carries nothing about your records.
+- **Two versions in two tabs**: a tab running a different version is noticed. An older one gets a
+  warning to close or reload it before making changes; a newer one offers a reload.
+- **Copy diagnostics** (Settings → Reporting a problem, and on error screens): version, browser,
+  settings and how many records of each kind. Never names, notes, prices or amounts; quoted text
+  and numbers are removed from error messages. A preview shows exactly what's copied.
+- **Backups are checked**: every backup is read back exactly as Restore would before it's
+  reported as saved (and isn't counted as your latest backup if it fails), and every restore reads
+  the saved records back from storage to confirm them.
+- **Check a backup file** (Settings → Backup & restore) shows what a file contains and whether it
+  can be restored completely, without changing anything. Restore lists anything it can't bring
+  back (damaged records, missing photos) before you confirm.
+- **Download a backup** from the full-page error screen, so records can be saved even when the app
+  won't open.
+- **Private beta build** (`npm run build:beta`): a "Beta" label, a "Send feedback" link when a form
+  is configured, and the AI scanner refused at build time.
 - Project documentation for continued development: `CLAUDE.md`, `PROJECT_STATUS.md`,
   `ROADMAP.md`, `BUG_TRACKER.md`, `QA_RESULTS.md`, `CHANGELOG.md`.
 - Browser tests: an independent walk of all 17 lessons in every mode with practice-data

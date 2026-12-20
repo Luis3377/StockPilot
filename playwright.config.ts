@@ -3,6 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 4174;
 /** A second build with the AI scanner switched on (its API is mocked in the tests). */
 export const SCAN_PORT = 4175;
+/** The private beta build (`--mode beta`), with a placeholder feedback-form link. */
+export const BETA_PORT = 4176;
+export const BETA_FEEDBACK_URL = 'https://forms.example.com/stockpilot-beta';
 
 export default defineConfig({
   testDir: './e2e',
@@ -32,6 +35,12 @@ export default defineConfig({
     {
       command: `npx vite build --mode scantest --outDir dist-scan-test && npx vite preview --outDir dist-scan-test --port ${SCAN_PORT} --strictPort --bypass-lock`,
       port: SCAN_PORT,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+    },
+    {
+      command: `VITE_FEEDBACK_URL=${BETA_FEEDBACK_URL} npx vite build --mode beta --outDir dist-beta-test && npx vite preview --outDir dist-beta-test --port ${BETA_PORT} --strictPort --bypass-lock`,
+      port: BETA_PORT,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
