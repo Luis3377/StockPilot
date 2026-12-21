@@ -5,6 +5,23 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-21 — Beta tools, backup checks, version guard (after the owner's decisions)
+
+| Run | Scope | Result |
+| --- | --- | --- |
+| `npm run check` | working branch `e3f8c0e` | 455/455 unit (incl. backup verification, diagnostics, update check, restore read-back), build OK |
+| New browser specs | `e2e/beta-tools.spec.ts`, `e2e/error-boundary.spec.ts` (emergency backup, diagnostics), both projects | 30/30 passed; save-again (storage full simulated) 2/2 |
+| Beta build guard | `VITE_SCAN_API_URL=… vite build --mode beta` | Refused with the intended error (exit 1); a normal beta build writes a valid `version.json` |
+| 320 px phone + WCAG 2.2 | New "small phone (320 px wide)" sweep (mobile, business sample); `wcag22aa` added to every axe check; a one-off target-size scan | Passed; no target-size violations |
+| First-screen time (`scripts/perf/first-load.mjs`) | iPhone 13 profile, CDP throttling, `dist` served locally | Fast 4G + 4× slower CPU: 587 / 621 / 716 ms (median 621 ms); slow 3G + 6× CPU: ~6.8 s; ~273 kB transferred. Decision: no further code splitting (marginal gain; dialogs would wait on fetches) |
+| **Full suite #5** | `07810e8`, `CI=1`, both projects, 406 tests | **391 passed, 4 failed, 11 skipped** (16.8 min). All 4 failures = **SP-015** (the new backup check rejected backups of items added with the form; data and trust specs, both projects). No other failure; no WCAG 2.2 finding |
+| SP-015 retest | `e3f8c0e`: `data`, `trust`, `beta-tools` specs, both projects | **60 passed**, 2 skipped; unit regression test fails without the fix, passes with it |
+| **Version guard** (branch `claude/version-guard`, `926da14`) | `npm run check` | 461/461 unit (6 new, fake-indexeddb), build OK |
+| | `e2e/version-guard.spec.ts`, both projects | 4/4 passed (waiting screen and "replaced" screen, both axe-clean incl. WCAG 2.2) |
+| | `scripts/version-guard-check/run.sh`: real `281d57b` build + this build, one origin, throwaway profile | **Passed**, 14/14 checks, no page errors |
+| | `scripts/upgrade-check/run.sh` on the guard branch (database now version 2) | **Passed**: no differences (1,072 fields after opening, after a change, after an old backup restore) |
+| **Full suite #6** | `926da14` (guard branch = working branch + guard), `CI=1`, both projects | **399 passed, 0 failed, 0 flaky, 11 skipped** (16.4 min), exit 0. Includes SP-015's fix and the new version-guard spec; covers every commit on the working branch |
+
 ## 2026-12-20 — Phase 6: dependency patch (SP-004), screens loaded on demand (SP-005)
 
 | Run | Scope | Result |

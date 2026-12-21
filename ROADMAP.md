@@ -1,12 +1,12 @@
 # Roadmap to commercial release
 
-_Phase 9 rewrite, 2026-12-20. Progress lives in `PROJECT_STATUS.md`; defects in
+_Phase 9 rewrite, 2026-12-20; statuses updated 2026-12-21. Progress lives in `PROJECT_STATUS.md`; defects in
 `BUG_TRACKER.md`. Anything marked **(owner)** is a product, money or permission decision._
 
 StockPilot today: a feature-rich, local-first web app (inventory, cent-exact profit, bulk lots,
 Max Bid, Predicted vs. actual, profit by source, eBay payouts, Monthly Close, Year-End,
-Financial Planning, an explainable assistant, a 17-lesson Learning Center), with 438 unit tests and
-~370 browser tests. Its gaps before people pay for it are **distribution, data safety beyond one
+Financial Planning, an explainable assistant, a 17-lesson Learning Center), with 455 unit tests and
+~400 browser tests. Its gaps before people pay for it are **distribution, data safety beyond one
 browser, and a business model**, not features.
 
 ## Stage 1: Release candidate (now → private beta). Engineering only, ~1–2 weeks
@@ -20,9 +20,11 @@ Goal: what's in the 15 PRs, verified and safe to put in front of testers.
 | 1.3 | Richer demo data (lots, Max Bid, sources, planning) | First-run value | **Done** (SP-009) |
 | 1.4 | Upgrade test: Oct 28 data opens unchanged in the new version | Data safety | **Done** (`scripts/upgrade-check/run.sh`) |
 | 1.5 | Patch dev-dependency advisories (Vite 8.4.4, wrangler 4.176) | Security hygiene | **Done**: `npm audit` 0 in app and worker |
-| 1.6 | Route-level code splitting | Phone performance | **Done**: first load 369 → ~265 kB gzip; more possible (lazy assistant panel and charts) |
+| 1.6 | Route-level code splitting | Phone performance | **Done**: first load 369 → ~265 kB gzip. Measured on a throttled phone: first screen ~0.6 s on fast 4G, ~6.8 s on slow 3G; further splitting judged not worth it (`QA_RESULTS.md`) |
 | 1.7 | Confirm the two historical flaky tests are fixed (stress run) | Reliable CI | **Done**: SP-001 verified; SP-002 was a real bug, fixed; both 40/40 |
-| 1.8 | Land the stack (`docs/INTEGRATION_PLAN.md`): deploy gate, top-down merges, one gated deploy | Ship | **(owner)** go-ahead |
+| 1.8 | Land the stack (`docs/INTEGRATION_PLAN.md`): deploy gate, top-down merges, one gated deploy | Ship | Gate approved and prepared (**owner** applies it); PR #16 open; merges and deploy wait for **(owner)** authorization |
+| 1.9 | Version guard: the Oct 2026 release can never save over newer records | Data safety | **Built and tested** on `claude/version-guard` (`docs/VERSION_GUARD.md`); merge with the release **(owner)** |
+| 1.10 | Backups read back before they count; restores confirmed; "Check a backup file"; save-error recovery | Data safety | **Done** |
 
 ## Stage 2: Private beta (5–10 testers, ~3 weeks)
 
@@ -30,10 +32,10 @@ Plan: `docs/BETA_PLAN.md`; testers get `docs/BETA_TESTER_GUIDE.md`.
 
 | # | Item | Notes |
 | --- | --- | --- |
-| 2.1 | Hosting: live site vs. separate beta site | **(owner)**, see the integration plan |
-| 2.2 | Feedback channel (form or email) | **(owner)** |
-| 2.3 | "Copy diagnostics" in Settings: app version, browser, mode, record counts (no record contents), to paste into a report | Small; makes reports actionable |
-| 2.4 | "A new version is available, reload" notice, plus a warning when two versions are open in two tabs | Prevents the old-tab overwrite described in the integration plan between future versions. A tab still on the Oct 28 version can't be warned (its code can't change); only the optional version guard in the integration plan covers that |
+| 2.1 | Hosting | **Decided**: separate beta site (Cloudflare Pages + Access, $0). Prepared: `docs/DEPLOYMENT.md`; **(owner)** sets up the accounts |
+| 2.2 | Feedback channel | **Decided**: private form. Prepared: `docs/beta/FEEDBACK_FORM.md` + script; **(owner)** creates and opens it |
+| 2.3 | "Copy diagnostics" in Settings and on error screens (no record contents) | **Done** |
+| 2.4 | "A new version is available, reload" notice, plus a warning when two versions are open in two tabs | **Done**. The Oct 2026 release itself is covered by the version guard (1.9) |
 | 2.5 | Backup reminders tuned from what testers do (how many back up unprompted?) | Data safety |
 | 2.6 | Fix S1/S2 findings within days; batch S3/S4 | Triage rules in the beta plan |
 
