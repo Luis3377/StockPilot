@@ -1,42 +1,44 @@
 # Project status
 
-_Last updated: 2026-12-20 (session 1, continued)_
+_Last updated: 2026-12-21 (session 1, continued after the owner's decisions)_
 
 ## Where things stand
 
-- **Working branch:** `claude/funny-mccarthy-g5cp6t`, branched from `fix/tutorial-beta-readiness`
-  @ `a9bade8` (verified identical to `origin/fix/tutorial-beta-readiness`).
+- **Working branch:** `claude/funny-mccarthy-g5cp6t` (from `fix/tutorial-beta-readiness` @
+  `a9bade8`). **PR #16** (https://github.com/Luis3377/StockPilot/pull/16) proposes it into
+  `fix/tutorial-beta-readiness`. Open, **not merged**.
+- **Version guard:** `claude/version-guard`, one commit on top of the working branch
+  (`docs/VERSION_GUARD.md`). Pushed; not merged and no PR yet: both wait for the owner.
 - **Default branch** `claude/stockpilot-prototype` @ `281d57b` (Oct 28) is what's live on GitHub
-  Pages. It is 79 commits behind the baseline. All later work is in 15 open, stacked PRs.
-- **Baseline health (a9bade8, this session):** typecheck clean · unit 438/438 · build OK ·
-  worker 88/88 · e2e: see `QA_RESULTS.md`.
+  Pages. Untouched. All later work is in the 15 stacked PRs plus #16.
+- **Health (latest):** `npm run check` 455 unit tests on the working branch (461 with the guard) ·
+  full browser suite #5 on `07810e8`: 391 passed, 4 failed, all one new bug (SP-015, fixed in
+  `e3f8c0e`; the affected specs then passed 60/60) · suite #6 on the guard branch
+  (working branch + guard): **399 passed, 0 failed, 0 flaky** · upgrade check and version-guard check passed.
+- **Nothing deployed, published or sent.** The beta site, feedback form and production gate are
+  prepared and need the owner's accounts (`docs/DEPLOYMENT.md`, "What needs you").
 
 ## Phase plan
 
 | # | Phase | Status |
 | --- | --- | --- |
-| 1 | Persistent docs (`CLAUDE.md` + tracking docs) | Done |
-| 2 | Browser verification of PR #15 tutorial fixes (17 lessons, finance, mobile, practice isolation) | Done: SP-006, SP-007 fixed |
-| 3 | Audit of every feature in all three modes | Done: SP-003, SP-010, SP-014 fixed |
-| 4 | Fix confirmed defects, regression tests, flaky-test investigation | Done: SP-008, SP-013 fixed; SP-001 verified; SP-002 root-caused and fixed |
-| 5 | UI/UX polish (usability, consistency, accessibility, first-run) | Done for beta: SP-009 (demo), SP-011; SP-012 by design |
-| 6 | Data integrity, backup/recovery, financial accuracy, performance, privacy, readiness | Done for beta: upgrade check passed, SP-004 and SP-005 fixed; privacy checked (no network calls with the AI off) |
-| 7 | Integration strategy for the 15 PRs + Pages auto-deploy | Done: `docs/INTEGRATION_PLAN.md` (needs owner decisions) |
-| 8 | Private beta preparation (5–10 testers) | Done: `docs/BETA_PLAN.md`, `docs/BETA_TESTER_GUIDE.md` (needs owner decisions) |
-| 9 | Prioritized roadmap to commercial release | Done: `ROADMAP.md` |
+| 1–9 | Docs, tutorial verification, audit, fixes, polish, data/perf/privacy, integration plan, beta prep, roadmap | Done (session log below) |
+| 10 | Owner decisions of 2026-12-20: #16, deploy gate, beta tools, version guard, beta package | **Done for everything Claude can do**; owner actions open |
 
 ## Next step
 
-All nine phases have a first complete pass. What's left needs the owner, or is optional polish:
+The beta is ready for the owner's setup. In order (details in `docs/RELEASE_CHECKLIST.md`):
 
-1. **Owner decisions** below (deploy gate, beta hosting, go-ahead for the top-down merges, feedback
-   channel). Nothing is merged or deployed without them.
-2. Both were green on the branch's latest commit (full suite #4: 374 passed, 0 flaky; upgrade check
-   passed). If anything changes before the go-ahead, rerun `scripts/upgrade-check/run.sh` and the
-   full e2e suite, then open PR #16 (`claude/funny-mccarthy-g5cp6t` → `fix/tutorial-beta-readiness`) as in
-   `docs/INTEGRATION_PLAN.md` step 2 (only once the owner says go).
-3. Optional, from `ROADMAP.md` stage 2: "Copy diagnostics" in Settings, a "new version available"
-   notice, more code splitting (assistant panel, charts).
+1. **Owner:** "What needs you" items 1–7 in `docs/DEPLOYMENT.md` (production gate; Cloudflare
+   account, Pages project, token; GitHub `beta` environment; Access; feedback form).
+2. **Owner:** say "go" for the first beta deploy, and whether the version guard ships with the
+   beta (recommended: yes, so testers run what production will; it's harmless on a fresh site).
+3. **Claude, after that "go":** rerun the full suite and upgrade check on the exact commit; create
+   the `beta` branch from it and push; the owner approves the run in Actions.
+4. **Owner:** test the beta (checklist part B), then invite testers.
+
+If a session resumes before any owner action: nothing is blocked on Claude. Optional work only:
+keep PR #16's description current, rerun suites after any change.
 
 ## Owner decisions (2026-12-20)
 
@@ -60,17 +62,43 @@ the owner's explicit approval.
 
 ## Decisions needed from the owner
 
-_None open._ Actions only the owner can take are listed in `docs/DEPLOYMENT.md` ("What needs
-you").
+Actions only the owner can take (accounts, settings) are listed in `docs/DEPLOYMENT.md` ("What
+needs you"). Decisions waiting for the owner, none of them urgent:
+
+1. **"Go" for the first beta deploy**, once the setup is done.
+2. **Ship the version guard with the beta?** Recommended: yes (testers then run what production
+   will; on a fresh beta site it changes nothing visible). Otherwise it waits for the production
+   release.
+3. Later: authorization for the top-down merges and the production deploy
+   (`docs/INTEGRATION_PLAN.md`, `docs/RELEASE_CHECKLIST.md` part D).
 
 **Important for any release:** never roll back the live site to the Oct 28 version once users
-have the new one. The old code would delete the new kinds of records on its next save.
+have the new one. The old code would delete the new kinds of records on its next save (with the
+version guard, it can't open them at all).
 
 ## Blockers
 
 _None._
 
 ## Session log
+
+### Session 1 (after the owner's decisions) — 2026-12-20/21
+- CI split into per-device browser jobs (the single job was near its time limit) (`67618f6`).
+- PR #16 opened.
+- New: "a new version is available" notice and a two-versions-in-two-tabs warning; Copy
+  diagnostics (no record contents); backups read back before they count; restores confirmed;
+  "Check a backup file"; emergency backup on the crash screen; private beta build with a Beta
+  label, feedback link and the AI scanner refused at build time (`13de892`).
+- Save-error bar with "Save again" and "Download a backup"; 320 px phone sweep; WCAG 2.2 AA added
+  to axe checks; beta note in onboarding; phone load-time script (`07810e8`).
+- Full suite #5 found SP-015 (the new backup check rejected form-added items); fixed with a
+  regression test (`e3f8c0e`).
+- Beta package: deploy workflow, `docs/DEPLOYMENT.md` (hosting, $0 costs, setup, gate),
+  feedback form spec + Apps Script (creates the forms closed), tester guide, invitation,
+  `docs/RELEASE_CHECKLIST.md` (`4475fe8`).
+- Version guard built on `claude/version-guard` with unit, browser and two-release checks, all
+  on disposable data (`926da14`).
+
 
 ### Session 1 (later) — 2026-12-20
 - Phase 5: the demo now shows the signature features: a lot, a Max Bid plan, sourcing, a trip,

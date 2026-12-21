@@ -29,6 +29,10 @@ All notable user-visible changes to StockPilot. Format follows
 - **Beta welcome note** on the first onboarding step of the beta build: the beta site keeps its own
   records, and where to send feedback.
 - `scripts/perf/first-load.mjs`: first-screen timing on throttled phone profiles.
+- Release tooling (no change to the app): a beta deploy workflow (`.github/workflows/deploy-beta.yml`,
+  runs only for a `beta` branch and waits for approval), and the production workflow now deploys
+  only from the default branch (an unused `main` trigger was removed). Docs: `docs/DEPLOYMENT.md`,
+  `docs/RELEASE_CHECKLIST.md`, `docs/beta/` (feedback form, invitation).
 - **Private beta build** (`npm run build:beta`): a "Beta" label, a "Send feedback" link when a form
   is configured, and the AI scanner refused at build time.
 - Project documentation for continued development: `CLAUDE.md`, `PROJECT_STATUS.md`,

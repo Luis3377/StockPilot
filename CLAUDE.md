@@ -35,10 +35,17 @@ done last, and the exact next step. Then check `BUG_TRACKER.md` for open defects
 
 ## Branches
 
+Release and beta: `docs/DEPLOYMENT.md` (what needs the owner), `docs/RELEASE_CHECKLIST.md`,
+`docs/INTEGRATION_PLAN.md`. The beta deploys only from a branch named `beta`, after the owner's
+approval; never create or push `beta` without the owner's explicit "go".
+
 - **Baseline:** `fix/tutorial-beta-readiness` @ `a9bade8` (the newest of 16 stacked branches).
 - **Working branch for this effort:** `claude/funny-mccarthy-g5cp6t` (branched from `a9bade8`).
   A cloud session may be told to use a different `claude/…` branch; branch it from the latest
   working branch, not from the default branch.
+- **Version guard:** `claude/version-guard` = the working branch + one commit (database version 2,
+  `docs/VERSION_GUARD.md`). Irreversible per browser, so it stays separate until the owner
+  authorizes it; after new commits on the working branch, rebase it and rerun its checks.
 - The 15 open PRs (#1–#15) are a **linear stack**: each PR's base is the previous PR's branch,
   and #1's base is the default branch. See `docs/INTEGRATION_PLAN.md` for how they'll be merged.
 - Never start work from the default branch: it's 77+ commits behind.
@@ -49,17 +56,20 @@ done last, and the exact next step. Then check `BUG_TRACKER.md` for open defects
 npm ci                    # install (also: cd worker && npm ci, for worker tests)
 npm run dev               # http://localhost:5173
 npm run check             # typecheck + unit tests + build
-npm test                  # unit tests (Vitest, ~5 s, 438+ tests)
+npm test                  # unit tests (Vitest, ~5 s, 455+ tests)
 npm run test:worker       # AI backend unit tests
 CI=1 npx playwright test --trace off            # full browser suite, desktop + iPhone 13 (~12 min, 4 CPUs)
 npx playwright test e2e/tutorial.spec.ts --project=mobile --trace off   # one file/project
 scripts/upgrade-check/run.sh   # data saved by the live version must open unchanged here (~1 min)
+npm run build:beta        # private beta build (Beta label, feedback link; refuses the AI scanner)
+scripts/version-guard-check/run.sh   # (claude/version-guard branch) old release vs this build, two tabs
 ```
 
 - Playwright 1.63 and Chromium are preinstalled in cloud sessions (`/opt/pw-browsers`). Don't run
   `playwright install`. Pass `--trace off` unless you're debugging a failure.
-- The e2e suite builds and serves two apps: the standard build on port 4174 and a build with
-  the AI scanner enabled (mocked API at `http://scan.test`) on 4175. `CI=1` gives 1 retry and
+- The e2e suite builds and serves three apps: the standard build on port 4174, a build with
+  the AI scanner enabled (mocked API at `http://scan.test`) on 4175, and the beta build (with a
+  placeholder feedback form address) on 4176. `CI=1` gives 1 retry and
   forbids `.only`. Without `CI`, an already-running server on those ports is reused, so a stale
   `vite preview` can serve old code: kill it or set `CI=1`. Vite 8.4+ refuses a second
   `vite preview` of this project ("Found another Vite preview process"), so the test servers and
