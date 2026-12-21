@@ -1,0 +1,80 @@
+# Publishes the private beta build to Cloudflare Pages (project "stockpilot-beta"), behind
+# Cloudflare Access. Production (GitHub Pages) is never touched.
+#
+# Runs ONLY when a commit is pushed to the branch named `beta`, and only after a required reviewer
+# approves the `beta` environment. Nothing happens until the owner has done the one-time setup in
+# docs/DEPLOYMENT.md (Cloudflare project, API token, the `beta` environment and its secrets).
+# Paid AI stays off: the beta build refuses VITE_SCAN_API_URL (vite.config.ts).
+name: Deploy beta (Cloudflare Pages)
+
+on:
+  push:
+    branches: [beta]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta
+  cancel-in-progress: false
+
+jobs:
+  # 1. Build and check (no approval needed: it publishes nothing).
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # The feedback form's link is a repository variable (Settings → Variables), not a secret.
+      - run: npm run build:beta
+        env:
+          VITE_FEEDBACK_URL: ${{ vars.BETA_FEEDBACK_URL }}
+      - name: Check the AI scanner is off and the version file exists
+        # The scanner is switched on only by VITE_SCAN_API_URL; the build itself also refuses it.
+        run: |
+          test -z "${VITE_SCAN_API_URL:-}"
+          if grep -Eq '^VITE_SCAN_API_URL=.+' .env.beta; then echo "The beta must not enable the AI scanner"; exit 1; fi
+          test -f dist-beta/version.json && cat dist-beta/version.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-beta
+          path: dist-beta
+          retention-days: 30
+
+  # 2. Publish: waits for the owner's approval of the `beta` environment (Review deployments).
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: beta
+      url: https://stockpilot-beta.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-beta
+          path: dist-beta
+      # wrangler comes from worker/package-lock.json (a pinned, audited version).
+      - run: npm ci
+        working-directory: worker
+      - name: Upload to Cloudflare Pages (production branch of the beta project)
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # --branch main = the project's stable address (stockpilot-beta.pages.dev). Testers' records
+        # live on that address; a preview address would be a different site with empty storage.
+        run: npx wrangler pages deploy ../dist-beta --project-name stockpilot-beta --branch main --commit-dirty=true

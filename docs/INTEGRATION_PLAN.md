@@ -1,7 +1,8 @@
 # Integration plan: landing the 15 stacked PRs safely
 
-_Status: proposal, waiting for the owner's decisions (see the end). Nothing here has been merged
-or deployed. Written 2026-12-20._
+_Status: decisions made by the owner on 2026-12-20 (see the end). #16 is open. **Nothing has been
+merged or deployed**: merges and deploys each wait for the owner's explicit authorization.
+Written 2026-12-20, updated 2026-12-21._
 
 ## The situation
 
@@ -32,7 +33,8 @@ or deployed. Written 2026-12-20._
    feature hidden, never `281d57b`.
 2. Tell users before the update: download a backup, and close other StockPilot tabs (or reload
    them) after updating. An in-app "update available" check could do this later (see ROADMAP).
-   - **Optional "version guard" (owner decision, not built).** The new code could open the
+   - **Version guard (owner asked for it; built and tested on `claude/version-guard`, not
+     merged: see `docs/VERSION_GUARD.md`).** The new code could open the
      database as version 2 (no data changed, only the version number). Then: (a) while an old
      tab is open, a new tab can't open the database, so the two can never run side by side;
      (b) the old code can no longer open the database at all, so a mistaken rollback fails
@@ -55,7 +57,12 @@ or deployed. Written 2026-12-20._
   and an old backup file restores identically. Rerun it on the final branch before going live.
 - `npm audit` clean for production dependencies; dev advisories patched (SP-004).
 
-### Step 1: gate production deploys (owner, a settings change, reversible)
+### Step 1: gate production deploys (owner, a settings change, reversible; **approved**)
+
+Exact steps, and the API call if you prefer: `docs/DEPLOYMENT.md` section 1. The default-branch
+workflow also no longer lists a `main` branch, so only `claude/stockpilot-prototype` can deploy
+(that change reaches production only with the merges in Step 3–4).
+
 GitHub → **Settings → Environments → `github-pages` → Required reviewers** → add yourself. From
 then on, every deploy (including the one triggered by a merge) **waits for your approval** in
 the Actions tab. Merging and going live become two separate decisions. No code changes needed,
@@ -65,9 +72,14 @@ public repositories; this one is public.)
 (Alternative: change `deploy-pages.yml` to run on `workflow_dispatch` only. That's a code change
 that has to land on the default branch first, and it's easier to forget it's there.)
 
-### Step 2: one more PR for this effort's fixes
-Open **#16: `claude/funny-mccarthy-g5cp6t` → `fix/tutorial-beta-readiness`** (QA fixes, error
-screens, richer demo, docs). Its CI must pass.
+### Step 2: one more PR for this effort's fixes (**done: opened**)
+**#16: `claude/funny-mccarthy-g5cp6t` → `fix/tutorial-beta-readiness`**
+(https://github.com/Luis3377/StockPilot/pull/16): QA fixes, error recovery, beta tools, docs. CI
+runs on every push. Not merged.
+
+**Where the version guard fits:** after #16, as a 17th step on top (`claude/version-guard` →
+`claude/funny-mccarthy-g5cp6t`), so the top-down merge picks it up before anything goes live.
+It's a PR only when you say so.
 
 ### Step 3: merge top-down (no deploys happen)
 Merge **#16 into #15's branch, then #15 into #14's, … down to #2 into #1's branch.** None of
@@ -97,7 +109,13 @@ after telling users to back up).
 
 ## Beta testers before (or instead of) going live
 
-GitHub Pages serves one site per repository, so a beta on the current site *is* production. Options:
+**Decided: B, a separate, access-restricted beta site** on Cloudflare Pages behind Cloudflare
+Access, at its own address with its own browser storage. Production stays unchanged. Setup,
+costs ($0) and deploys: `docs/DEPLOYMENT.md`. The beta deploys from a `beta` branch (built from
+#16's branch) through its own workflow, with an approval step like production's.
+
+GitHub Pages serves one site per repository, so a beta on the current site *is* production. The
+options that were considered:
 
 | Option | Cost | Notes |
 | --- | --- | --- |
@@ -109,12 +127,12 @@ GitHub Pages serves one site per repository, so a beta on the current site *is* 
 update; A if the current live audience is small or is the beta group. Either way, Steps 0–1
 apply before anything goes live.
 
-## Decisions needed from the owner
+## Owner decisions (2026-12-20)
 
-1. **Gate deploys** with a required reviewer on the `github-pages` environment (Step 1)? Recommended.
-2. **Beta hosting:** A (live site) or B (separate beta site)? If B, which host.
-3. **Go-ahead** to open #16 and run the top-down merges (Steps 2–3). These deploy nothing, but they
-   merge into the PR branches you own, so they wait for your OK.
-4. **When to go live** (Step 4 approval), after the pre-flight results.
-5. Optional: **build the version guard** ("Data compatibility", consequence 2) before going live
-   on the main site? Recommended only if the live site has real users; not needed for option B.
+1. **Gate deploys:** approved. You apply it (`docs/DEPLOYMENT.md` section 1): it needs your login.
+2. **Beta hosting:** B, a separate access-restricted beta site (Cloudflare Pages + Access).
+3. **#16:** opened. **The top-down merges (Step 3) still wait for your explicit authorization**,
+   as does any deploy.
+4. **When to go live:** later, after the beta (`docs/RELEASE_CHECKLIST.md` part D).
+5. **Version guard:** wanted before the production release. Built and tested in isolation on
+   `claude/version-guard` with disposable data; merging it is part of the release authorization.

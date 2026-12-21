@@ -1,7 +1,9 @@
 # Private beta plan (5–10 testers)
 
-_For the owner. Status: ready to start once the decisions in `docs/INTEGRATION_PLAN.md` are made.
-Tester-facing instructions are in `docs/BETA_TESTER_GUIDE.md`._
+_For the owner. Status: decisions made (2026-12-20): a separate, access-restricted beta site and a
+private feedback form. Everything Claude can prepare is done; what's left needs your accounts
+(`docs/DEPLOYMENT.md`, "What needs you"). The go/no-go list is `docs/RELEASE_CHECKLIST.md`.
+Tester-facing instructions: `docs/BETA_TESTER_GUIDE.md`; invitation: `docs/beta/INVITE_EMAIL.md`._
 
 ## Goals
 
@@ -22,25 +24,21 @@ least three on iPhone, three on Android or desktop Chrome. Prefer people who'll 
 
 | # | Item | Owner | Status |
 | --- | --- | --- | --- |
-| 1 | Hosting decided (live site or separate beta site) and deploy gate set (`INTEGRATION_PLAN.md`) | Owner | Open |
-| 2 | Full e2e suite green on the release branch, both projects | Claude | Done for `d0301f0` (see `QA_RESULTS.md`) |
+| 1 | Hosting decided and set up: separate beta site on Cloudflare Pages behind Access (`DEPLOYMENT.md`) | Owner | Decided; setup open ("What needs you" items 2–6) |
+| 2 | Full e2e suite green on the release branch, both projects | Claude | Done: suite #5 + SP-015 rerun (see `QA_RESULTS.md`); rerun on the commit that ships |
 | 3 | Upgrade test: data from the Oct 28 version opens unchanged | Claude | Done: `scripts/upgrade-check/run.sh` passed (rerun on the final branch) |
 | 4 | Dev-dependency advisories patched (SP-004) | Claude | Done: `npm audit` 0 in app and worker |
-| 5 | Feedback channel chosen and its address put in the tester guide | Owner | Open |
-| 6 | Tester guide reviewed (wording, tone, the feedback address) | Owner | Open |
-| 7 | AI scanner stays off in the beta build (`VITE_SCAN_API_URL` unset) | Claude | Done (production default) |
+| 5 | Feedback channel: private form (decided). Questions and script ready (`docs/beta/FEEDBACK_FORM.md`); you create and open it | Owner | Prepared; creating it is open |
+| 6 | Tester guide and invitation reviewed, placeholders filled (beta address, reply email) | Owner | Open |
+| 7 | AI scanner stays off in the beta build | Claude | Done: the beta build refuses a scanner address, and the deploy workflow checks it |
 | 8 | Manual pass on a real iPhone (Safari and Home Screen app): `docs/MANUAL_TESTS_IOS.md` | Owner or a tester | Open |
 
-## Feedback channel (owner's choice)
+## Feedback channel (decided: a private form)
 
-| Option | Pros | Cons |
-| --- | --- | --- |
-| **A form** (Google Forms, Tally…) with the fields from the tester guide | Easy for testers; structured; private | Screenshots need an upload field |
-| **Email** to a dedicated address | Easiest; screenshots attach naturally | Unstructured; you copy reports into issues |
-| GitHub issues | Tracks fixes directly | Testers need accounts; **the repo is public**, so reports are public |
-
-Recommendation: a form or email for testers. Claude files confirmed defects in `BUG_TRACKER.md`
-(and as GitHub issues if you want) with the tester's details removed.
+A Google Form with structured questions (`docs/beta/FEEDBACK_FORM.md`), opened from the app
+(**Settings → Feedback & problems → Send feedback**) next to **Copy diagnostics**. Screenshots go
+by email (an upload field would force a Google sign-in). Claude files confirmed defects in
+`BUG_TRACKER.md` with the tester's details removed: the repo is public.
 
 ## Schedule (suggested, 3 weeks)
 
@@ -57,11 +55,10 @@ branch. Never roll back to the Oct 28 version (it would drop new records: see th
 
 ## Wrap-up questions
 
-1. Did any figure ever look wrong? Which one?
-2. Did you lose anything, or worry that you might?
-3. What did you use most? What did you never touch?
-4. What's the one thing that would make you use it every week?
-5. Would you pay for it? What would it need to have, and how much would feel fair?
+The end-of-beta form (Form 2 in `docs/beta/FEEDBACK_FORM.md`, created by the same script) asks:
+which mode and how many items; whether any figure looked wrong; whether they lost anything; how
+easy it was to start; what they used most and never touched; the one thing that would make them
+use it weekly; how likely they are to keep using it; and whether and how much they'd pay.
 
 ## Triage rules
 

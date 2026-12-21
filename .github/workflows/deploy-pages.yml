@@ -3,9 +3,11 @@
 # Requires Settings → Pages → Source: GitHub Actions.
 name: Deploy to GitHub Pages
 
+# Only the default branch deploys (a branch someone happens to name `main` must not). With the
+# deploy gate (docs/DEPLOYMENT.md), every run waits for the owner's approval in the Actions tab.
 on:
   push:
-    branches: [main, claude/stockpilot-prototype]
+    branches: [claude/stockpilot-prototype]
   workflow_dispatch:
 
 permissions:
