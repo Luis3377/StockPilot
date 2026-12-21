@@ -220,7 +220,8 @@ problem with a workaround · **S4** minor polish.
 
 ### SP-015 — The new backup check rejected genuine backups of items added with the form
 - **Found:** full browser suite #5 (`e2e/data.spec.ts` round-trip and `e2e/trust.spec.ts` backup
-  reminder, desktop). Introduced on this branch by the backup check (13de892); never released.
+  reminder, both projects); CI on `13de892` and `07810e8` failed on the same two tests. Introduced
+  on this branch by the backup check (13de892); never released. CI green again from `4475fe8`.
 - **Symptom:** after adding an item with the form, **Download backup** still downloaded a complete
   file but showed "checking it found a problem: some details would read back differently", and the
   last-backup date wasn't updated (so the reminder stayed).
