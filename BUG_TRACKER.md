@@ -26,6 +26,7 @@ problem with a workaround · **S4** minor polish.
 | SP-012 | "Data lives only in this browser" notice is large on phones | S4 | UI / First-run | Won't fix (by design) |
 | SP-013 | Forms show the previous form's values for a frame, and early typing can be overwritten | S3 | Forms / Tests | Fixed |
 | SP-014 | Demo/Practice banners and the Exit demo button fail WCAG AA contrast | S3 | UI / Accessibility | Fixed |
+| SP-015 | The new backup check rejected genuine backups of items added with the form | S2 | Data / Backup | Fixed |
 
 ## Details
 
@@ -216,3 +217,18 @@ problem with a workaround · **S4** minor polish.
   same darker overlay as Leave practice (8.6:1).
 - **Regression test:** `e2e/audit-sweep.spec.ts` "light/dark theme: the Demo and Practice banners
   meet WCAG AA contrast" (axe, both projects).
+
+### SP-015 — The new backup check rejected genuine backups of items added with the form
+- **Found:** full browser suite #5 (`e2e/data.spec.ts` round-trip and `e2e/trust.spec.ts` backup
+  reminder, desktop). Introduced on this branch by the backup check (13de892); never released.
+- **Symptom:** after adding an item with the form, **Download backup** still downloaded a complete
+  file but showed "checking it found a problem: some details would read back differently", and the
+  last-backup date wasn't updated (so the reminder stayed).
+- **Root cause:** the item form stores `sessionId: null` for "no trip"; reading a backup (the same
+  `sanitize` that loads saved data) leaves the key out. The check compared the two literally. The
+  file itself was fine: Restore reads both as "no trip".
+- **Fix:** the comparison treats a key set to null the same as a missing key. Any other change in
+  a value is still caught.
+- **Regression test:** `src/data/backupVerify.test.ts` "an item saved by the form with no trip
+  (sessionId: null) reads back identically (SP-015)" (fails without the fix), plus "still catches
+  a value that would really change on the way back"; the two e2e tests above.

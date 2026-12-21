@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { countRecords, createBackup, parseBackup, verifyBackup } from './backup';
 import { buildDemoData } from './demo';
 import { startLedger } from '../domain/ledger';
+import { linkToSession } from '../domain/sourcing';
 import { defaultSettings } from '../domain/types';
 
 const PHOTO = 'data:image/jpeg;base64,AAAA';
 
 describe('verifyBackup: every backup is read back as Restore would before it counts as saved', () => {
   // The full sample business (marketplace reports, closes, year-end…) is checked through the real
-  // Backup button in e2e/backup-check.spec.ts.
+  // Backup button in e2e/beta-tools.spec.ts.
 
   it('the demo, with photos, reads back identically', () => {
     const data = startLedger(buildDemoData());
@@ -17,6 +18,22 @@ describe('verifyBackup: every backup is read back as Restore would before it cou
     const file = createBackup('demo', defaultSettings(), data, [{ id: 'p1', full: PHOTO, thumb: PHOTO, dataset: 'demo', createdAt: '2026-01-01T00:00:00Z' } as never]);
     expect(file.photos).toHaveLength(1);
     expect(verifyBackup(file, JSON.stringify(file))).toEqual({ ok: true, problems: [] });
+  });
+
+  it('an item saved by the form with no trip (sessionId: null) reads back identically (SP-015)', () => {
+    // The item form unlinks with null; Restore reads that back as "no trip" (the key is dropped).
+    let data = startLedger(buildDemoData());
+    data = linkToSession(data, 'item', data.items[0].id, null);
+    expect(data.items[0].sessionId).toBeNull();
+    const file = createBackup('real', defaultSettings(), data, []);
+    expect(verifyBackup(file, JSON.stringify(file))).toEqual({ ok: true, problems: [] });
+  });
+
+  it('still catches a value that would really change on the way back', () => {
+    const data = startLedger(buildDemoData());
+    const file = createBackup('real', defaultSettings(), data, []);
+    const text = JSON.stringify(file).replace(`"name":${JSON.stringify(data.items[0].name)}`, '"name":"Changed on the way"');
+    expect(verifyBackup(file, text).ok).toBe(false);
   });
 
   it('reports a file that lost records or photos on the way', () => {

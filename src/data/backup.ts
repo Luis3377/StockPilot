@@ -83,12 +83,14 @@ function lostRecords(raw: unknown, clean: AppData): string[] {
 }
 
 /** Same value regardless of object key order, so two copies of the same records compare equal. */
+// A key set to null and a missing key mean the same thing to the app (e.g. an item's
+// `sessionId: null` is read back as no session), so both are left out of the comparison.
 function stable(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`;
   if (value && typeof value === 'object') {
     return `{${Object.keys(value)
       .sort()
-      .filter((k) => (value as Record<string, unknown>)[k] !== undefined)
+      .filter((k) => (value as Record<string, unknown>)[k] != null)
       .map((k) => `${JSON.stringify(k)}:${stable((value as Record<string, unknown>)[k])}`)
       .join(',')}}`;
   }
