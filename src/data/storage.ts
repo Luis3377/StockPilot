@@ -18,7 +18,16 @@ export interface StorageAdapter {
 }
 
 const DB_NAME = 'stockpilot';
-const DB_VERSION = 1;
+/**
+ * Version guard (docs/VERSION_GUARD.md). Version 2 changes no data and no stores: it exists so the
+ * StockPilot released before Dec 2026, which opens version 1 and only knows six kinds of records,
+ * can never open the database while or after this version does. Without it, an old tab left open
+ * across an update would save its six-field copy over newer records.
+ * - Old tab open, new one starts: the new one waits ("close your other StockPilot tabs").
+ * - New version has opened the database: old code gets a VersionError and can't read or write it.
+ * Raising this number can't be undone for a browser that has opened it.
+ */
+export const DB_VERSION = 2;
 const KV = 'kv';
 const PHOTOS = 'photos';
 
@@ -37,19 +46,46 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
-function openDb(factory: IDBFactory): Promise<IDBDatabase> {
+/** What the app is told while opening storage, and after. */
+export interface StorageEvents {
+  /** An older StockPilot tab has the database open: opening waits until that tab is closed. */
+  onBlocked?: () => void;
+  /** A newer StockPilot in another tab needs the database: this tab has let go of it. */
+  onVersionChange?: () => void;
+}
+
+/** The database was saved by a newer StockPilot than this one: never fall back to an empty session. */
+export class StorageTooNewError extends Error {
+  constructor() {
+    super('Your records were saved by a newer version of StockPilot than this one. Reload to get the latest version.');
+    this.name = 'StorageTooNewError';
+  }
+}
+
+function openDb(factory: IDBFactory, events: StorageEvents = {}): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = factory.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
+      // From nothing (a new browser) or from version 1 (the Oct 2026 release): the stores are the
+      // same, so only missing ones are created. No record is read, changed or moved.
       const db = req.result;
       if (!db.objectStoreNames.contains(KV)) db.createObjectStore(KV);
       if (!db.objectStoreNames.contains(PHOTOS)) {
         db.createObjectStore(PHOTOS, { keyPath: 'id' }).createIndex('by_dataset', 'dataset');
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('StockPilot is open in another tab that needs to be closed first.'));
+    req.onsuccess = () => {
+      const db = req.result;
+      // Let a newer version open the database (and stop this tab from writing to it).
+      db.onversionchange = () => {
+        db.close();
+        events.onVersionChange?.();
+      };
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error?.name === 'VersionError' ? new StorageTooNewError() : req.error);
+    // Not an error: the request stays open and succeeds once the other tab closes.
+    req.onblocked = () => events.onBlocked?.();
   });
 }
 
@@ -57,8 +93,8 @@ export class IndexedDbStorage implements StorageAdapter {
   readonly kind = 'indexeddb' as const;
   private constructor(private db: IDBDatabase) {}
 
-  static async open(factory: IDBFactory = indexedDB): Promise<IndexedDbStorage> {
-    return new IndexedDbStorage(await openDb(factory));
+  static async open(factory: IDBFactory = indexedDB, events?: StorageEvents): Promise<IndexedDbStorage> {
+    return new IndexedDbStorage(await openDb(factory, events));
   }
 
   private async kvGet(key: string): Promise<unknown> {
@@ -155,11 +191,13 @@ export class MemoryStorage implements StorageAdapter {
   }
 }
 
-export async function openStorage(): Promise<StorageAdapter> {
+export async function openStorage(events?: StorageEvents): Promise<StorageAdapter> {
   try {
     if (typeof indexedDB === 'undefined') throw new Error('IndexedDB unavailable');
-    return await IndexedDbStorage.open();
-  } catch {
-    return new MemoryStorage();
+    return await IndexedDbStorage.open(indexedDB, events);
+  } catch (e) {
+    // Records saved by a newer version exist here: an empty in-memory session would hide them.
+    if (e instanceof StorageTooNewError) throw e;
+    return new MemoryStorage(); // Storage blocked (e.g. private browsing): the app warns.
   }
 }

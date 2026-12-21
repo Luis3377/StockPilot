@@ -4,6 +4,16 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — `claude/version-guard` (on top of `claude/funny-mccarthy-g5cp6t`; not merged)
+
+### Added
+- **Version guard** (`docs/VERSION_GUARD.md`): the browser database is opened as version 2 (no
+  record is changed), so the Oct 2026 release can't save over newer records. A new tab waits with
+  "Close your other StockPilot tabs" while an old one is open, then opens by itself; an old copy
+  opened afterwards can't read or write the records; a tab replaced by a newer version says so
+  and offers a reload. Can't be undone in a browser that has opened it: fix forward, never roll
+  back to the Oct 2026 build.
+
 ## [Unreleased] — `claude/funny-mccarthy-g5cp6t` (from `fix/tutorial-beta-readiness` @ a9bade8)
 
 ### Added

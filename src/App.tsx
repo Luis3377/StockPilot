@@ -72,6 +72,39 @@ function LoadError({ message }: { message: string }) {
   );
 }
 
+/**
+ * Version guard: an older StockPilot tab still has your records open. This one waits (and opens by
+ * itself) until that tab is closed, so the two can never save over each other.
+ */
+function WaitingForOldTab() {
+  return (
+    <main className="mx-auto max-w-lg px-6 py-20 text-center" data-testid="waiting-for-old-tab">
+      <Loader2 className="mx-auto size-6 animate-spin text-ink-2" aria-hidden />
+      <h1 className="mt-4 text-xl font-semibold">Close your other StockPilot tabs</h1>
+      <p className="mt-2 text-sm text-ink-2" role="status">
+        StockPilot has been updated, and an older copy is still open in another tab or window. Close it (or reload it), and this tab will open your records by
+        itself. This keeps the two versions from saving over each other.
+      </p>
+      <p className="mt-2 text-sm text-ink-2">Your records are safe: nothing has been changed.</p>
+    </main>
+  );
+}
+
+/** Version guard: a newer StockPilot opened in another tab, so this older copy stopped using your records. */
+function ReplacedByNewerTab() {
+  return (
+    <main className="mx-auto max-w-lg px-6 py-20 text-center" data-testid="replaced-by-newer-tab">
+      <h1 className="text-xl font-semibold">StockPilot was updated in another tab</h1>
+      <p className="mt-2 text-sm text-ink-2" role="status">
+        This tab is running the older version, so it has stopped using your records. Reload to continue with the new version.
+      </p>
+      <button className="mt-6 rounded-xl bg-accent px-4 py-2 text-sm font-medium text-white" onClick={() => window.location.reload()}>
+        Reload
+      </button>
+    </main>
+  );
+}
+
 export function App() {
   const status = useAppState((s) => s.status);
   const loadError = useAppState((s) => s.loadError);
@@ -86,6 +119,8 @@ export function App() {
     );
   }
   if (status === 'error') return <LoadError message={loadError ?? 'Unknown error'} />;
+  if (status === 'waiting') return <WaitingForOldTab />;
+  if (status === 'replaced') return <ReplacedByNewerTab />;
 
   return (
     <ToastProvider>

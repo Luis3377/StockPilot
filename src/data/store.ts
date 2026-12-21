@@ -18,7 +18,11 @@ import { countRecords, createBackup, type ParsedBackup } from './backup';
 import { BUILD_ID, BUILT_AT } from '../lib/buildInfo';
 
 export interface AppState {
-  status: 'loading' | 'ready' | 'error';
+  /**
+   * 'waiting': an older StockPilot tab holds the database (version guard); opening continues by
+   * itself once it's closed. 'replaced': a newer StockPilot in another tab took the database over.
+   */
+  status: 'loading' | 'waiting' | 'ready' | 'replaced' | 'error';
   loadError: string | null;
   settings: Settings;
   data: AppData;
@@ -97,7 +101,12 @@ export class AppStore {
 
   async init(adapter?: StorageAdapter): Promise<void> {
     try {
-      this.adapter = adapter ?? (await openStorage());
+      this.adapter =
+        adapter ??
+        (await openStorage({
+          onBlocked: () => this.set({ status: 'waiting' }),
+          onVersionChange: () => this.set({ status: 'replaced' }),
+        }));
       let settings = sanitizeSettings(await this.adapter.getSettings());
       // Someone who already has records (e.g. their settings were lost but their data wasn't) isn't
       // a new user: no first-time onboarding and no welcome.

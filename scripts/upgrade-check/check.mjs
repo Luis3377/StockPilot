@@ -24,7 +24,7 @@ const stop = (p) => new Promise((r) => { p.on('exit', () => setTimeout(r, 500));
 
 const idb = (page, op, key, value) =>
   page.evaluate(([op, key, value]) => new Promise((resolve, reject) => {
-    const open = indexedDB.open('stockpilot', 1);
+    const open = indexedDB.open('stockpilot'); // whatever version is there (1, or 2 after the version guard)
     open.onupgradeneeded = () => {
       const db = open.result;
       if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
