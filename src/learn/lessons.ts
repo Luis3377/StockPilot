@@ -204,6 +204,17 @@ const nameStep = (example: string): LessonStep => ({
   skipIf: itemSaved,
 });
 
+const valueStep: LessonStep = {
+  id: 'value',
+  title: 'Estimated market value',
+  body: 'Your own estimate of what one is worth today, for example 40. It’s a guess from your research, not a sale price or an appraisal. You can leave it empty.',
+  target: `${ITEM_FORM} >> field:Est. market value (per item)`,
+  advance: moneyStep({ optional: true }),
+  resumeAt: 'open-form',
+  optional: true,
+  skipIf: itemSaved,
+};
+
 const saveItemStep: LessonStep = {
   id: 'save',
   title: 'Save it',
@@ -1055,25 +1066,19 @@ export const LESSONS: Lesson[] = [
         skipIf: itemSaved,
         illustrative: true,
       },
-      {
-        id: 'value',
-        title: 'Estimated market value',
-        body: 'Your own estimate of what one is worth today, for example 40. It’s a guess from your research, not a sale price or an appraisal. You can leave it empty.',
-        target: `${ITEM_FORM} >> field:Est. market value (per item)`,
-        advance: moneyStep({ optional: true }),
-        resumeAt: 'open-form',
-        optional: true,
-        skipIf: itemSaved,
-      },
+      // Collector mode shows the estimate on the main form; the other modes keep it under More details,
+      // so there the same step comes right after More details opens (instead of being skipped).
+      { ...valueStep, include: (e) => collector(e) },
       {
         id: 'more',
         title: 'More details',
-        body: 'Click More details to record its condition, when you got it and where.',
+        body: (e) => `Click More details to record ${collector(e) ? '' : 'its estimated value, '}its condition, when you got it and where.`,
         target: `${ITEM_FORM} >> button:More details`,
         advance: { kind: 'when', check: (e) => e.has(`${ITEM_FORM} [data-testid="source-field"]`) },
         resumeAt: 'open-form',
         skipIf: itemSaved,
       },
+      { ...valueStep, id: 'value-details', include: (e) => !collector(e) },
       {
         id: 'condition',
         title: 'Condition',

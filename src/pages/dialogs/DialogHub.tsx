@@ -8,6 +8,8 @@ import { ImportDialog } from './ImportDialog';
 import { RestoreDialog } from './RestoreDialog';
 import { LotFormDialog, type BidLotPrefill } from './LotFormDialog';
 import { LotEditDialog } from './LotEditDialog';
+import { CrashProbe, ErrorBoundary } from '../../ui/ErrorBoundary';
+import { FormError } from '../ErrorScreens';
 
 interface DialogApi {
   addItem(): void;
@@ -21,6 +23,8 @@ interface DialogApi {
   stock(itemId: string, mode: StockMode): void;
   importCsv(): void;
   restoreBackup(): void;
+  /** Read a backup file and report what's in it, without restoring. */
+  checkBackup(): void;
   /** Add a bulk lot: several items bought for one price. */
   addLot(): void;
   /** Record a Max Bid plan's purchase as a bulk lot (the lot form, filled from the plan). */
@@ -39,6 +43,7 @@ type Open =
   | { kind: 'stock'; itemId: string; mode: StockMode }
   | { kind: 'import' }
   | { kind: 'restore' }
+  | { kind: 'checkBackup' }
   | { kind: 'lot'; fromBid?: BidLotPrefill }
   | { kind: 'editLot'; lotId: string }
   | null;
@@ -69,6 +74,7 @@ export function DialogHub({ children }: { children: ReactNode }) {
       stock: (itemId, mode) => setOpen({ kind: 'stock', itemId, mode }),
       importCsv: () => setOpen({ kind: 'import' }),
       restoreBackup: () => setOpen({ kind: 'restore' }),
+      checkBackup: () => setOpen({ kind: 'checkBackup' }),
       addLot: () => setOpen({ kind: 'lot' }),
       addLotFromBid: (prefill) => setOpen({ kind: 'lot', fromBid: prefill }),
       editLot: (lotId) => setOpen({ kind: 'editLot', lotId }),
@@ -80,6 +86,9 @@ export function DialogHub({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={api}>
       {children}
+      {/* A form that fails to render is replaced by a message; closing it (or opening another) tries again. */}
+      <ErrorBoundary area="form" resetKey={open} fallback={(error) => <FormError error={error} onClose={close} />}>
+      {open && <CrashProbe area="dialog" />}
       <ItemFormDialog
         open={open?.kind === 'item'}
         itemId={open?.kind === 'item' ? open.itemId : null}
@@ -97,9 +106,11 @@ export function DialogHub({ children }: { children: ReactNode }) {
       <StockDialog open={open?.kind === 'stock'} itemId={open?.kind === 'stock' ? open.itemId : null} mode={open?.kind === 'stock' ? open.mode : 'restock'} onClose={close} />
       <ImportDialog open={open?.kind === 'import'} onClose={close} />
       <RestoreDialog open={open?.kind === 'restore'} onClose={close} />
+      <RestoreDialog open={open?.kind === 'checkBackup'} onClose={close} checkOnly />
       <PayoutImportDialog open={open?.kind === 'payouts'} onClose={close} />
       <LotFormDialog open={open?.kind === 'lot'} fromBid={open?.kind === 'lot' ? (open.fromBid ?? null) : null} onClose={close} />
       <LotEditDialog open={open?.kind === 'editLot'} lotId={open?.kind === 'editLot' ? open.lotId : null} onClose={close} />
+      </ErrorBoundary>
     </Ctx.Provider>
   );
 }

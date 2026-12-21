@@ -36,7 +36,7 @@ export function LotPerformancePage() {
   const lot = data.lots.find((l) => l.id === id);
   if (!lot) {
     return (
-      <EmptyState
+      <EmptyState level={1}
         icon={<TrendingUp className="size-6" />}
         title="Lot not found"
         actions={

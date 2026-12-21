@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CirclePlay, GraduationCap, MonitorSmartphone } from 'lucide-react';
+import { CirclePlay, GraduationCap, MonitorSmartphone, TriangleAlert } from 'lucide-react';
 import { store, useAppState } from '../data/store';
 import { scannerEnabled } from '../ai/config';
 import { pauseLesson, startLesson, type ActiveLesson } from './progress';
@@ -17,6 +17,7 @@ import { Dialog } from '../ui/Dialog';
 import { useDialogs } from '../pages/dialogs/DialogHub';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/Toast';
+import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
 
 export { useTour } from './tourContext';
 
@@ -149,7 +150,10 @@ export function TourProvider({ children }: { children: ReactNode }) {
       {children}
       {active && lesson ? (
         mine ? (
-          <TourRunner key={lesson.id} lesson={lesson} active={active} staticEnv={staticEnv} />
+          <ErrorBoundary area="lesson" resetKey={lesson.id} fallback={(_, reset) => <LessonError practice={lesson.practice} reset={reset} />}>
+            <CrashProbe area="lesson" />
+            <TourRunner key={lesson.id} lesson={lesson} active={active} staticEnv={staticEnv} />
+          </ErrorBoundary>
         ) : active.owner === TAB_ID ? null /* this tab's lesson, taking its lock back (e.g. after a refresh) */ : (
           <OtherTabNotice title={lesson.title} practice={lesson.practice} onContinue={() => void start(lesson.id, { resume: true })} />
         )
@@ -157,6 +161,34 @@ export function TourProvider({ children }: { children: ReactNode }) {
         progress.welcome === 'pending' && <Welcome staticEnv={staticEnv} />
       )}
     </TourContext.Provider>
+  );
+}
+
+/**
+ * Shown if a lesson's box fails to render. A lesson that can't continue mustn't leave you stuck in
+ * Practice Mode (which locks backup, restore and import), so this offers to pause it.
+ */
+function LessonError({ practice, reset }: { practice: boolean; reset: () => void }) {
+  const toast = useToast();
+  const pause = async () => {
+    const p = store.getState().settings.tutorial;
+    if (p.active) saveProgress(pauseLesson(p));
+    if (practice && store.getState().dataset === 'practice') await store.exitPractice();
+    reset();
+    toast.info('Lesson paused. You’re back in your own records.');
+  };
+  return (
+    <div
+      role="alert"
+      className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3 text-sm text-ink shadow-pop lg:bottom-4"
+      data-testid="lesson-error"
+    >
+      <TriangleAlert className="size-4 shrink-0 text-warn-text" aria-hidden />
+      <span className="min-w-0 flex-1">This lesson ran into a problem and can’t continue right now. Your own records aren’t affected.</span>
+      <Button size="sm" variant="primary" onClick={() => void pause()}>
+        Pause the lesson
+      </Button>
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Check, Database, Download, FileUp, FlaskConical, HardDrive, Monitor, Moon, RotateCcw, ShieldCheck, Sun, Trash2, Upload } from 'lucide-react';
+import { Check, Database, Download, FileCheck, FileUp, FlaskConical, HardDrive, MessageSquare, Monitor, Moon, RotateCcw, ShieldCheck, Sun, Trash2, Upload } from 'lucide-react';
 import { PRACTICE_DATA_LOCK, store, useAppState } from '../data/store';
 import { adjustmentsCsv, inventoryCsv, profitSummaryCsv, salesCsv } from '../csv/exports';
 import { importTemplateCsv } from '../csv/inventoryImport';
@@ -18,7 +18,9 @@ import { useRadioGroup } from '../ui/useRadioGroup';
 const MODE_IDS = MODES.map((m) => m.id);
 import { downloadText, fileStamp } from '../lib/download';
 import { PageHeader, Card } from '../ui/Card';
-import { Button } from '../ui/Button';
+import { Button, buttonClass } from '../ui/Button';
+import { APP_VERSION, BUILD_ID, CHANNEL, FEEDBACK_URL } from '../lib/buildInfo';
+import { CopyDiagnostics } from './CopyDiagnostics';
 import { Segmented, SelectField, Toggle } from '../ui/Fields';
 import { Badge } from '../ui/Badge';
 import { forgetPhotos } from '../ui/Photo';
@@ -306,6 +308,9 @@ export function SettingsPage() {
               <Button icon={<Upload className="size-4" />} onClick={dialogs.restoreBackup} disabled={practicing}>
                 Restore from backup
               </Button>
+              <Button variant="ghost" icon={<FileCheck className="size-4" />} onClick={dialogs.checkBackup}>
+                Check a backup file
+              </Button>
               <p className="w-full text-xs text-muted">
                 A backup is one .json file with your items, photos, sales, counts and settings. Restoring it replaces the data here.
                 {scannerEnabled && ' Your invite code for the AI scanner isn’t included.'}
@@ -395,11 +400,30 @@ export function SettingsPage() {
 
         <Section title="About StockPilot">
           <div className="space-y-2 text-sm text-ink-2">
-            <p>Version {__APP_VERSION__} · Early prototype</p>
+            <p data-testid="app-version">
+              Version {APP_VERSION} (build {BUILD_ID}) · {CHANNEL === 'beta' ? 'Private beta' : 'Early prototype'}
+            </p>
             <p>
               <strong className="text-ink">Smart Insights are rule-based.</strong> They are calculated from your recorded data using fixed, explainable rules. No AI model is used for insights, and your records never leave this device{scannerEnabled ? ' (except a photo you choose to analyze with the AI scanner, or the question and figures of an answer you choose to have AI explain, as described above)' : ''}.
             </p>
             <p>This prototype has no accounts or cloud sync. Before a public launch, secure accounts, private per-user cloud storage and automatic backups will be added.</p>
+          </div>
+        </Section>
+
+        <Section
+          id="help"
+          title={CHANNEL === 'beta' ? 'Feedback & problems' : 'Reporting a problem'}
+          description="Diagnostics help us find a problem faster. Paste them into your report."
+        >
+          <div className="space-y-4">
+            {FEEDBACK_URL && (
+              <p>
+                <a href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer" className={buttonClass('primary', 'sm')} data-testid="feedback-link">
+                  <MessageSquare className="size-4" aria-hidden /> Send feedback <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </p>
+            )}
+            <CopyDiagnostics />
           </div>
         </Section>
       </div>

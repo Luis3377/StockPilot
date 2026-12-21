@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useState, type FormEvent } from 'react';
 import { adjustQuantity, restockItem } from '../../domain/actions';
 import { isDomainError } from '../../domain/errors';
 import { fromCents, multiplyMoney, parseMoneyInput, toCents } from '../../domain/money';
@@ -31,7 +31,9 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
+  // Reset before the form is painted (a layout effect): it never shows the last form's values, and
+  // nothing typed straight after opening is overwritten.
+  useLayoutEffect(() => {
     if (open && item) {
       setQty(mode === 'restock' ? '1' : String(item.quantity));
       setCost(String(item.unitCost));

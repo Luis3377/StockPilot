@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { verifyBackup } from '../data/backup';
+import { recordProblem } from './diagnostics';
 import { PRACTICE_DATA_LOCK, PracticeLockError, store, useAppState } from '../data/store';
 import { downloadText, fileStamp } from './download';
 import { plural } from '../domain/format';
@@ -21,9 +23,18 @@ export function useBackup() {
     try {
       const { file, dataset } = await store.createBackupFile();
       const demo = dataset === 'demo';
-      downloadText(`stockpilot-${demo ? 'demo-' : ''}backup-${fileStamp()}.json`, JSON.stringify(file), 'application/json');
+      const text = JSON.stringify(file);
+      // Read the file back exactly as Restore would, before calling it a backup.
+      const check = verifyBackup(file, text);
+      downloadText(`stockpilot-${demo ? 'demo-' : ''}backup-${fileStamp()}.json`, text, 'application/json');
+      if (!check.ok) {
+        // Still downloaded (a partial copy beats none), but not counted as your latest backup.
+        recordProblem('backup check', new Error(check.problems.join('; ')));
+        toast.error(`The backup was downloaded, but checking it found a problem: ${check.problems[0]}. Please report this (Settings → Copy diagnostics).`);
+        return false;
+      }
       if (!demo) store.updateSettings({ lastBackupAt: new Date().toISOString() });
-      toast.success(`Backup downloaded: ${plural(file.data.items.length, 'item')}, ${plural(file.data.sales.length, 'sale')}, ${plural(file.photos.length, 'photo')}. Keep the file somewhere safe.`);
+      toast.success(`Backup downloaded and checked: ${plural(file.data.items.length, 'item')}, ${plural(file.data.sales.length, 'sale')}, ${plural(file.photos.length, 'photo')}. Keep the file somewhere safe.`);
       return true;
     } catch (e) {
       toast.error(e instanceof PracticeLockError ? PRACTICE_DATA_LOCK : 'The backup could not be created.');

@@ -3,6 +3,7 @@ import { AppStore } from './store';
 import { MemoryStorage } from './storage';
 import { addItem, recordSale } from '../domain/actions';
 import { createBackup, parseBackup } from './backup';
+import { defaultSettings as defaultSettingsForTest, emptyData as emptyDataForTest } from '../domain/types';
 
 describe('AppStore', () => {
   it('persists commits and keeps demo data separate from real data', async () => {
@@ -68,5 +69,30 @@ describe('AppStore.restore', () => {
     const [photoId] = items[0].photoIds;
     expect(photoId).not.toBe('p1');
     expect((await storage.listPhotos('real')).map((p) => p.id)).toEqual([photoId]);
+  });
+});
+
+describe('restore is checked against what storage really holds', () => {
+  const PHOTO = 'data:image/jpeg;base64,AAAA';
+  const backupWithPhoto = () => {
+    const data = addItem(emptyDataForTest(), { name: 'Lamp', quantity: 1, unitCost: 5, photoIds: ['p1'] }).data;
+    const file = createBackup('real', defaultSettingsForTest(), data, [{ id: 'p1', full: PHOTO, thumb: PHOTO, dataset: 'real', createdAt: '2026-01-01T00:00:00Z' }]);
+    return parseBackup(JSON.stringify(file));
+  };
+
+  it('a normal restore is verified', async () => {
+    const s = new AppStore();
+    await s.init(new MemoryStorage());
+    expect(await s.restore(backupWithPhoto(), false)).toEqual({ verified: true, problems: [] });
+  });
+
+  it('storage that silently drops photos is caught, not reported as a full restore', async () => {
+    const storage = new MemoryStorage();
+    storage.putPhotos = async () => undefined; // drops every photo
+    const s = new AppStore();
+    await s.init(storage);
+    const result = await s.restore(backupWithPhoto(), false);
+    expect(result.verified).toBe(false);
+    expect(result.problems).toEqual(['photos: 0 saved of 1']);
   });
 });

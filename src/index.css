@@ -31,6 +31,7 @@
   --bad-text: #b42323;
   --bad-soft: #fdeceb;
   --demo: #6250d6;
+  --demo-strong: #6250d6; /* banner background under white text: 5.8:1 */
   --demo-soft: #efedfc;
   /* Charts (validated categorical slots 1–2, hairline chrome). */
   --series-1: #2a78d6;
@@ -52,8 +53,10 @@
   --ink: #f0efec;
   --ink-2: #c3c2b7;
   --muted: #94938c;
-  --accent: #3987e5;
-  --accent-hover: #5598e7;
+  /* White text on the accent needs ≥ 4.5:1 (WCAG AA): #2e6fd4 gives 4.84:1, and stays ≥ 3:1 against the
+     dark surfaces for focus rings and chart marks. Hover goes darker, so hovered buttons pass too. */
+  --accent: #2e6fd4;
+  --accent-hover: #2560c0;
   --accent-ink: #ffffff;
   --accent-soft: rgba(57, 135, 229, 0.16);
   --accent-text: #86b6ef;
@@ -63,7 +66,10 @@
   --warn-soft: rgba(250, 178, 25, 0.14);
   --bad-text: #f07a7a;
   --bad-soft: rgba(208, 59, 59, 0.18);
-  --demo: #9085e9;
+  /* Demo/Practice colour for text and icons on dark surfaces: 5.2:1 on the demo-soft badge (was 4.4:1).
+     The Demo and Practice banners put white text on it, which needs a darker shade: demo-strong, 6.5:1. */
+  --demo: #a297ee;
+  --demo-strong: #5b4bc4;
   --demo-soft: rgba(144, 133, 233, 0.16);
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -100,6 +106,7 @@
   --color-bad-text: var(--bad-text);
   --color-bad-soft: var(--bad-soft);
   --color-demo: var(--demo);
+  --color-demo-strong: var(--demo-strong);
   --color-demo-soft: var(--demo-soft);
   --shadow-card: var(--shadow);
   --shadow-pop: var(--shadow-lg);

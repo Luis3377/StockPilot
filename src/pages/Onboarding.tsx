@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, DatabaseBackup, FlaskConical, HardDrive, 
 import { store } from '../data/store';
 import { MODES } from '../lib/modes';
 import { scannerEnabled } from '../ai/config';
+import { CHANNEL } from '../lib/buildInfo';
 import { installContext } from '../lib/platform';
 import type { UserMode } from '../domain/types';
 import { Button } from '../ui/Button';
@@ -61,6 +62,7 @@ export function Onboarding() {
         <div className="mb-8 flex items-center gap-2.5">
           <img src="./icon.svg" alt="" className="size-9 rounded-[10px]" />
           <span className="text-lg font-semibold tracking-tight">StockPilot</span>
+          {CHANNEL === 'beta' && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-text">Beta</span>}
           <span className="ml-auto text-xs text-muted" aria-live="polite">
             Step {step} of 2
           </span>
@@ -72,6 +74,15 @@ export function Onboarding() {
               How will you be using StockPilot?
             </h1>
             <p className="mt-2 text-ink-2">Know what you own. Know what you actually make. You can switch any time — your inventory stays the same.</p>
+            {CHANNEL === 'beta' && (
+              <div className="mt-5 rounded-2xl bg-accent-soft p-4 text-sm text-ink" data-testid="onboarding-beta-note">
+                <p className="font-semibold">Thanks for testing the StockPilot private beta.</p>
+                <p className="mt-1 text-ink-2">
+                  This beta site keeps its own records, separate from the main StockPilot site, and they stay in this browser like any StockPilot data. To share
+                  feedback or report a problem, go to <strong className="text-ink">Settings → Feedback &amp; problems</strong>.
+                </p>
+              </div>
+            )}
             <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3" role="radiogroup" aria-labelledby={`${ids}-q`}>
               {MODES.map((m) => (
                 <button

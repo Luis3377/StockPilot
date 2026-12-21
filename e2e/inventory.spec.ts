@@ -205,6 +205,50 @@ test('restock averages the cost, adjust quantity requires a reason', async ({ pa
   await expect(page.getByText('Adjustment: 4 → 3')).toBeVisible();
 });
 
+test('a form opens with its own values, never the previous form’s, even for a moment', async ({ page }) => {
+  // Forms used to reset in an effect that ran after they were painted: for a frame "Adjust quantity"
+  // showed the last restock's 2, and typing straight away could be overwritten (CI saw "43" for "3").
+  await onboard(page, 'Small business');
+  await addItem(page, { name: 'Tote bag', quantity: 2, cost: '10' });
+  await openItem(page, 'Tote bag');
+  await page.getByRole('button', { name: 'Add stock' }).click();
+  const stock = page.getByTestId('stock-dialog');
+  await stock.getByLabel('How many are you adding?').fill('2');
+  await stock.getByRole('button', { name: 'Add stock' }).click();
+  await expect(page.getByTestId('item-quantity')).toHaveText('4');
+  // Note the field's value the moment the form appears in the page, before anything else can run.
+  await page.evaluate(() => {
+    const w = window as { firstValues?: string[] };
+    w.firstValues = [];
+    const obs = new MutationObserver(() => {
+      const input = [...document.querySelectorAll<HTMLInputElement>('[data-testid="stock-dialog"] input')].find((i) =>
+        [...(i.labels ?? [])].some((l) => l.textContent?.includes('Quantity you actually have')),
+      );
+      if (!input) return;
+      w.firstValues!.push(input.value);
+      obs.disconnect();
+    });
+    obs.observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Adjust quantity' }).click();
+  await expect(stock.getByLabel('Quantity you actually have')).toHaveValue('4');
+  expect(await page.evaluate(() => (window as { firstValues?: string[] }).firstValues)).toEqual(['4']);
+});
+
+test('an item without a photo shows its name and figures straight away, also on a phone', async ({ page }) => {
+  // SP-011: the placeholder used to be a screen-wide square on phones, pushing everything below the fold.
+  await onboard(page, 'Reseller');
+  await addItem(page, { name: 'Brass lamp', quantity: 1, cost: '12' });
+  await openItem(page, 'Brass lamp');
+  const box = (await page.getByTestId('item-photo-placeholder').boundingBox())!;
+  if (isMobile(page)) expect(box.height).toBeLessThanOrEqual(100);
+  else expect(Math.abs(box.height - box.width)).toBeLessThan(2); // a square beside the details
+  await expect(page.getByTestId('item-title')).toHaveText('Brass lamp');
+  await expect(page.getByTestId('item-title')).toBeInViewport();
+  await expect(page.getByTestId('item-quantity')).toBeInViewport();
+});
+
 test('stock badges stay readable on bright and pale photos in both themes', async ({ page }) => {
   await onboard(page, 'Small business');
   const photos: [string, string][] = [

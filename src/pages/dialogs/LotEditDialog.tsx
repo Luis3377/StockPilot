@@ -1,7 +1,7 @@
 // Edit a bulk lot. Changes that move costs show exactly what happens to unsold items and ask
 // for confirmation first; completed sales always keep the cost they were recorded with.
 
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { ArrowLeft, Plus, ShieldCheck, X } from 'lucide-react';
 import { applyLotEdit, lotEditErrors, lotTotal, planLotEdit, type LotEditInput, type LotEditPlan } from '../../domain/lots';
 import { toCents } from '../../domain/money';
@@ -72,7 +72,9 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
   const [plan, setPlan] = useState<LotEditPlan | null>(null);
   const [reason, setReason] = useState('');
 
-  useEffect(() => {
+  // Reset before the form is painted (a layout effect): it never shows the last form's values, and
+  // nothing typed straight after opening is overwritten.
+  useLayoutEffect(() => {
     if (open && lot) {
       setDraft(draftOf(lot));
       setErrors({});

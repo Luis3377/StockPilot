@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
+import { ScreenError, ScreenLoading } from './ErrorScreens';
+import { UpdateBanner } from './UpdateBanner';
+import { useBackup } from '../lib/useBackup';
+import { CHANNEL } from '../lib/buildInfo';
 import {
   AlertTriangle,
   BarChart3,
@@ -88,6 +93,11 @@ function Logo() {
     <div className="flex items-center gap-2.5">
       <img src="./icon.svg" alt="" className="size-8 rounded-[9px]" />
       <span className="text-[17px] font-semibold tracking-tight text-ink">StockPilot</span>
+      {CHANNEL === 'beta' && (
+        <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-text" data-testid="beta-badge">
+          Beta
+        </span>
+      )}
     </div>
   );
 }
@@ -165,14 +175,14 @@ export function ModeSwitcher({ compact = false }: { compact?: boolean }) {
 function DemoBanner() {
   const toast = useToast();
   return (
-    <div className="flex items-center justify-center gap-3 bg-demo px-4 py-2 text-center text-sm text-white" role="status" data-testid="demo-banner">
+    <div className="flex items-center justify-center gap-3 bg-demo-strong px-4 py-2 text-center text-sm text-white" role="status" data-testid="demo-banner">
       <FlaskConical className="size-4 shrink-0" />
       <span>
         <strong>Demo mode</strong> — you’re viewing sample data. Your real inventory is kept separately.
       </span>
       <button
         type="button"
-        className="shrink-0 rounded-lg bg-white/20 px-2.5 py-1 text-xs font-semibold hover:bg-white/30"
+        className="shrink-0 rounded-lg bg-black/25 px-2.5 py-1 text-xs font-semibold hover:bg-black/35"
         onClick={async () => {
           await store.setDemoActive(false);
           toast.success('Left demo mode. Showing your real inventory.');
@@ -187,7 +197,7 @@ function DemoBanner() {
 function PracticeBanner() {
   const toast = useToast();
   return (
-    <div className="flex items-center justify-center gap-3 bg-demo px-4 py-2 text-center text-sm text-white" role="status" data-testid="practice-banner">
+    <div className="flex items-center justify-center gap-3 bg-demo-strong px-4 py-2 text-center text-sm text-white" role="status" data-testid="practice-banner">
       <GraduationCap className="size-4 shrink-0" />
       <span>
         <strong>Practice mode</strong> — a Learning Center lesson is using sample records. Your own records aren’t changed.
@@ -261,13 +271,7 @@ function ResumeTour() {
 function StorageWarnings() {
   const storageKind = useAppState((s) => s.storageKind);
   const saveError = useAppState((s) => s.saveError);
-  if (saveError) {
-    return (
-      <div className="flex items-center justify-center gap-2 bg-bad px-4 py-2 text-sm text-white" role="alert">
-        <AlertTriangle className="size-4 shrink-0" /> Your latest change couldn’t be saved ({saveError}). Free up device storage, then try again.
-      </div>
-    );
-  }
+  if (saveError) return <SaveErrorBar message={saveError} />;
   if (storageKind === 'memory') {
     return (
       <div className="flex items-center justify-center gap-2 bg-warn px-4 py-2 text-sm text-black" role="alert">
@@ -276,6 +280,38 @@ function StorageWarnings() {
     );
   }
   return null;
+}
+
+/**
+ * A change couldn't be written to storage (usually the device is full). The records on screen are
+ * still in memory: save them again, or download a backup, before closing the tab.
+ */
+function SaveErrorBar({ message }: { message: string }) {
+  const toast = useToast();
+  const { backup, busy } = useBackup();
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    setRetrying(true);
+    const ok = await store.retrySave();
+    setRetrying(false);
+    if (ok) toast.success('Saved. Everything on screen is stored again.');
+  };
+  const btn = 'shrink-0 rounded-lg px-2.5 py-1 font-medium ring-1 ring-white hover:bg-black/20 disabled:opacity-70';
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-bad px-4 py-2 text-sm text-white" role="alert" data-testid="save-error">
+      <span className="flex items-center gap-2">
+        <AlertTriangle className="size-4 shrink-0" aria-hidden /> Your latest change couldn’t be saved ({message}). Free up device storage, then save again. Until then, don’t close this tab.
+      </span>
+      <span className="flex gap-2">
+        <button type="button" className={btn} onClick={() => void retry()} disabled={retrying}>
+          Save again
+        </button>
+        <button type="button" className={btn} onClick={() => void backup()} disabled={busy || store.practicing}>
+          Download a backup
+        </button>
+      </span>
+    </div>
+  );
 }
 
 export function Layout() {
@@ -334,6 +370,7 @@ export function Layout() {
           {dataset === 'demo' && <DemoBanner />}
           {dataset === 'practice' && <PracticeBanner />}
           <StorageWarnings />
+          <UpdateBanner />
           {/* Mobile top bar */}
           <header className="flex h-14 items-center justify-between border-b border-line bg-canvas/90 px-4 backdrop-blur lg:hidden">
             <Logo />
@@ -346,7 +383,13 @@ export function Layout() {
         <main className="min-w-0 px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pt-8 lg:pb-12 print:p-0">
           <div className="mx-auto max-w-6xl">
             {location.pathname === '/' && <ResumeTour />}
-            <Outlet />
+            {/* A screen that fails to render shows an error in its place; the menus keep working. */}
+            <ErrorBoundary area="screen" resetKey={location.pathname} fallback={(error, reset) => <ScreenError error={error} reset={reset} />}>
+              <CrashProbe area="screen" />
+              <Suspense fallback={<ScreenLoading />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         </main>
       </div>

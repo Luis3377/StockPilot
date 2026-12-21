@@ -1,0 +1,108 @@
+# Changelog
+
+All notable user-visible changes to StockPilot. Format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
+`package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
+
+## [Unreleased] — `claude/funny-mccarthy-g5cp6t` (from `fix/tutorial-beta-readiness` @ a9bade8)
+
+### Added
+- **"A new version is available"**: open copies check the site's `version.json` (written by each
+  build) after opening, every 30 minutes and when you come back to the tab, and offer a reload.
+  The check is a request to StockPilot's own site and carries nothing about your records.
+- **Two versions in two tabs**: a tab running a different version is noticed. An older one gets a
+  warning to close or reload it before making changes; a newer one offers a reload.
+- **Copy diagnostics** (Settings → Reporting a problem, and on error screens): version, browser,
+  settings and how many records of each kind. Never names, notes, prices or amounts; quoted text
+  and numbers are removed from error messages. A preview shows exactly what's copied.
+- **Backups are checked**: every backup is read back exactly as Restore would before it's
+  reported as saved (and isn't counted as your latest backup if it fails), and every restore reads
+  the saved records back from storage to confirm them.
+- **Check a backup file** (Settings → Backup & restore) shows what a file contains and whether it
+  can be restored completely, without changing anything. Restore lists anything it can't bring
+  back (damaged records, missing photos) before you confirm.
+- **Download a backup** from the full-page error screen, so records can be saved even when the app
+  won't open.
+- **"Save again" and "Download a backup"** on the bar that appears when a change couldn't be saved
+  (e.g. the device is full): the records on screen are still in memory, so nothing is lost if
+  you save again or back up before closing the tab.
+- **Beta welcome note** on the first onboarding step of the beta build: the beta site keeps its own
+  records, and where to send feedback.
+- `scripts/perf/first-load.mjs`: first-screen timing on throttled phone profiles.
+- Release tooling (no change to the app): a beta deploy workflow (`.github/workflows/deploy-beta.yml`,
+  runs only for a `beta` branch and waits for approval), and the production workflow now deploys
+  only from the default branch (an unused `main` trigger was removed). Docs: `docs/DEPLOYMENT.md`,
+  `docs/RELEASE_CHECKLIST.md`, `docs/beta/` (feedback form, invitation).
+- **Private beta build** (`npm run build:beta`): a "Beta" label, a "Send feedback" link when a form
+  is configured, and the AI scanner refused at build time.
+- Project documentation for continued development: `CLAUDE.md`, `PROJECT_STATUS.md`,
+  `ROADMAP.md`, `BUG_TRACKER.md`, `QA_RESULTS.md`, `CHANGELOG.md`.
+- Browser tests: an independent walk of all 17 lessons in every mode with practice-data
+  isolation checks (`e2e/verify-lessons.spec.ts`), and a sweep of every screen with a realistic
+  sample business, an empty account, missing records and dark mode (`e2e/audit-sweep.spec.ts`).
+
+- When a screen, form or lesson fails to show, a message appears in its place (with Try again,
+  Go to Overview or Reload, and technical details for a bug report) instead of a blank page. A
+  lesson that fails can be paused, which leaves Practice Mode (SP-008).
+
+- Demo mode now shows the signature features: a bulk lot split by value, a Max Bid plan and a
+  bought pallet (Predicted vs. actual), sources with a sourcing trip and logged time, and a 25% tax
+  set-aside. It applies to new demos and **Reset demo**; a demo you already have is never changed
+  (SP-009).
+
+- If a screen can't be loaded (for example StockPilot was updated since the tab was opened), it
+  says so and offers a reload.
+
+### Changed
+- StockPilot opens faster: screens other than Overview are fetched the first time they're opened,
+  so the first load is about 28% smaller (about 265 kB compressed instead of 369 kB) (SP-005).
+- Development tools updated to fix security advisories (Vite 8.4.4, wrangler 4.176.0); no change
+  to the app itself (SP-004).
+- Dark mode: primary buttons are a slightly deeper blue (`#2e6fd4`) and the Practice badge text a
+  little lighter, so both meet WCAG AA contrast (SP-003).
+- The Demo and Practice banners use a slightly deeper purple, and Exit demo a darker button, so
+  their text meets WCAG AA contrast in both themes (SP-014).
+- On phones, an item without a photo shows a short coloured band instead of a screen-wide square,
+  so its name and figures are visible straight away (SP-011).
+
+### Fixed
+- "Adding a collectible" lesson now asks for the estimated market value in Reseller and Small
+  business modes too, after opening More details (SP-006).
+- A long "Next: …" lesson button on a lesson's last step wraps instead of running off a phone
+  screen (SP-007).
+- Pages for an item, lot, bid plan, payout, source or trip that no longer exists now have a page
+  heading for screen readers; "Month not found" and "Year not found" link back to Monthly Close
+  and Year-End Review (SP-010).
+- Forms no longer show the previous form's values for a moment when opened, and typing straight
+  after opening is never overwritten (SP-013).
+- On phones, the lesson box no longer ends up covering the Overview cards it's explaining when they
+  start off screen, or after going Back and then Next (SP-002).
+
+## History of the stacked branches (open PRs #1–#15, not yet on the default branch)
+
+The default branch (`claude/stockpilot-prototype`, deployed to GitHub Pages) is still at the
+October 28, 2026 prototype. Everything below is in review as a stack of pull requests.
+
+| PR | Branch | Summary |
+| --- | --- | --- |
+| #15 | `fix/tutorial-beta-readiness` | Tutorial beta readiness: financial lessons quote the page's own figures (Predicted vs. actual, Monthly Close), resume only offers lessons that can run, Escape no longer loses typing, practice writes blocked in a second tab, phone layout polish. See `docs/TUTORIAL_BETA_READINESS.md`. |
+| #14 | `fix/tutorial-qa-round-1` | Tutorial QA round 1: Practice Mode data lock, one tab per lesson, interactive Max Bid and collector lessons. See `docs/TUTORIAL_QA_1.md`. |
+| #13 | `feature/interactive-tutorial` | Learning Center and guided, hands-on lessons (17), practice dataset, `?` help icons. See `docs/LEARNING_CENTER.md`. |
+| #12 | `fix/manual-beta-review-1` | First consolidated fix round from manual beta testing. See `docs/BETA_FIXES_1.md`. |
+| #11 | `feature/tax-reserve-planning` | Tax set-aside and financial planning (reserves, set-aside ledger, obligations). See `docs/FINANCIAL_PLANNING.md`. |
+| #10 | `feature/year-end-rollforward` | Year-end inventory roll-forward and accountant-ready summary. See `docs/YEAR_END.md`. |
+| #9 | `feature/monthly-close` | Monthly Close checklist, inventory ledger and roll-forward, Controller's Report. See `docs/MONTHLY_CLOSE.md`. |
+| #8 | `feature/profit-by-source` | Profit by source, sourcing trips, time tracking and profit per logged hour. See `docs/PROFIT_BY_SOURCE.md`. |
+| #7 | `feature/predicted-vs-actual` | Predicted vs. actual for bulk lots, performance history, suggested adjustments. See `docs/PREDICTED_VS_ACTUAL.md`. |
+| #6 | `feature/max-bid-calculator` | Max Bid Calculator with scenarios, saved plans, "I bought this lot". See `docs/MAX_BID.md`. |
+| #5 | `feature/explainable-ai` | Assistant answers that show their calculation and records; optional AI rewording. See `docs/EXPLAINABLE_AI.md`. |
+| #4 | `feature/payout-reconciliation` | eBay payout reconciliation from Transaction and Payout reports. See `docs/PAYOUT_RECONCILIATION.md`. |
+| #3 | `feature/bulk-lots` | Bulk lot cost splitting, cent-exact, with lot page and audited edits. See `docs/BULK_LOTS.md`. |
+| #2 | `feature/ai-scanner` | AI Inventory Scanner (private beta, off by default) plus trust and usability fixes. See `docs/AI_SCANNER.md`. |
+| #1 | `fix/test-findings` | 12 fixes from testing the deployed prototype. |
+
+## [0.1.0] — 2026-10-28 — `claude/stockpilot-prototype` (live on GitHub Pages)
+
+- First public-pilot prototype: onboarding with three modes, Overview dashboards, inventory with
+  photos, sales and profit, Count Check, CSV import/export, JSON backup/restore, demo data,
+  rule-based Smart Insights, light/dark themes, phone layout, automatic Pages deployment.

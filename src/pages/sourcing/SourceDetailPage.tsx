@@ -24,7 +24,7 @@ export function SourceDetailPage() {
   const s = report.sources.find((x) => x.ref.key === key);
   if (!s) {
     return (
-      <EmptyState title="Nothing recorded for this source" actions={<Link to="/insights/sourcing?tab=sources">Sources</Link>}>
+      <EmptyState level={1} title="Nothing recorded for this source" actions={<Link to="/insights/sourcing?tab=sources">Sources</Link>}>
         It may have been merged, renamed or have no records yet.
       </EmptyState>
     );

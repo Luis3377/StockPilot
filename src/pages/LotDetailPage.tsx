@@ -40,7 +40,7 @@ export function LotDetailPage() {
 
   if (!lot) {
     return (
-      <EmptyState
+      <EmptyState level={1}
         icon={<Layers className="size-6" />}
         title="Lot not found"
         actions={

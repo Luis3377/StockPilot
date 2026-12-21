@@ -1,0 +1,182 @@
+# QA results
+
+What was tested, how, and the outcome. Newest first. Defects found are filed in `BUG_TRACKER.md`.
+
+Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
+Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
+
+## 2026-12-21 — Beta tools, backup checks, version guard (after the owner's decisions)
+
+| Run | Scope | Result |
+| --- | --- | --- |
+| `npm run check` | working branch `e3f8c0e` | 455/455 unit (incl. backup verification, diagnostics, update check, restore read-back), build OK |
+| New browser specs | `e2e/beta-tools.spec.ts`, `e2e/error-boundary.spec.ts` (emergency backup, diagnostics), both projects | 30/30 passed; save-again (storage full simulated) 2/2 |
+| Beta build guard | `VITE_SCAN_API_URL=… vite build --mode beta` | Refused with the intended error (exit 1); a normal beta build writes a valid `version.json` |
+| 320 px phone + WCAG 2.2 | New "small phone (320 px wide)" sweep (mobile, business sample); `wcag22aa` added to every axe check; a one-off target-size scan | Passed; no target-size violations |
+| First-screen time (`scripts/perf/first-load.mjs`) | iPhone 13 profile, CDP throttling, `dist` served locally | Fast 4G + 4× slower CPU: 587 / 621 / 716 ms (median 621 ms); slow 3G + 6× CPU: ~6.8 s; ~273 kB transferred. Decision: no further code splitting (marginal gain; dialogs would wait on fetches) |
+| **Full suite #5** | `07810e8`, `CI=1`, both projects, 406 tests | **391 passed, 4 failed, 11 skipped** (16.8 min). All 4 failures = **SP-015** (the new backup check rejected backups of items added with the form; data and trust specs, both projects). No other failure; no WCAG 2.2 finding |
+| SP-015 retest | `e3f8c0e`: `data`, `trust`, `beta-tools` specs, both projects | **60 passed**, 2 skipped; unit regression test fails without the fix, passes with it |
+| **Version guard** (branch `claude/version-guard`, `926da14`) | `npm run check` | 461/461 unit (6 new, fake-indexeddb), build OK |
+| | `e2e/version-guard.spec.ts`, both projects | 4/4 passed (waiting screen and "replaced" screen, both axe-clean incl. WCAG 2.2) |
+| | `scripts/version-guard-check/run.sh`: real `281d57b` build + this build, one origin, throwaway profile | **Passed**, 14/14 checks, no page errors |
+| | `scripts/upgrade-check/run.sh` on the guard branch (database now version 2) | **Passed**: no differences (1,072 fields after opening, after a change, after an old backup restore) |
+| **Full suite #6** | `926da14` (guard branch = working branch + guard), `CI=1`, both projects | **399 passed, 0 failed, 0 flaky, 11 skipped** (16.4 min), exit 0. Includes SP-015's fix and the new version-guard spec; covers every commit on the working branch |
+
+## 2026-12-20 — Phase 6: dependency patch (SP-004), screens loaded on demand (SP-005)
+
+| Run | Scope | Result |
+| --- | --- | --- |
+| `npm audit` | app and `worker/` after Vite 8.4.4 and wrangler 4.176.0 | **0 vulnerabilities** in both |
+| `npm run check`, worker tests | typecheck, unit, build | 439/439 unit, build OK; worker 88/88 |
+| Build size | `dist/` after splitting | First load: one 868 kB entry chunk (**262 kB gzip**, was 1,302 kB / 369 kB); 43 screen chunks load on first visit (largest: Insights, 104 kB / 31 kB gzip) |
+| **Full suite #4** | `CI=1`, both projects, 384 tests, incl. the new "screen couldn't be loaded" test (aborts a screen's file, then reloads) | **374 passed, 0 failed, 0 flaky, 10 skipped** (16.1 min), exit 0 |
+| **Upgrade check** (rerun on the final code) | Live `281d57b` data → this build, same origin and profile | **Passed**: no differences after opening, after a change, or after restoring an old backup |
+
+The first attempt at suite #4 did not start: Vite 8.4 added a per-project process lock, and a
+leftover `vite preview` (and, in every run, the second test server) tripped it. Test servers and
+the upgrade check now pass `--bypass-lock`; `--strictPort` still guards the ports.
+
+## 2026-12-20 — Phase 4: the two historical flaky tests (SP-001, SP-002)
+
+Stress runs on iPhone 13 (`--repeat-each`, `--retries=0`, 4 workers):
+
+| Run | M3 (SP-001) | Guided tour (SP-002) |
+| --- | --- | --- |
+| Baseline (`e1863e8`) | 25/25 | **23/25** (2 failures: "headline should not be covered") |
+| First attempt (retry coverage + flip sheet) | 40/40 | **30/40**, worse; reverted |
+| Second attempt (re-decide the sheet while settling, any movement) | **0/40** | 40/40; broke M3 |
+| **Final fix** (re-decide only when the box covers every control it must leave free; covered check resets per visit) | **40/40** | **40/40** |
+
+**Full suite #3** with the final SP-002 fix and the richer demo (`CI=1`, both projects, 382 tests):
+**372 passed, 0 failed, 0 flaky, 10 skipped** (14.6 min).
+
+Diagnosis: a temporary spec sampled the lesson box, the cards and `scrollY` every 100 ms and
+logged every `scrollIntoView` call. See SP-002 in `BUG_TRACKER.md`.
+
+## 2026-12-20 — Phase 5/6: richer demo, upgrade check
+
+| Run | Scope | Result |
+| --- | --- | --- |
+| Demo-related specs with the new demo (SP-009) | `audit-sweep` (incl. new demo sweep, light + dark), `data`, `navigation`, `tutorial`, `beta-readiness`, `verify-lessons`; both projects | **146 passed, 0 failed, 4 skipped** (6.9 min) |
+| Unit tests | all, incl. new demo showcase test | 439/439 |
+| **Upgrade check** (`scripts/upgrade-check/run.sh`) | Live `281d57b` saves realistic data with its own code (29 items, 33 sales, a count, an adjustment, value history) → new build on the same origin and profile | **Passed:** 1,072 fields identical after opening, nothing rewritten before the first change, all intact after a change, settings kept; an old backup file restores identically; no page errors |
+
+## 2026-12-20 — Phase 4: defects from the full run, error screens
+
+| Run | Scope | Result |
+| --- | --- | --- |
+| Full suite #1 (Phase 2/3 changes, before commits) | `CI=1`, both projects, 362 tests | **351 passed, 1 flaky, 10 skipped** (13.3 min), exit 0 |
+| Targeted: new and affected specs | `error-boundary`, new `inventory` tests, banner tests | 30/32 first try; 2 failures were the test's own locator (two "Close" buttons), fixed → all pass |
+| SP-013 proof | New form-reset test against the **old** `StockDialog` | **Fails** (received "2", the previous form's value), passes with the fix |
+| **Full suite #2 on `d0301f0`** (all fixes committed) | `CI=1`, both projects, 380 tests; `npm run check` first | **370 passed, 0 failed, 0 flaky, 10 skipped** (13.0 min), exit 0; unit 438/438 |
+
+The flaky test in run #1 was `inventory.spec.ts:187` [desktop] ("43" for "3"). It was traced to a
+real race in nine forms (SP-013), not to the test.
+
+## 2026-12-20 — Phase 3: every screen, every mode, with a realistic business
+
+**Method.** Two new test assets:
+
+- `e2e/fixtures/sampleBusiness.ts` builds a realistic backup **with the app's own domain
+  actions**, dated relative to today, for each mode: 13 items (one at $0 cost), 13 sales on
+  eBay, Mercari, Poshmark, Facebook, Depop and in person, a restock (cost averaging), a damage
+  adjustment, a $120 estate-box bulk lot with buyer's premium and gas split 180/90/90, a draft
+  storage-unit bid plan and a bought electronics-pallet plan with two sales, two sources, a
+  sourcing trip with gas and time entries, the sanitized eBay transaction and payout fixtures, a
+  completed count, a finalized month, a 25% tax reserve with a deposit, a savings goal and an
+  upcoming obligation.
+- `e2e/audit-sweep.spec.ts` restores that backup through onboarding's *Restore a backup* (the
+  real path a user takes) and visits **every route** (26 screens with data in each mode, plus 14 empty and missing-record screens).
+  On each screen it fails on: an uncaught page error, a console error, no `h1`, an unexpected
+  "not found", sideways scroll, or an axe WCAG 2.1 A/AA violation. It also covers the empty app,
+  detail links whose record doesn't exist, and dark mode. It saves a screenshot of every screen.
+
+**Results.**
+
+| Run | Result |
+| --- | --- |
+| First sweep (before fixes) | Failed: missing-record pages had no `h1` (SP-010); dark mode failed contrast on 13 screens (SP-003) |
+| After fixes: `audit-sweep` + `trust` + `tutorial` specs, both projects | **85 / 85 passed** (4.1 min) |
+
+**Hand-checked figures** (from the iPhone screenshots, recomputed by hand from the fixture):
+
+| Screen | Shown | Check |
+| --- | --- | --- |
+| Storage unit #214 bid plan | Max bid $481.44 | Largest whole-cent bid with bid + 10% premium + 7% tax ≤ net ÷ 1.8 |
+| Electronics pallet (Predicted vs. actual) | Realized $77.23 | Two sales' net minus their share of $175 |
+| Lot performance (estate box) | Projected $387, +$51 (+15.18%) | Sum of estimates vs. predicted; $10.27 not yet recovered |
+| Max Bid quick estimate | $178.50, net $285.60 | Defaults: 100% resale, 20% unsold, 15% fees, ROI 100% |
+| November Controller's Report | Revenue $566.00, COGS $230.63 | Matches Sales & Profit for November |
+| Financial Planning | Reserve $55.13 | 25% × $220.50 recorded December profit |
+
+One apparent discrepancy (December cost of goods $106.00 vs. $104.75 by hand) was traced to the
+**fixture**: it recorded a sale *before* a back-dated restock. A sale captures the item's cost
+when it's recorded (documented behaviour), so the app was right. The fixture now records events
+in date order.
+
+**Visual review** (light, dark, desktop and iPhone): layouts hold, no clipped text or overlapping
+controls. Two polish findings filed: SP-011 (photo placeholder) and SP-012 (device notice size).
+
+## 2026-12-20 — Phase 2: independent verification of the PR #15 tutorial fixes
+
+**Method.** A new spec, `e2e/verify-lessons.spec.ts`, written independently of the existing
+tutorial tests. A generic walker completes each lesson like a person: real answers in field steps
+(e.g. 4 × $7.25, a $23.45 sale with $3.17 fees, a $1,000 lot at 50% ROI, a $15.50 card worth $42), a
+tap on the control for action steps, Next on look steps. On **every step of every lesson** it checks:
+the control is found, on screen and uncovered; every lesson-box button is inside the screen; no
+sideways scrolling; no template mistakes in the text (`undefined`, `NaN`, `null`…). Figures quoted by
+lessons are checked against values **worked out from first principles in the test**, not from the
+app's engine, and against the figures on the page. Practice isolation is checked on the **raw
+IndexedDB records**: the real (or demo) dataset must be byte-identical after every lesson, no demo
+dataset may appear, non-tutorial settings must not change, and a backup made afterwards must hold no
+practice records.
+
+| Test (desktop 1366×900 and iPhone 13) | Lessons | Result |
+| --- | --- | --- |
+| Small business: every lesson | 16 (all but the AI scanner, which is off in the standard build) | ✅ |
+| Reseller: every lesson | 16 | ✅ |
+| Collector: every lesson | 12 (+4 sales lessons correctly marked unavailable with a reason) | ✅ |
+| Demo data untouched by 8 practice lessons | 8 | ✅ |
+| Reload mid-form → resumes in practice at "open form" → completes | 1 | ✅ |
+| Small phone (320 px): last step incl. a long "Next: …" button fits | 1 | ✅ |
+| AI build (mocked): scanner lesson in all 3 modes, no request sent | 1 × 3 | ✅ |
+
+**All 17 lessons** ran to completion in every mode that can run them. Result: **18/18 passed** (2.1 min)
+after fixing two defects found by the first run (SP-006, SP-007). The existing `tutorial.spec.ts`,
+`beta-readiness.spec.ts` and `scanner.spec.ts` still pass with the fixes (127/127).
+
+**Financial figures confirmed** (lesson text = page = independent calculation):
+
+| Lesson | Independent calculation | Result |
+| --- | --- | --- |
+| Add a product | 4 × $7.25 = $29.00 inventory cost | ✅ |
+| Record a sale | $23.45 − $8.00 − $3.17 = $12.28 profit; margin 52.4%; ROI 153.5% | ✅ text and cards |
+| Max Bid | $1,000 × 80% sold × 85% after fees = $680 net; ÷ 1.5 = $453.33 | ✅ text and page |
+| Bulk lots | $100 × 150/200 = $75, × 50/200 = $25 (75%) | ✅ text and lot page |
+| Payouts (illustrative) | $120.00 − $15.60 = $104.40; − $100.35 = $4.05 | ✅ arithmetic consistent |
+| Monthly Close (N4) | $0 + $24 (3 × $8) − $8 = $16 expected = $16 records, verified | ✅ text and roll-forward |
+| Predicted vs. actual (N3) | Plan: $200 × 80% × 85% = $136 net, ÷ 1.5 = $90.66 allowed, $45.34 profit. Sold $130 − $64 cost (radio $24, speaker $16 from $80 split 120:80) − $13 = $53 realized. Projected net $117 + $136 × 40/200 = $144.20; profit $64.20; +$18.86 (+41.6%) = +$10.66 paid less + $8.20 net proceeds; sold-price gap $130 vs $160 (−18.75%) | ✅ text, realized card and profit row; reasons sum to the cent; direction word "ahead of" |
+
+**PR #15 items confirmed:** N1 (covered by existing tests, passing), N2, N3, N4, N5 ("Next on your
+path" names the same lesson as the button), M2 (both headline cards highlighted, checked by count),
+M3/M4/M11/L3 (reachability checks on every step), L7, L11, L13 (existing tests passing), practice
+data isolation (raw-record check, stronger than the existing figure checks).
+
+## 2026-12-20 — Baseline at a9bade8 (session 1)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Typecheck | `npm run typecheck` | ✅ Pass |
+| Unit tests | `npm test` | ✅ 438/438 (38 files) |
+| Build | `npm run build` | ✅ Pass. One JS chunk 1,302 kB (369 kB gzip), over the 600 kB warning limit (SP-005) |
+| Worker tests | `npm run test:worker` | ✅ 88/88 (8 files) |
+| Dependency audit | `npm audit` | ⚠️ Production: 0. Dev: Vite critical, wrangler/miniflare/ws high (SP-004) |
+| Browser suite | `CI=1 npx playwright test --trace off` | ✅ 320 passed, 10 skipped (viewport-specific by design), 0 failed (9.3 min) |
+
+### CI history review (GitHub Actions, 58 runs)
+- Final commits of every PR branch pass CI.
+- **Intermittent failures** (same commit passed on another trigger): `beta-readiness.spec.ts:279`
+  M3 [mobile] (runs 44021746109, 44022983850) and `tutorial.spec.ts:42` [mobile] (run
+  44022983850, flaky). Filed as SP-001 and SP-002.
+- Other historic e2e failures (payouts, sourcing, scanner, assistant, insights) were on
+  intermediate commits and were fixed before each branch's final commit. They don't recur at a9bade8.

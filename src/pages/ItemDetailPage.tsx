@@ -43,7 +43,7 @@ export function ItemDetailPage() {
 
   if (!item) {
     return (
-      <EmptyState
+      <EmptyState level={1}
         icon={<Package className="size-6" />}
         title="Item not found"
         actions={
@@ -112,9 +112,10 @@ export function ItemDetailPage() {
               <ItemThumb photoId={photo} name={item.name} variant="full" className="aspect-square w-full" />
             </button>
           ) : (
-            // No photo: a placeholder, not a button (there's nothing to enlarge).
-            <div className="block w-full overflow-hidden rounded-3xl border border-line bg-surface-2">
-              <ItemThumb name={item.name} variant="full" className="aspect-square w-full" />
+            // No photo: a placeholder, not a button (there's nothing to enlarge). On phones it's a short
+            // band, so the item's name, figures and actions aren't pushed below the fold.
+            <div className="block w-full overflow-hidden rounded-3xl border border-line bg-surface-2" data-testid="item-photo-placeholder">
+              <ItemThumb name={item.name} variant="full" className="h-24 w-full lg:aspect-square lg:h-auto" />
             </div>
           )}
           {item.photoIds.length > 1 && (

@@ -160,14 +160,28 @@ describe('lessons', () => {
   });
 
   it('the collector lesson walks through condition, date and where it was bought before saving', () => {
-    const ids = lessonById('collector-add')!.steps.map((s) => s.id);
-    const at = (id: string) => ids.indexOf(id);
-    expect(at('more')).toBeGreaterThan(0);
-    expect(at('condition')).toBe(at('more') + 1);
-    expect(at('date')).toBe(at('condition') + 1);
-    expect(at('where')).toBe(at('date') + 1);
-    expect(at('save')).toBe(at('where') + 1);
-    const more = lessonById('collector-add')!.steps[at('more')];
+    const lesson = lessonById('collector-add')!;
+    for (const mode of ['collector', 'reseller', 'business'] as UserMode[]) {
+      // The steps this mode actually walks through (some depend on the mode's form layout).
+      const ids = stepsFor(lesson, { settings: { ...defaultSettings(), mode }, scannerEnabled: false }).map((s) => s.id);
+      const at = (id: string) => ids.indexOf(id);
+      expect(at('more'), mode).toBeGreaterThan(0);
+      // The estimated value is asked for exactly once: on the main form for collectors, and under
+      // More details (where the other modes keep that field) right after it opens.
+      if (mode === 'collector') {
+        expect(at('value'), mode).toBe(at('more') - 1);
+        expect(at('value-details'), mode).toBe(-1);
+        expect(at('condition'), mode).toBe(at('more') + 1);
+      } else {
+        expect(at('value'), mode).toBe(-1);
+        expect(at('value-details'), mode).toBe(at('more') + 1);
+        expect(at('condition'), mode).toBe(at('value-details') + 1);
+      }
+      expect(at('date'), mode).toBe(at('condition') + 1);
+      expect(at('where'), mode).toBe(at('date') + 1);
+      expect(at('save'), mode).toBe(at('where') + 1);
+    }
+    const more = lesson.steps.find((s) => s.id === 'more')!;
     expect(more.optional).toBeFalsy();
   });
 

@@ -13,7 +13,7 @@ import { useAppState } from '../../data/store';
 import { downloadText } from '../../lib/download';
 import { Card, PageHeader } from '../../ui/Card';
 import { Badge, type Tone } from '../../ui/Badge';
-import { Button } from '../../ui/Button';
+import { Button, LinkButton } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 
 const KIND: Record<ReportLineKind, [string, Tone] | null> = {
@@ -30,7 +30,12 @@ export function ReportPage() {
   const [params] = useSearchParams();
   const data = useAppState((s) => s.data);
   const settings = useAppState((s) => s.settings);
-  if (!MONTH_KEY.test(month)) return <EmptyState title="Month not found">Choose a month in Monthly Close.</EmptyState>;
+  if (!MONTH_KEY.test(month))
+    return (
+      <EmptyState level={1} title="Month not found" actions={<LinkButton to="/sales/close">Monthly Close</LinkButton>}>
+        Choose a month in Monthly Close.
+      </EmptyState>
+    );
   const versions = data.monthlyClose.closes.filter((c) => c.month === month);
   const wanted = params.get('version');
   const live = params.get('live') === '1';

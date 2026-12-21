@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { recordSale, saleBeforePurchase, saleInputErrors, saleUnitCost, setItemPurchaseDate, updateSale, type SaleInput } from '../../domain/actions';
 import { computeSale, convertSalePrice, knownPlatforms, uniqueSorted } from '../../domain/calc';
@@ -124,7 +124,9 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [priceTouched, setPriceTouched] = useState(false);
 
-  useEffect(() => {
+  // Reset before the form is painted (a layout effect): it never shows the last form's values, and
+  // nothing typed straight after opening is overwritten.
+  useLayoutEffect(() => {
     if (open) {
       setForm(initial(sale, itemId, presetItem?.askingPrice ?? null, prefill));
       setErrors({});
