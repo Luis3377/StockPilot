@@ -76,6 +76,9 @@ All notable user-visible changes to StockPilot. Format follows
   so its name and figures are visible straight away (SP-011).
 
 ### Fixed
+- A private beta build is refused whenever it would turn on paid AI, including when its channel
+  setting is overridden, and also when test-only hooks are on (SP-016). Not user-visible: it
+  protects the beta site.
 - "Adding a collectible" lesson now asks for the estimated market value in Reseller and Small
   business modes too, after opening More details (SP-006).
 - A long "Next: …" lesson button on a lesson's last step wraps instead of running off a phone

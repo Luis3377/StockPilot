@@ -21,6 +21,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Real builds with a made-up AI address: every beta build must refuse it (SP-016).
+      - name: Beta build refuses paid AI
+        run: scripts/beta-ai-guard-check/run.sh
 
   e2e:
     # The browser suite, one job per device project so each stays well inside its time limit

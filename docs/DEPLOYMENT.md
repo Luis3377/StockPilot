@@ -1,46 +1,66 @@
 # Deployment: production gate and the private beta site
 
-_For the owner. Status: prepared, **nothing applied or deployed**. Everything below that needs your
-own login is in "What needs you". Claude never deploys, merges, spends money or contacts testers
-without your explicit go-ahead._
+_For the owner. Status (2026-12-24): prepared, **nothing applied or deployed**. Corrected from
+the read-only infrastructure check of 2026-12-24. The browser steps are written out for Claude
+Cowork in `docs/beta/COWORK_INFRA_HANDOFF.md`. Claude never deploys, merges, spends money,
+creates credentials or contacts testers without your explicit go-ahead._
+
+## Decisions (2026-12-24)
+
+- A separate, access-restricted **Cloudflare Pages** beta site, `https://stockpilot-beta.pages.dev`.
+- The **version guard ships in the beta candidate** (`docs/VERSION_GUARD.md`).
+- **Paid AI stays off.** The beta build refuses any AI address (SP-016).
+- **Production and the existing scanner Worker stay untouched.**
+- **$0** operating budget.
 
 ## What needs you
 
-These need your own accounts, so Claude can't do them. Each lists the time it takes and the
-cost.
+In this order. Everything marked **you** needs your login, payment details, a credential or your
+approval; Cowork can do the clicking around it (see the Cowork handoff).
 
-| # | Action | Where | Time | Cost |
-| --- | --- | --- | --- | --- |
-| 1 | **Turn on the production deploy gate** (required reviewer on `github-pages`) | GitHub → Settings → Environments | 2 min | Free |
-| 2 | Create a Cloudflare account (if you don't have one) | dash.cloudflare.com | 5 min | Free |
-| 3 | Create the Pages project `stockpilot-beta` (Direct Upload, no Git connection) | Cloudflare → Workers & Pages | 3 min | Free |
-| 4 | Create an API token that can only deploy Pages | Cloudflare → My Profile → API Tokens | 3 min | Free |
-| 5 | Create the GitHub `beta` environment, with you as required reviewer and the two Cloudflare secrets | GitHub → Settings → Environments | 5 min | Free |
-| 6 | Put the beta behind Cloudflare Access (only invited emails get in) | Cloudflare → Zero Trust | 10 min | Free up to 50 users (see note) |
-| 7 | Create the feedback forms (script provided: `docs/beta/FEEDBACK_FORM.md`), open them when the beta starts, and give Claude the tester link | Google Forms | 5 min | Free |
-| 8 | Say "go" for the first beta deploy, then for inviting testers | here | — | — |
+| # | Action | Where | Who | Time | Cost |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Production deploy gate:** add yourself as required reviewer on `github-pages` (the branch restriction is already in place) | GitHub → Settings → Environments | you approve; Cowork can click | 2 min | $0 |
+| 2 | **Zero Trust Free:** finish onboarding (Cloudflare asks for payment details even on the Free plan; nothing is charged), then add **One-time PIN** as a login method | Cloudflare → Zero Trust | **you** (payment details) | 10 min | $0 |
+| 3 | Create the Pages project **`stockpilot-beta`** by uploading the **placeholder page** (`docs/beta/placeholder/`), not StockPilot | Cloudflare → Workers & Pages | Cowork, with your OK | 3 min | $0 |
+| 4 | **Protect the main and preview addresses** with Access (Cloudflare's documented flow, section 3), allow only your email, and **check both in a private window** | Cloudflare → Pages project → Settings | Cowork; you receive the code | 10 min | $0 |
+| 5 | Create an API token that can only deploy Pages | Cloudflare → My Profile → API Tokens | **you** (credential) | 3 min | $0 |
+| 6 | Create the GitHub **`beta`** environment: you as required reviewer, `beta` branch only, the two Cloudflare secrets. **Must exist before any `beta` branch is pushed** | GitHub → Settings → Environments | Cowork creates it; **you** paste the secrets | 5 min | $0 |
+| 7 | Feedback form (script provided, `docs/beta/FEEDBACK_FORM.md`) and its tester link for `BETA_FEEDBACK_URL`. Can follow later | Google Forms, GitHub → Variables | you | 5 min | $0 |
+| 8 | Say **"go"** for the first beta deploy, then, after your own test, for inviting testers | here | **you** | — | — |
 
-Note on 6: Cloudflare's Zero Trust **Free** plan is $0 for teams under 50 users. Signing up may ask
-for a payment method; you can stop there if you'd rather not add one. In that case, use the
-fallback in "Access without Zero Trust" below.
+The Cloudflare account already exists (Workers Free, no payment method on file, no Pages
+projects, no API tokens, Zero Trust never set up), so there's no account to create.
+
+**If you'd rather not add payment details to Zero Trust:** there's no supported way to put the
+main `*.pages.dev` address behind a sign-in without Cloudflare Access, and Access is part of Zero
+Trust. Pages' own "Enable access policy" setting creates Access applications too, so it isn't a
+way around it. Stop at step 2 and decide. Any other host would be a new decision: the costs table
+below shows why the alternatives aren't free.
 
 ## 1. Production deploy gate (approved; you apply it)
 
 Every push to the default branch `claude/stockpilot-prototype` deploys to GitHub Pages
-(`.github/workflows/deploy-pages.yml`). The job already runs in the `github-pages` environment,
-so a required reviewer there makes every deploy **wait for your approval**: merging and going live
-become two separate decisions.
+(`.github/workflows/deploy-pages.yml`), today with no approval step. The job runs in the
+`github-pages` environment, so a required reviewer there makes every deploy **wait for your
+approval**: merging and going live become two separate decisions.
+
+**Already in place (checked 2026-12-24):** `github-pages` only accepts deploys from
+`claude/stockpilot-prototype`. **Missing:** the required reviewer.
 
 **In the browser (recommended):**
 1. GitHub → **Luis3377/StockPilot → Settings → Environments → `github-pages`**.
 2. Tick **Required reviewers**, add **Luis3377**, then **Save protection rules**.
-3. Under **Deployment branches and tags**, choose **Selected branches and tags** and add
-   `claude/stockpilot-prototype` (only the default branch may deploy).
-4. Optional: tick **Prevent self-review** only if someone else will approve. If you approve
-   your own deploys, leave it off.
+3. Leave **Deployment branches and tags** as it is (it already lists only
+   `claude/stockpilot-prototype`).
+4. Leave **Prevent self-review** off: you approve your own deploys.
+5. Optional: **Allow administrators to bypass configured protection rules** is on. That lets an
+   admin (you) skip the wait when deploying. Turn it off if you want every deploy to need an
+   explicit approval, with no shortcut.
 
 **Or from your own computer**, signed in to `gh` as Luis3377 (Claude's session can't change
-repository settings):
+repository settings). The command re-sends the branch restriction, because leaving it out of this
+call could reset it to "all branches":
 
 ```bash
 gh api -X PUT repos/Luis3377/StockPilot/environments/github-pages --input - <<'JSON'
@@ -49,16 +69,13 @@ gh api -X PUT repos/Luis3377/StockPilot/environments/github-pages --input - <<'J
 JSON
 ```
 
-```bash
-gh api -X POST repos/Luis3377/StockPilot/environments/github-pages/deployment-branch-policies -f name='claude/stockpilot-prototype' -f type=branch
-```
+**Check it worked:** Settings → Environments → `github-pages` shows **1 reviewer**, and under
+Deployment branches still only `claude/stockpilot-prototype`. The next production deploy (after
+you authorize merging) shows **Waiting for review** in the Actions tab until you click **Review
+deployments → Approve and deploy**.
 
-**Check it worked:** Settings → Environments → `github-pages` shows "1 reviewer". The next deploy
-(after you authorize merging) shows **Waiting for review** in the Actions tab until you click
-**Review deployments → Approve and deploy**. You can turn this off again at any time.
-
-The branch also changes `deploy-pages.yml` to deploy only from the default branch. Before, a
-branch named `main` would have deployed too. That change takes effect when the stack is merged.
+The release candidate also changes `deploy-pages.yml` to deploy only from the default branch
+(before, a branch named `main` would have deployed too). That takes effect when the stack is merged.
 
 ## 2. The private beta site (recommended hosting)
 
@@ -68,108 +85,147 @@ one-time code sent to their email.
 
 | | Cloudflare Pages + Access (recommended) | Netlify | Vercel | Second GitHub Pages site |
 | --- | --- | --- | --- | --- |
-| Restrict to invited people | Yes, free (Access, under 50 users) | Password protection needs Pro ($19/member/month) | Password protection is a paid add-on | No (public) |
+| Restrict to invited people | Yes, free (Access, under 50 users; payment details on file) | Password protection needs Pro ($19/member/month) | Password protection is a paid add-on | No (public) |
 | Own hostname, own storage | Yes (`*.pages.dev`) | Yes | Yes | Yes |
 | Cost for 5–10 testers | **$0** | $19+/month | $20+/month | $0, but public |
-| Fits what we have | Same company as the AI Worker; deploys with the pinned `wrangler` | New account and tooling | New account and tooling | Easy, but anyone with the link gets in |
+| Fits what we have | Same account as the existing Worker; deploys with the pinned `wrangler` | New account and tooling | New account and tooling | Easy, but anyone with the link gets in |
 
 Why it meets your requirements:
 - **Separate hostname, separate storage:** browsers keep IndexedDB per site, so
   `stockpilot-beta.pages.dev` can never see or touch data on `luis3377.github.io`, and the other
   way round. Production stays exactly as it is.
-- **Access-restricted:** Cloudflare Access sits in front of every page and file. Testers sign in
-  with a code emailed to them; nobody else gets past the sign-in page.
-- **No paid AI:** the beta build refuses to build with the AI scanner on.
+- **Access-restricted:** Cloudflare Access sits in front of every page and file, on the main
+  address and on every preview address. Testers sign in with a code emailed to them; nobody else
+  gets past the sign-in page.
+- **No paid AI:** every beta build refuses an AI address (`scripts/beta-ai-guard-check/run.sh`).
 
 ### Estimated operating costs (5–10 testers, 3–6 weeks)
 
 | Item | Monthly cost |
 | --- | --- |
 | Cloudflare Pages (static hosting; requests and bandwidth aren't charged on the free plan; a monthly deploy allowance in the hundreds, we'd use a handful) | $0 |
-| Cloudflare Access (Zero Trust Free, under 50 users) | $0 |
+| Cloudflare Access (Zero Trust Free, under 50 users; payment details required, not charged) | $0 |
 | GitHub Actions (public repository) | $0 |
 | Google Forms (feedback) | $0 |
-| AI scanner | $0 (off) |
+| AI in the beta | $0 (refused at build time) |
 | Optional custom domain (e.g. `beta.yourdomain.com`) | about $10–15 a **year**, only if you want one |
 | **Total** | **$0** |
 
 Free-plan limits that matter here: 20,000 files per site (StockPilot has about 50), 25 MiB per file,
 and Access logs kept for 24 hours. None of them is close.
 
+**Outside the beta, and left untouched by your decision:** the existing scanner Worker
+(`stockpilot-scanner`) is still deployed and enabled, with its AI key set and its own monthly
+budget limit. The beta never calls it. Whether it should stay on is a separate decision (it's
+listed in `PROJECT_STATUS.md`). Never run `npm run deploy:preview` in `worker/`: it overwrites
+that Worker.
+
 ## 3. One-time beta setup (your accounts)
 
-1. **Cloudflare account:** sign up at dash.cloudflare.com (free).
-2. **Pages project:** Workers & Pages → Create → Pages → **Upload assets** → name it
-   **`stockpilot-beta`** → upload any small folder to create it (the first real deploy replaces it).
-   Note the **Account ID** (right-hand side of the Workers & Pages overview).
-3. **API token:** My Profile → API Tokens → Create Token → **Custom token** → permission
-   **Account → Cloudflare Pages → Edit**, account resources: your account only. Copy the token
-   once.
-4. **GitHub `beta` environment:** GitHub → Settings → Environments → **New environment** → `beta`:
-   - Required reviewers: **Luis3377**. Deployment branches: **Selected** → add `beta`.
+The order matters: **the sign-in must protect both the main and the preview addresses, and be
+checked, before StockPilot is ever uploaded.** Until then the project holds only a placeholder page.
+
+1. **Zero Trust Free** (Cloudflare dashboard → **Zero Trust**):
+   - Choose a **team name**. Testers see it in the sign-in address
+     (`<team-name>.cloudflareaccess.com`), so use something neutral such as `stockpilot-beta`, not
+     a personal name.
+   - Choose the **Free** plan and enter payment details (required by Cloudflare even on Free; you
+     won't be charged).
+   - **Add One-time PIN:** Zero Trust → **Integrations → Identity providers → Add new identity
+     provider → One-time PIN**. New organizations only have Cloudflare-account sign-in, so without
+     this, testers can't sign in.
+2. **Pages project with the placeholder:** Workers & Pages → **Create** → Pages → **Upload
+   assets** (Direct Upload, no Git connection) → project name **`stockpilot-beta`** → upload the
+   folder `docs/beta/placeholder/` (one page saying the beta isn't open yet; the same file is in the
+   appendix of `docs/beta/COWORK_INFRA_HANDOFF.md`).
+   - **Check:** the project's address is exactly `stockpilot-beta.pages.dev`. If Cloudflare added a
+     suffix because the name is taken, stop: the workflow and docs use that name.
+   - **Check:** Settings shows the production branch as **`main`** (the workflow deploys with
+     `--branch main`).
+3. **Access on the main and preview addresses** (Cloudflare's documented flow:
+   https://developers.cloudflare.com/pages/platform/known-issues/#enable-access-on-your-pagesdev-domain):
+   1. Pages project → **Settings** → **Enable access policy**. This protects preview addresses
+      (`*.stockpilot-beta.pages.dev`) only.
+   2. Select **Manage** on the Access policy it created → under **Access → Applications** select the
+      project → **Configure**.
+   3. Under **Public hostname**, delete the wildcard (`*`) from the **Subdomain** field and
+      **Save**. If it reports an error, change the **Application name** (e.g. add "main"). This
+      application now protects `stockpilot-beta.pages.dev`.
+   4. Back in the Pages project → **Settings** → **General**, select **Enable access policy**
+      again, to re-protect the preview addresses.
+   5. **Check:** Zero Trust → Access → Applications lists **two** applications: one for
+      `stockpilot-beta.pages.dev` and one for `*.stockpilot-beta.pages.dev`.
+   6. **Policies of both applications:** Action **Allow**, Include **Emails** = **only your
+      address** for now (add testers' addresses just before you invite them). Remove anything
+      broader (e.g. "everyone", a whole email domain). Login methods include **One-time PIN**.
+      Session duration: **1 month**, so testers aren't asked for a code every day.
+   7. **Check in a private window, before anything else is uploaded:**
+      - `https://stockpilot-beta.pages.dev` shows the Cloudflare sign-in page, not the placeholder;
+      - a preview address (the placeholder deployment's own `https://<id>.stockpilot-beta.pages.dev`
+        address, from the project's Deployments list) shows the sign-in page too;
+      - signing in with your email and its code then shows the placeholder.
+      From a terminal (optional): `curl -sI -A stockpilot-check https://stockpilot-beta.pages.dev`
+      answers `302` with a `location` on `cloudflareaccess.com` (same for the preview address).
+4. **API token** (only after step 3 passes): My Profile → **API Tokens** → Create Token → **Custom
+   token** → permission **Account → Cloudflare Pages → Edit**, account resources: your account
+   only. Optional: an expiry date after the beta. Copy the token once, straight into step 5. Never
+   paste it into chat, a file or an issue. Note the **Account ID** (Workers & Pages overview,
+   right-hand side).
+5. **GitHub `beta` environment** (before any `beta` branch exists: GitHub creates a missing
+   environment by itself, **without** a reviewer): Settings → Environments → **New environment** →
+   `beta`:
+   - Required reviewers: **Luis3377**. Prevent self-review: off.
+   - Deployment branches and tags: **Selected branches and tags** → add the branch `beta`.
    - Environment secrets: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID`.
-   - Repository variable (Settings → Secrets and variables → Actions → Variables):
-     `BETA_FEEDBACK_URL` = your form's tester link ("What needs you" item 7; `docs/beta/FEEDBACK_FORM.md`). Optional: without it, the app shows no
+   - Later, optional: repository variable `BETA_FEEDBACK_URL` (Settings → Secrets and variables →
+     Actions → **Variables**) = the feedback form's tester link. Without it, the app shows no
      feedback link.
-5. **Cloudflare Access** (Zero Trust → choose the Free plan):
-   - Settings → Authentication: make sure **One-time PIN** is enabled (testers get a code by email).
-   - Access → Applications → Add → **Self-hosted**, domain **`stockpilot-beta.pages.dev`**.
-     Policy "Testers": Action **Allow**, Include **Emails** = your address to start; add testers'
-     addresses just before you invite them (edit this policy to add or remove someone later).
-     Session duration: **1 month**, so testers aren't asked for a code every day.
-   - Add a **second** self-hosted application for **`*.stockpilot-beta.pages.dev`** with the
-     same policy, so preview addresses are protected too. Cloudflare's "Known issues" page
-     for Pages notes that its built-in Pages access setting covers previews only.
-   - **Check:** in a private window, `https://stockpilot-beta.pages.dev` must show the Cloudflare
-     sign-in page, not StockPilot. From a terminal, `curl -sI https://stockpilot-beta.pages.dev`
-     should answer `302` with a `location` on `cloudflareaccess.com`.
-
-### Access without Zero Trust (fallback)
-
-If you'd rather not sign up for Zero Trust, Cloudflare Pages' own setting (Settings → General →
-**Access policy**) protects only preview addresses. Tell Claude, and it will deploy the beta to a
-preview address and give testers that address. That works, but each new deploy gets a new
-address unless it uses the same branch alias, and every address keeps its own storage. Zero Trust
-is the cleaner option.
 
 ## 4. Deploying a beta version (after you say "go")
 
 Deploys run from GitHub (`.github/workflows/deploy-beta.yml`) and never touch production:
 
-1. Claude runs `npm run check`, the full browser suite and the upgrade check on the commit, and
-   tells you the results.
-2. With your OK, Claude pushes that commit to the branch **`beta`**.
-3. The workflow builds `npm run build:beta` (Beta label, feedback link, **AI refused at build time**),
-   checks it, then **waits for your approval** (Actions → the run → Review deployments).
-4. On approval it uploads to `stockpilot-beta.pages.dev` (the project's production branch, so
+1. Claude reruns the checks on the approved commit (unit tests, full browser suite, upgrade check,
+   version-guard check, beta AI refusal) and tells you the results.
+2. Claude confirms that the `beta` environment exists with its reviewer and both secret names,
+   without ever reading the values. Claude's session can't read environment settings through
+   GitHub's API, so you (or Cowork) confirm them in the browser: Settings → Environments → `beta`.
+3. With your OK, Claude creates the branch **`beta`** from the approved commit and pushes it.
+4. The workflow's first job builds and checks the beta (Beta label, feedback link, **AI refused at
+   build time**). The second job **waits for your approval** (Actions → the run → **Review
+   deployments**).
+5. On approval it uploads to `stockpilot-beta.pages.dev` (the project's production branch, so
    the address never changes).
-5. Open testers' copies notice the new version within 30 minutes (or when they come back to the
+6. You check in a private window that the main address and a preview address still show the
+   Cloudflare sign-in, then that signing in shows StockPilot with the **Beta** badge.
+7. Open testers' copies notice a new version within 30 minutes (or when they come back to the
    tab) and offer **Reload**.
 
-**From your own computer instead** (no GitHub setup needed, after steps 1–3 of the one-time setup):
+**From your own computer instead** (no GitHub setup needed, after steps 1–4 of the one-time setup):
 
 ```bash
 npm ci && npm run build:beta
 ```
 
 ```bash
-cd worker && npm ci && CLOUDFLARE_ACCOUNT_ID=<your account id> npx wrangler pages deploy ../dist-beta --project-name stockpilot-beta --branch main
+cd worker && npm ci && npx wrangler pages deploy ../dist-beta --project-name stockpilot-beta --branch main
 ```
 
-(`wrangler` asks you to log in in the browser the first time.)
+(`wrangler` asks you to log in in the browser the first time. `pages deploy` only uploads the
+static site: it never touches the scanner Worker.)
 
 **Always deploy with `--branch main`.** Any other branch gets its own preview address. That
 address is a different site with empty storage, so testers would think their records were gone.
 
 ### Rolling back the beta
 
-Prefer fixing forward. Every version since the stack keeps every record field it knows. But a build
-that predates a field drops that field on its next save, so roll back only to a build with the
-same record types (any build from this branch is fine today). Never deploy the Oct 2026
-production version to the beta site.
+Prefer fixing forward. With the version guard in the beta, a build from before the guard can't
+open the beta's records at all (testers would see an empty first-run screen), so **never roll
+back to a build without the guard**, and never deploy the Oct 2026 production version to the beta
+site. Any build from `claude/beta-rc-1` onwards is fine.
 
 ## 5. Production release (later, separate approval)
 
 See `docs/INTEGRATION_PLAN.md` (merge order) and `docs/RELEASE_CHECKLIST.md` (go/no-go). The
-gate in section 1 has to be in place first. The version guard (`docs/VERSION_GUARD.md`, on the
-`claude/version-guard` branch) is the protection you asked for before production.
+gate in section 1 has to be in place first. The version guard (`docs/VERSION_GUARD.md`) is in the
+beta candidate, so production will get the build testers used.

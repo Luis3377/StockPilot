@@ -1,21 +1,41 @@
 # Release readiness checklist
 
 _For the owner and Claude. Work through it top to bottom: each part has to be complete before the
-next one starts. **Owner** items need your login or decision; **Claude** items are done in a
-session and recorded in `QA_RESULTS.md`. Status as of 2026-12-21._
+next one starts. **Owner** items need your login, payment details, a credential or your decision;
+**Claude** items are done in a session and recorded in `QA_RESULTS.md`; **Cowork** items are browser
+steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 2026-12-24._
 
 ## A. Before you test the beta yourself
 
+**Release candidate (Claude, local, nothing pushed)**
+
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
-| A1 | Full browser suite green on the beta branch, desktop and iPhone 13 | Claude | Done: suite #5 on `07810e8` (391 passed; the 4 failures were SP-015, fixed in `e3f8c0e` and rerun green). Rerun on the commit that ships |
-| A2 | Unit tests, typecheck and build (`npm run check`) | Claude | Done (455 tests) |
-| A3 | Upgrade check: data saved by the live version opens unchanged (`scripts/upgrade-check/run.sh`) | Claude | Rerun on the commit that ships |
-| A4 | The beta build can't turn on the AI scanner (build refuses `VITE_SCAN_API_URL`; workflow checks it) | Claude | Done |
-| A5 | Beta hosting set up: Cloudflare account, Pages project, API token, GitHub `beta` environment (`docs/DEPLOYMENT.md`, "What needs you" items 2–5) | Owner | Open |
-| A6 | Cloudflare Access in front of the beta, with only your email on the list at first (item 6; section 3, step 5) | Owner | Open |
-| A7 | First beta deploy: Claude pushes the `beta` branch **after your "go"**; you approve the run in GitHub Actions | Owner → Claude | Open |
-| A8 | Check the gate: a private window shows the Cloudflare sign-in, not StockPilot; the `*.stockpilot-beta.pages.dev` preview addresses are blocked too (`DEPLOYMENT.md` section 3, step 5, "Check") | Owner | Open |
+| A1 | Release candidate `claude/beta-rc-1` = working branch + doc corrections + SP-016 fix + version guard (decision 2026-12-24) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
+| A2 | `npm run check` (typecheck, unit tests, build) on the candidate | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
+| A3 | `npm run test:worker` (the AI backend's own tests; nothing is called) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
+| A4 | Full browser suite (`npm run test:e2e`), desktop and iPhone 13 | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
+| A5 | Upgrade check: data saved by the live version opens unchanged (`scripts/upgrade-check/run.sh`) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
+| A6 | Version-guard check against the real Oct 2026 build (`scripts/version-guard-check/run.sh`) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
+| A7 | `npm run build:beta` succeeds, and every beta build refuses paid AI (`scripts/beta-ai-guard-check/run.sh`, SP-016) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
+
+**Infrastructure, protected before anything real is uploaded** (`docs/DEPLOYMENT.md`, sections 1 and 3)
+
+| # | Item | Who | Status |
+| --- | --- | --- | --- |
+| A8 | Production gate: required reviewer on `github-pages` (branch restriction already in place) | Owner approves; Cowork can click | Open |
+| A9 | Zero Trust Free set up (payment details required, $0), neutral team name, **One-time PIN** added | Owner | Open |
+| A10 | Pages project `stockpilot-beta` created with the **placeholder page** only; address exactly `stockpilot-beta.pages.dev`; production branch `main` | Cowork, with your OK | Open |
+| A11 | **Check the gate on the placeholder, before the first real deploy:** Access applications for the main address and `*.stockpilot-beta.pages.dev`, only your email allowed; in a private window, the main address **and** a preview address show the Cloudflare sign-in; your code then shows the placeholder | Cowork + Owner (receives the code) | Open |
+| A12 | API token limited to Cloudflare Pages: Edit, your account only | Owner (credential) | Open |
+| A13 | GitHub `beta` environment: you as required reviewer, `beta` branch only, both Cloudflare secrets. Exists **before** any `beta` branch is pushed | Cowork creates; Owner pastes secrets | Open |
+
+**First deploy**
+
+| # | Item | Who | Status |
+| --- | --- | --- | --- |
+| A14 | Your **"go"**. Claude reruns the checks on the approved commit, confirms (with you or Cowork, in the browser) the environment, reviewer and secret names, then creates and pushes `beta`; you approve the run in GitHub Actions | Owner → Claude | Open |
+| A15 | After the deploy: in a private window the main and a preview address still show the sign-in; after signing in, StockPilot shows the **Beta** badge and no AI scanner | Owner | Open |
 
 ## B. Go / no-go before inviting testers
 
@@ -27,7 +47,7 @@ session and recorded in `QA_RESULTS.md`. Status as of 2026-12-21._
 | B4 | Claude sets `BETA_FEEDBACK_URL` (repo variable, with your OK) and redeploys; **Settings → Feedback & problems → Send feedback** opens the form | Owner → Claude | Open |
 | B5 | Placeholders filled in the tester guide and invitation (`docs/beta/INVITE_EMAIL.md`): beta address, your reply email | Owner | Open |
 | B6 | No open S1 or S2 in `BUG_TRACKER.md` | Claude | Done (none open) |
-| B7 | Testers' emails added to the Access allow list | Owner | Open |
+| B7 | Testers' emails added to the policies of **both** Access applications (main address and previews), and nothing broader | Owner (or Cowork, with the list you give it) | Open |
 | B8 | **Your "go" to invite.** You send the invitations yourself; Claude never contacts testers | Owner | Open |
 
 ## C. During the beta
@@ -45,8 +65,8 @@ session and recorded in `QA_RESULTS.md`. Status as of 2026-12-21._
 | --- | --- | --- | --- |
 | D1 | **Production deploy gate on** (required reviewer on `github-pages`; `DEPLOYMENT.md` section 1) | Owner | Open: do this first, before any merge into the default branch |
 | D2 | Beta wrap-up done; every S1/S2 found in the beta fixed and retested | Claude | — |
-| D3 | Version guard reviewed and merged into the release branch (`docs/VERSION_GUARD.md`, branch `claude/version-guard`) | Owner decision → Claude | Prepared, not merged |
-| D4 | PRs #1–#16 merged in order (`docs/INTEGRATION_PLAN.md`); CI green on the final branch | Owner authorizes → Claude | Not started: needs your authorization |
+| D3 | Version guard in the release (`docs/VERSION_GUARD.md`) | Owner decision → Claude | Decided 2026-12-24: it ships in the beta candidate, so production gets what testers used |
+| D4 | PRs #1–#16, plus the beta-candidate branches, merged in order (`docs/INTEGRATION_PLAN.md`); CI green on the final branch | Owner authorizes → Claude | Not started: needs your authorization |
 | D5 | Full browser suite, upgrade check and version-guard check on the exact commit to release | Claude | — |
 | D6 | `CHANGELOG.md` has the release notes; `README.md` matches what ships | Claude | — |
 | D7 | Merge into the default branch, then **approve the deploy** in GitHub Actions | Owner | — |
@@ -55,6 +75,12 @@ session and recorded in `QA_RESULTS.md`. Status as of 2026-12-21._
 
 ## What stays off
 
-- The AI scanner and Worker (no paid AI, no secrets) until you decide otherwise.
+- **Paid AI in the beta.** Every beta build refuses an AI address (SP-016), so the beta has no
+  scanner and no "explain with AI", and calls no AI service.
+- **But note:** the existing scanner Worker (`stockpilot-scanner`) is still deployed and
+  **enabled**, with its AI key and its own monthly budget limit. It predates the beta, the beta
+  never calls it, and it's left untouched by your decision (2026-12-24). Switching it off is a
+  separate decision, listed in `PROJECT_STATUS.md`. Never run `npm run deploy:preview` in
+  `worker/`: it overwrites that Worker.
 - Any automatic copying of data between the live site and the beta: moving data is always backup
   → Restore from backup, done by the person who owns the data.
