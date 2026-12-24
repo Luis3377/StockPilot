@@ -127,6 +127,11 @@ async function sweep(page: Page, info: TestInfo, label: string, screens: Screen[
     if (s.missing && !(await page.locator('main a[href^="#/"], main button').count())) problems.push({ screen: s.name, kind: 'dead-end', detail: 'no link or button to go on' });
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    // Let colour fades finish (e.g. buttons with transition-colors after a theme change): checked
+    // mid-fade, text can briefly fail contrast although both end colours pass (SP-017).
+    await page.evaluate(() =>
+      Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => undefined))),
+    );
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 1) problems.push({ screen: s.name, kind: 'overflow', detail: `${overflow}px sideways scroll` });
     // WCAG 2.2 AA (adds e.g. 24 px minimum tap targets) on top of 2.1 AA.
@@ -204,6 +209,9 @@ test('demo mode: every screen with the demo data passes the same checks, in both
   const screens = screensFor({ data } as BackupFile);
   report(info, 'demo', await sweep(page, info, 'demo', screens, { salesOn: true }));
   await page.emulateMedia({ colorScheme: 'dark' });
+  // Wait for the app to switch before the first screen (SP-017): otherwise the Overview can draw in
+  // light colours and fade to dark while it's being checked.
+  await expect(page.locator('html')).toHaveClass(/dark/);
   report(info, 'demo-dark', await sweep(page, info, 'demo-dark', screens, { salesOn: true }));
 });
 

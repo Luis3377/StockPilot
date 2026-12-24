@@ -28,6 +28,7 @@ problem with a workaround · **S4** minor polish.
 | SP-014 | Demo/Practice banners and the Exit demo button fail WCAG AA contrast | S3 | UI / Accessibility | Fixed |
 | SP-015 | The new backup check rejected genuine backups of items added with the form | S2 | Data / Backup | Fixed |
 | SP-016 | A beta-mode build could turn on paid AI if VITE_CHANNEL was overridden | S2 | Build / Beta safety | Fixed |
+| SP-017 | Flaky test: demo-mode accessibility sweep checked the dark Overview while its colours were still fading | S4 | Tests (e2e) | Fixed |
 
 ## Details
 
@@ -251,3 +252,21 @@ problem with a workaround · **S4** minor polish.
 - **Regression tests:** `src/lib/betaBuildGuard.test.ts` (6 tests), and
   `scripts/beta-ai-guard-check/run.sh`: 10 real builds (environment, `.env.local`,
   `.env.beta.local`, channel overrides, test hooks, `npm run build:beta`), now a step in CI.
+
+### SP-017 — Flaky test: demo-mode sweep checked the dark Overview mid-fade
+- **Found:** 2026-12-24, GitHub CI on `claude/beta-rc-prep` (`6b8905c`): `e2e/audit-sweep.spec.ts`
+  "demo mode … in both themes" failed on iPhone 13, attempt and retry, with `color-contrast` on the
+  Overview's time-period buttons in dark mode. The same test passed on the candidate's CI and in
+  every earlier run. Test-only: the app's dark colours pass.
+- **Repro (temporary test, not kept):** switching to dark while the Overview shows, then checking
+  at once, flagged exactly those buttons in 1 of 5 runs; after the fade, 0 of 5. Replaying the
+  sweep's own sequence (Learning Center → dark → Overview), the buttons were still fading at check
+  time in 4 of 5 runs.
+- **Root cause:** the test switched the colour scheme and went straight to the Overview without
+  waiting for the app to apply the `dark` class (the other dark-mode tests wait for it). The
+  Overview could draw in light colours first; its period buttons have `transition-colors`, so their
+  text faded for 150 ms against an already-dark background, and the check could land mid-fade.
+- **Fix:** the test waits for the `dark` class before the dark sweep, and the sweep lets running
+  CSS transitions finish before each accessibility check (no fixed sleeps).
+- **Regression evidence:** the demo-mode sweep 20/20 on iPhone 13 and the whole sweep file on both
+  projects after the fix (`QA_RESULTS.md`, 2026-12-24).
