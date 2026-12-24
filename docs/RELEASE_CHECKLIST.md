@@ -11,7 +11,7 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
-| A1 | Release candidate `claude/beta-rc-1` = working branch + doc corrections + SP-016 fix + version guard (decision 2026-12-24) | Claude | Done: `6d1e91b` (tested), `3119ff3` (+ deploy workflow's pre-upload check), then a records-only commit tagged `beta-rc-1`. Local, not pushed |
+| A1 | Release candidate `claude/beta-rc-1` = working branch + doc corrections + SP-016 fix + version guard (decision 2026-12-24) | Claude | Done: `6d1e91b` (tested), `3119ff3` (+ deploy workflow's pre-upload check), `8c3925b` (records; GitHub CI green), then the SP-017 test fix. Candidate = branch tip, app code identical to `6d1e91b`. Pushed 2026-12-24 |
 | A2 | `npm run check` (typecheck, unit tests, build) on the candidate | Claude | Done: 467/467 on `6d1e91b`, again on `3119ff3` |
 | A3 | `npm run test:worker` (the AI backend's own tests; nothing is called) | Claude | Done: 88/88 on `6d1e91b` |
 | A4 | Full browser suite (`npm run test:e2e`), desktop and iPhone 13 | Claude | Done: 399 passed, 0 failed, 0 flaky on `6d1e91b` |

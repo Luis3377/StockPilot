@@ -47,8 +47,8 @@ approval; never create or push `beta` without the owner's explicit "go".
   Irreversible per browser. The owner decided (2026-12-24) that it ships in the beta.
 - **Beta release candidate (newest line):** `claude/beta-rc-1` = working branch +
   `claude/beta-rc-prep` (doc corrections, SP-016) + `claude/version-guard`. Continue from it.
-  The prep and RC branches were made locally; push them only with the owner's OK. The beta
-  deploys from the approved RC commit after the owner's "go".
+  Both were pushed on 2026-12-24 with the owner's OK; the candidate is commit `8c3925b`. The
+  beta deploys from the approved RC commit after the owner's "go".
 - **Never run `npm run deploy:preview` in `worker/`:** it overwrites the live scanner Worker.
 - The 15 open PRs (#1–#15) are a **linear stack**: each PR's base is the previous PR's branch,
   and #1's base is the default branch. See `docs/INTEGRATION_PLAN.md` for how they'll be merged.
@@ -143,7 +143,9 @@ worker/        Cloudflare Worker for the AI scanner (invite codes, limits, budge
 
 ## Flaky tests
 
-None known. The two historical ones (SP-001 M3, SP-002 guided tour) passed 40/40 stress runs on
-mobile after their fixes. To check a suspect test:
+None known. The historical ones (SP-001 M3, SP-002 guided tour) passed 40/40 stress runs on
+mobile after their fixes; SP-017 (demo-mode sweep checked a colour fade after a theme switch)
+passed 20/20. After `page.emulateMedia({ colorScheme })` mid-test, wait for the `html` class
+before checking colours. To check a suspect test:
 `CI=1 npx playwright test <file>:<line> --project=mobile --repeat-each=40 --retries=0 --trace off`.
 A flaky lesson test usually means a real timing problem a person would also hit (SP-002, SP-013).

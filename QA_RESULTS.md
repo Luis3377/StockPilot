@@ -25,6 +25,15 @@ folder.
 | Deploy workflow pre-upload check | `3119ff3` (after the tested commit; app code identical): the step's script run with a stubbed `curl` and three fixtures, no Cloudflare call | Goes ahead for `stockpilot-beta.pages.dev` + `main`; **stops before uploading** for production branch `production` or address `stockpilot-beta-4xa.pages.dev`; prints only the address and branch |
 | Quick checks after the workflow commit | `npm run check`, `npm run build:beta`, `scripts/beta-ai-guard-check/run.sh` on `3119ff3` (the commit after it only adds these records) | 467/467; beta build `3119ff3-…` OK; **10/10** refusals |
 
+**After pushing (owner's OK), GitHub CI:** `claude/beta-rc-1` @ `8c3925b`: all 4 jobs passed
+(unit/build, scanner backend, browser suite desktop and iPhone 13). `claude/beta-rc-prep` @
+`6b8905c`: the iPhone 13 browser job failed the demo-mode accessibility sweep, attempt and retry
+(**SP-017**, test timing). Reproduced locally with a throwaway test: switching to dark and checking
+at once flagged the same period buttons in 1 of 5 runs, never after the fade; in the sweep's own
+sequence the buttons were still fading at check time in 4 of 5 runs. After the fix (`f807c2c`):
+nothing fading at check time in 20/20 runs; the demo-mode sweep **20/20** on iPhone 13
+(`--repeat-each=20 --retries=0`); `e2e/audit-sweep.spec.ts` on both projects 21 passed, 1 skipped.
+
 **Defect found while verifying: SP-016** (fixed in `b0a5b31`, before the candidate). Before the
 fix, `VITE_CHANNEL=production VITE_SCAN_API_URL=… vite build --mode beta` exited 0 with the AI
 address in the bundle. See `BUG_TRACKER.md`.

@@ -80,7 +80,8 @@ runs on every push. Not merged.
 **Where the beta candidate fits:** `claude/beta-rc-1` = #16's branch + `claude/beta-rc-prep`
 (doc corrections, SP-016) + `claude/version-guard`. It goes on top of #16 as the next step(s), so
 the top-down merge picks it up before anything goes live. The beta deploys from it after your
-"go". All three branches are local until you authorize pushing them; PRs only when you say so.
+"go". `claude/beta-rc-prep` and `claude/beta-rc-1` were pushed on 2026-12-24 with your OK; PRs only
+when you say so.
 
 ### Step 3: merge top-down (no deploys happen)
 Merge **#16 into #15's branch, then #15 into #14's, … down to #2 into #1's branch.** None of
