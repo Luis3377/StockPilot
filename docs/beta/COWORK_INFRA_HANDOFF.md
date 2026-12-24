@@ -100,8 +100,10 @@ the placeholder before any credential exists that could upload anything.
    → **Deploy**.
 3. [CHECK] The project's address is exactly **`stockpilot-beta.pages.dev`**. If Cloudflare added a
    suffix (name taken), [STOP]: the deploy workflow and docs use that exact name.
-4. [CHECK] Project settings show the **production branch** as **`main`**. If it's something else,
-   [STOP] and report the name (the workflow deploys with `--branch main`).
+4. Production branch: Cloudflare doesn't show it for Direct Upload projects, so don't look for a
+   setting. If the dashboard happens to show one for the placeholder deployment (e.g. a `main`
+   label next to it under **Production**), note it in the report. The deploy workflow reads it
+   before uploading and stops if it isn't `main`.
 5. Note the placeholder deployment's own preview address from the **Deployments** list
    (`https://<id>.stockpilot-beta.pages.dev`). You'll test it in Phase 4.
 
@@ -211,7 +213,7 @@ it. So it must exist, with its reviewer, before Claude Code ever pushes a `beta`
 ```text
 Phase 1  github-pages: required reviewer Luis3377 = yes/no; branch list unchanged = yes/no; admin bypass = on/off
 Phase 2  Zero Trust Free = yes/no; team name = <name>; One-time PIN listed = yes/no; any charge = none/<describe>
-Phase 3  Pages project address = stockpilot-beta.pages.dev yes/no; production branch = <name>; only the placeholder uploaded = yes/no
+Phase 3  Pages project address = stockpilot-beta.pages.dev yes/no; production branch shown = <name>/not shown; only the placeholder uploaded = yes/no
 Phase 4  Access applications = <count> (<main hostname>, <wildcard hostname>); policy = one email only yes/no; login = One-time PIN yes/no; session = <duration>
          Private window, no sign-in: main = sign-in/placeholder; preview = sign-in/placeholder; nonexistent = sign-in/other; /index.html = sign-in/placeholder
          After sign-in: main shows placeholder yes/no; preview shows placeholder yes/no
@@ -240,6 +242,7 @@ window checks are repeated on the real StockPilot (`docs/RELEASE_CHECKLIST.md`, 
 | The private window shows the placeholder | [STOP]. Don't continue. Report which address |
 | A screen asks for a paid plan or shows a charge | [STOP] |
 | `stockpilot-beta` name taken | [STOP]. Luis decides a new name; Claude Code updates the workflow and docs |
+| Later, the deploy stops with "expected … production branch main" | Not for you: Luis fixes it with one API call (`docs/DEPLOYMENT.md`, section 4) |
 | A `beta` environment already exists | Check it has the reviewer and `beta`-only branch rule; if it was auto-created without them, add them and report it |
 
 ## Appendix: the placeholder page (`index.html`)

@@ -140,8 +140,11 @@ checked, before StockPilot is ever uploaded.** Until then the project holds only
    appendix of `docs/beta/COWORK_INFRA_HANDOFF.md`).
    - **Check:** the project's address is exactly `stockpilot-beta.pages.dev`. If Cloudflare added a
      suffix because the name is taken, stop: the workflow and docs use that name.
-   - **Check:** Settings shows the production branch as **`main`** (the workflow deploys with
-     `--branch main`).
+   - Production branch: the workflow uploads with `--branch main`, so the project's production
+     branch must be `main`. Cloudflare doesn't show or change it in the dashboard for Direct Upload
+     projects, so the deploy workflow reads it (and the address) from the project and **stops
+     before uploading** if either is different. If that ever happens, see "If the production
+     branch isn't `main`" in section 4.
 3. **Access on the main and preview addresses** (Cloudflare's documented flow:
    https://developers.cloudflare.com/pages/platform/known-issues/#enable-access-on-your-pagesdev-domain):
    1. Pages project → **Settings** → **Enable access policy**. This protects preview addresses
@@ -216,6 +219,20 @@ static site: it never touches the scanner Worker.)
 
 **Always deploy with `--branch main`.** Any other branch gets its own preview address. That
 address is a different site with empty storage, so testers would think their records were gone.
+
+### If the production branch isn't `main`
+
+The workflow's check step stops with "expected stockpilot-beta.pages.dev with production branch
+main". Nothing was uploaded. Cloudflare's documented fix is one API call, made by you on your
+own computer with the Pages token (never paste the token into chat):
+
+```bash
+curl --request PATCH "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/stockpilot-beta" --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" --header "Content-Type: application/json" --data '{"production_branch": "main"}'
+```
+
+(Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in your terminal first.) Then re-run the
+workflow. If the address is wrong (a suffix was added), the project name was taken: decide a new
+name with Claude, which updates the workflow and docs.
 
 ### Rolling back the beta
 

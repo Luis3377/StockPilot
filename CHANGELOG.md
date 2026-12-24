@@ -7,6 +7,10 @@ All notable user-visible changes to StockPilot. Format follows
 ## [Unreleased] — beta release candidate `claude/beta-rc-1` (version guard, on top of `claude/funny-mccarthy-g5cp6t`; not deployed)
 
 ### Added
+- Release tooling (no change to the app): the beta deploy workflow reads the Cloudflare project's
+  address and production branch before uploading, and stops if they aren't
+  `stockpilot-beta.pages.dev` and `main` (Direct Upload projects don't show the branch in the
+  dashboard, and a mismatch would put the upload on a preview address).
 - **Version guard** (`docs/VERSION_GUARD.md`): the browser database is opened as version 2 (no
   record is changed), so the Oct 2026 release can't save over newer records. A new tab waits with
   "Close your other StockPilot tabs" while an old one is open, then opens by itself; an old copy

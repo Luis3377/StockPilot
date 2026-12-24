@@ -67,6 +67,25 @@ jobs:
         with:
           name: dist-beta
           path: dist-beta
+      # Direct Upload projects don't show or set their production branch in the dashboard, and an
+      # upload with --branch main to a project whose production branch isn't main would land on a
+      # preview address instead of stockpilot-beta.pages.dev. Read both from the project first and
+      # stop if either differs. Prints only the branch and address, never the token or account ID.
+      - name: Check the beta project (address and production branch) before uploading
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/stockpilot-beta" > project.json
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("project.json", "utf8")).result || {};
+            console.log(`address: ${r.subdomain}, production branch: ${r.production_branch}`);
+            if (r.subdomain !== "stockpilot-beta.pages.dev" || r.production_branch !== "main") {
+              console.error("Stopping before upload: expected stockpilot-beta.pages.dev with production branch main (docs/DEPLOYMENT.md, section 3).");
+              process.exit(1);
+            }'
+          rm project.json
       # wrangler comes from worker/package-lock.json (a pinned, audited version).
       - run: npm ci
         working-directory: worker

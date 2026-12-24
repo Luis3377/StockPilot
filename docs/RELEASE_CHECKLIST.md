@@ -25,7 +25,7 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | --- | --- | --- | --- |
 | A8 | Production gate: required reviewer on `github-pages` (branch restriction already in place) | Owner approves; Cowork can click | Open |
 | A9 | Zero Trust Free set up (payment details required, $0), neutral team name, **One-time PIN** added | Owner | Open |
-| A10 | Pages project `stockpilot-beta` created with the **placeholder page** only; address exactly `stockpilot-beta.pages.dev`; production branch `main` | Cowork, with your OK | Open |
+| A10 | Pages project `stockpilot-beta` created with the **placeholder page** only; address exactly `stockpilot-beta.pages.dev` (its production branch, which the dashboard doesn't show, is checked by the deploy workflow before uploading) | Cowork, with your OK | Open |
 | A11 | **Check the gate on the placeholder, before the first real deploy:** Access applications for the main address and `*.stockpilot-beta.pages.dev`, only your email allowed; in a private window, the main address **and** a preview address show the Cloudflare sign-in; your code then shows the placeholder | Cowork + Owner (receives the code) | Open |
 | A12 | API token limited to Cloudflare Pages: Edit, your account only | Owner (credential) | Open |
 | A13 | GitHub `beta` environment: you as required reviewer, `beta` branch only, both Cloudflare secrets. Exists **before** any `beta` branch is pushed | Cowork creates; Owner pastes secrets | Open |
@@ -35,7 +35,7 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
 | A14 | Your **"go"**. Claude reruns the checks on the approved commit, confirms (with you or Cowork, in the browser) the environment, reviewer and secret names, then creates and pushes `beta`; you approve the run in GitHub Actions | Owner → Claude | Open |
-| A15 | After the deploy: in a private window the main and a preview address still show the sign-in; after signing in, StockPilot shows the **Beta** badge and no AI scanner | Owner | Open |
+| A15 | After the deploy: in a private window the main and a preview address still show the sign-in; after signing in, the main address shows StockPilot (not the placeholder) with the **Beta** badge and no AI scanner | Owner | Open |
 
 ## B. Go / no-go before inviting testers
 
