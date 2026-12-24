@@ -43,9 +43,13 @@ approval; never create or push `beta` without the owner's explicit "go".
 - **Working branch for this effort:** `claude/funny-mccarthy-g5cp6t` (branched from `a9bade8`).
   A cloud session may be told to use a different `claude/…` branch; branch it from the latest
   working branch, not from the default branch.
-- **Version guard:** `claude/version-guard` = the working branch + one commit (database version 2,
-  `docs/VERSION_GUARD.md`). Irreversible per browser, so it stays separate until the owner
-  authorizes it; after new commits on the working branch, rebase it and rerun its checks.
+- **Version guard:** `claude/version-guard` (database version 2, `docs/VERSION_GUARD.md`).
+  Irreversible per browser. The owner decided (2026-12-24) that it ships in the beta.
+- **Beta release candidate (newest line):** `claude/beta-rc-1` = working branch +
+  `claude/beta-rc-prep` (doc corrections, SP-016) + `claude/version-guard`. Continue from it.
+  The prep and RC branches were made locally; push them only with the owner's OK. The beta
+  deploys from the approved RC commit after the owner's "go".
+- **Never run `npm run deploy:preview` in `worker/`:** it overwrites the live scanner Worker.
 - The 15 open PRs (#1–#15) are a **linear stack**: each PR's base is the previous PR's branch,
   and #1's base is the default branch. See `docs/INTEGRATION_PLAN.md` for how they'll be merged.
 - Never start work from the default branch: it's 77+ commits behind.
@@ -62,7 +66,8 @@ CI=1 npx playwright test --trace off            # full browser suite, desktop + 
 npx playwright test e2e/tutorial.spec.ts --project=mobile --trace off   # one file/project
 scripts/upgrade-check/run.sh   # data saved by the live version must open unchanged here (~1 min)
 npm run build:beta        # private beta build (Beta label, feedback link; refuses the AI scanner)
-scripts/version-guard-check/run.sh   # (claude/version-guard branch) old release vs this build, two tabs
+scripts/version-guard-check/run.sh   # old release vs this build, two tabs (version guard)
+scripts/beta-ai-guard-check/run.sh   # every beta build refuses paid AI (10 real builds, ~1 min)
 ```
 
 - Playwright 1.63 and Chromium are preinstalled in cloud sessions (`/opt/pw-browsers`). Don't run

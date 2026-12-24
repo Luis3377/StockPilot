@@ -4,7 +4,7 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
-## [Unreleased] — `claude/version-guard` (on top of `claude/funny-mccarthy-g5cp6t`; not merged)
+## [Unreleased] — beta release candidate `claude/beta-rc-1` (version guard, on top of `claude/funny-mccarthy-g5cp6t`; not deployed)
 
 ### Added
 - **Version guard** (`docs/VERSION_GUARD.md`): the browser database is opened as version 2 (no

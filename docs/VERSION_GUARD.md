@@ -1,8 +1,8 @@
 # Version guard: protecting records during the one-time update
 
-_Status: **built and tested on the isolated branch `claude/version-guard`. Not merged, not
-deployed.** The owner asked for this protection before the production release (2026-12-20). It
-goes live only as part of the release you authorize (`docs/RELEASE_CHECKLIST.md`, D3)._
+_Status: **built and tested** on `claude/version-guard`; **included in the beta release
+candidate `claude/beta-rc-1`** by the owner's decision of 2026-12-24. **Not deployed.** Production
+gets it only with the release the owner authorizes (`docs/RELEASE_CHECKLIST.md`, part D)._
 
 ## The problem it solves
 
@@ -53,8 +53,9 @@ both tabs end up on the new version.
 - **Production (GitHub Pages):** this is the protection that matters. Users there have data
   saved by the Oct 2026 release.
 - **The private beta site:** a separate address with its own empty storage, so the old release
-  has never run there. The guard does no harm there and can ship with the beta, so testers run
-  exactly what production will.
+  has never run there. The guard does no harm there, and it **ships with the beta** (decided
+  2026-12-24), so testers run exactly what production will. Consequence: never roll the beta back
+  to a build without the guard (it couldn't open testers' records).
 
 ## Code
 
@@ -77,8 +78,10 @@ Results are in `QA_RESULTS.md`.
 
 ## To release it
 
-1. Owner authorizes the release (it's part of D3/D4 in `docs/RELEASE_CHECKLIST.md`).
-2. Merge `claude/version-guard` into the release branch above #16 (as a PR, so CI runs).
+1. Beta: it's in `claude/beta-rc-1`, the candidate the first beta deploy uses after the owner's
+   "go" (`docs/DEPLOYMENT.md`, section 4).
+2. Production: the owner authorizes the release (D4 in `docs/RELEASE_CHECKLIST.md`); the
+   candidate's branches are merged above #16 as PRs, so CI runs.
 3. Before going live: rerun the full browser suite, `scripts/upgrade-check/run.sh` and
    `scripts/version-guard-check/run.sh` on the exact commit.
 4. Tell users in the release note: "If StockPilot asks you to close other tabs, close them (or

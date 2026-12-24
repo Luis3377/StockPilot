@@ -33,8 +33,8 @@ Written 2026-12-20, updated 2026-12-21._
    feature hidden, never `281d57b`.
 2. Tell users before the update: download a backup, and close other StockPilot tabs (or reload
    them) after updating. An in-app "update available" check could do this later (see ROADMAP).
-   - **Version guard (owner asked for it; built and tested on `claude/version-guard`, not
-     merged: see `docs/VERSION_GUARD.md`).** The new code could open the
+   - **Version guard (owner asked for it; built and tested on `claude/version-guard`; in the beta
+     candidate `claude/beta-rc-1` since 2026-12-24; see `docs/VERSION_GUARD.md`).** The new code could open the
      database as version 2 (no data changed, only the version number). Then: (a) while an old
      tab is open, a new tab can't open the database, so the two can never run side by side;
      (b) the old code can no longer open the database at all, so a mistaken rollback fails
@@ -77,9 +77,10 @@ that has to land on the default branch first, and it's easier to forget it's the
 (https://github.com/Luis3377/StockPilot/pull/16): QA fixes, error recovery, beta tools, docs. CI
 runs on every push. Not merged.
 
-**Where the version guard fits:** after #16, as a 17th step on top (`claude/version-guard` →
-`claude/funny-mccarthy-g5cp6t`), so the top-down merge picks it up before anything goes live.
-It's a PR only when you say so.
+**Where the beta candidate fits:** `claude/beta-rc-1` = #16's branch + `claude/beta-rc-prep`
+(doc corrections, SP-016) + `claude/version-guard`. It goes on top of #16 as the next step(s), so
+the top-down merge picks it up before anything goes live. The beta deploys from it after your
+"go". All three branches are local until you authorize pushing them; PRs only when you say so.
 
 ### Step 3: merge top-down (no deploys happen)
 Merge **#16 into #15's branch, then #15 into #14's, … down to #2 into #1's branch.** None of
@@ -135,4 +136,5 @@ apply before anything goes live.
    as does any deploy.
 4. **When to go live:** later, after the beta (`docs/RELEASE_CHECKLIST.md` part D).
 5. **Version guard:** wanted before the production release. Built and tested in isolation on
-   `claude/version-guard` with disposable data; merging it is part of the release authorization.
+   `claude/version-guard` with disposable data. **2026-12-24: included in the beta candidate**;
+   merging it into production is part of the release authorization.
