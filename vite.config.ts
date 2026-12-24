@@ -4,6 +4,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import pkg from './package.json' with { type: 'json' };
+import { betaBuildProblems } from './src/lib/betaBuildGuard';
 
 /** Identifies one build: the commit plus when it was built. A running copy compares it with the site's version.json. */
 function buildId(builtAt: Date): string {
@@ -31,10 +32,10 @@ function versionFile(info: { version: string; build: string; builtAt: string }):
 // (GitHub Pages, Netlify, Cloudflare Pages…) because routing is hash-based.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
-  // The private beta runs with paid AI off: refuse a beta build that would turn the scanner on.
-  if (env.VITE_CHANNEL === 'beta' && (env.VITE_SCAN_API_URL ?? '').trim()) {
-    throw new Error('The beta build must not enable the AI scanner (VITE_SCAN_API_URL is set).');
-  }
+  // The private beta runs with paid AI off (src/lib/betaBuildGuard.ts): refuse any beta build that
+  // would turn it on, however VITE_CHANNEL is set.
+  const problems = betaBuildProblems(mode, env);
+  if (problems.length) throw new Error(`The beta build was refused: ${problems.join('; ')}.`);
   const builtAt = new Date();
   const info = { version: pkg.version, build: buildId(builtAt), builtAt: builtAt.toISOString() };
   return {

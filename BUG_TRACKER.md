@@ -27,6 +27,7 @@ problem with a workaround · **S4** minor polish.
 | SP-013 | Forms show the previous form's values for a frame, and early typing can be overwritten | S3 | Forms / Tests | Fixed |
 | SP-014 | Demo/Practice banners and the Exit demo button fail WCAG AA contrast | S3 | UI / Accessibility | Fixed |
 | SP-015 | The new backup check rejected genuine backups of items added with the form | S2 | Data / Backup | Fixed |
+| SP-016 | A beta-mode build could turn on paid AI if VITE_CHANNEL was overridden | S2 | Build / Beta safety | Fixed |
 
 ## Details
 
@@ -233,3 +234,20 @@ problem with a workaround · **S4** minor polish.
 - **Regression test:** `src/data/backupVerify.test.ts` "an item saved by the form with no trip
   (sessionId: null) reads back identically (SP-015)" (fails without the fix), plus "still catches
   a value that would really change on the way back"; the two e2e tests above.
+
+### SP-016 — A beta-mode build could turn on paid AI if VITE_CHANNEL was overridden
+- **Found:** 2026-12-24, verifying that the beta build refuses paid AI (release-candidate prep).
+  Never deployed: no beta has been built for anyone.
+- **Repro:** `VITE_CHANNEL=production VITE_SCAN_API_URL=<any address> npx vite build --mode beta`
+  exited 0, and the AI address was in the bundle. (`npm run build:beta` with only the address set
+  was already refused.)
+- **Root cause:** the guard in `vite.config.ts` checked `VITE_CHANNEL === 'beta'`, and settings
+  from the environment override `.env.beta`, so relabelling the channel skipped the check. The
+  deploy workflow sets neither variable, so it couldn't happen there without editing the workflow.
+- **Fix:** `src/lib/betaBuildGuard.ts`: a build is a beta build if it uses `--mode beta` **or**
+  says `VITE_CHANNEL=beta`; a beta build is refused if an AI address is set (from the environment
+  or any `.env` file), if its channel isn't `beta`, or if test-only hooks are on. The message never
+  repeats the address.
+- **Regression tests:** `src/lib/betaBuildGuard.test.ts` (6 tests), and
+  `scripts/beta-ai-guard-check/run.sh`: 10 real builds (environment, `.env.local`,
+  `.env.beta.local`, channel overrides, test hooks, `npm run build:beta`), now a step in CI.
