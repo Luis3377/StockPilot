@@ -23,8 +23,9 @@ Goal: what's in the 15 PRs, verified and safe to put in front of testers.
 | 1.6 | Route-level code splitting | Phone performance | **Done**: first load 369 → ~265 kB gzip. Measured on a throttled phone: first screen ~0.6 s on fast 4G, ~6.8 s on slow 3G; further splitting judged not worth it (`QA_RESULTS.md`) |
 | 1.7 | Confirm the two historical flaky tests are fixed (stress run) | Reliable CI | **Done**: SP-001 verified; SP-002 was a real bug, fixed; both 40/40 |
 | 1.8 | Land the stack (`docs/INTEGRATION_PLAN.md`): deploy gate, top-down merges, one gated deploy | Ship | Gate approved and prepared (**owner** applies it); PR #16 open; merges and deploy wait for **(owner)** authorization |
-| 1.9 | Version guard: the Oct 2026 release can never save over newer records | Data safety | **Built and tested** on `claude/version-guard` (`docs/VERSION_GUARD.md`); merge with the release **(owner)** |
+| 1.9 | Version guard: the Oct 2026 release can never save over newer records | Data safety | **In the beta candidate** `claude/beta-rc-1` (decided 2026-12-24; `docs/VERSION_GUARD.md`); production with the release **(owner)** |
 | 1.10 | Backups read back before they count; restores confirmed; "Check a backup file"; save-error recovery | Data safety | **Done** |
+| 1.11 | Every beta build refuses paid AI, however it's configured (SP-016) | Cost safety | **Done** (`scripts/beta-ai-guard-check/run.sh`, in CI) |
 
 ## Stage 2: Private beta (5–10 testers, ~3 weeks)
 

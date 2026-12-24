@@ -11,13 +11,13 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
-| A1 | Release candidate `claude/beta-rc-1` = working branch + doc corrections + SP-016 fix + version guard (decision 2026-12-24) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
-| A2 | `npm run check` (typecheck, unit tests, build) on the candidate | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
-| A3 | `npm run test:worker` (the AI backend's own tests; nothing is called) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
-| A4 | Full browser suite (`npm run test:e2e`), desktop and iPhone 13 | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
-| A5 | Upgrade check: data saved by the live version opens unchanged (`scripts/upgrade-check/run.sh`) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
-| A6 | Version-guard check against the real Oct 2026 build (`scripts/version-guard-check/run.sh`) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
-| A7 | `npm run build:beta` succeeds, and every beta build refuses paid AI (`scripts/beta-ai-guard-check/run.sh`, SP-016) | Claude | Pending: run on the candidate (`QA_RESULTS.md`) |
+| A1 | Release candidate `claude/beta-rc-1` = working branch + doc corrections + SP-016 fix + version guard (decision 2026-12-24) | Claude | Done: `6d1e91b` (tested), `3119ff3` (+ deploy workflow's pre-upload check), then a records-only commit tagged `beta-rc-1`. Local, not pushed |
+| A2 | `npm run check` (typecheck, unit tests, build) on the candidate | Claude | Done: 467/467 on `6d1e91b`, again on `3119ff3` |
+| A3 | `npm run test:worker` (the AI backend's own tests; nothing is called) | Claude | Done: 88/88 on `6d1e91b` |
+| A4 | Full browser suite (`npm run test:e2e`), desktop and iPhone 13 | Claude | Done: 399 passed, 0 failed, 0 flaky on `6d1e91b` |
+| A5 | Upgrade check: data saved by the live version opens unchanged (`scripts/upgrade-check/run.sh`) | Claude | Done: no differences on `6d1e91b` |
+| A6 | Version-guard check against the real Oct 2026 build (`scripts/version-guard-check/run.sh`) | Claude | Done: 14/14 on `6d1e91b` |
+| A7 | `npm run build:beta` succeeds, and every beta build refuses paid AI (`scripts/beta-ai-guard-check/run.sh`, SP-016) | Claude | Done: build OK; 10/10 refusals on `6d1e91b` and `3119ff3` |
 
 **Infrastructure, protected before anything real is uploaded** (`docs/DEPLOYMENT.md`, sections 1 and 3)
 

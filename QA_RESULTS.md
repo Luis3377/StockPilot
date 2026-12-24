@@ -5,6 +5,36 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-24 — Beta release candidate `claude/beta-rc-1` @ `6d1e91b`
+
+Every check named in the Dec 24 infrastructure handoff, run on the exact candidate commit
+`6d1e91b` (working branch `9140858` + `claude/beta-rc-prep` + version guard), in this cloud session
+(4 CPUs). Local only: nothing was pushed or deployed. Logs were kept in the session's scratch
+folder.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Git history | branch tips vs `origin`, ancestry | Matches the handoff: `281d57b` (production) → `a9bade8` (#15) → `9140858` (#16); `claude/version-guard` `07a44ec` lacked only `9140858`; no `beta` or `main` branch; 95 commits since production, all by Claude |
+| Typecheck, unit tests, build | `npm run check` | **467/467** unit tests (43 files), build OK |
+| AI backend tests | `npm run test:worker` | **88/88** (8 files); no AI service called |
+| Full browser suite | `CI=1 npm run test:e2e -- --trace off` (desktop + iPhone 13) | **399 passed, 0 failed, 0 flaky, 11 skipped** (16.8 min), exit 0. 410 tests, including the version-guard spec and the beta-build tests |
+| Upgrade check | `scripts/upgrade-check/run.sh` | **Passed: no differences.** Records saved by `281d57b` open unchanged (1,072 fields: 29 items, 33 sales, an adjustment, a count), after a change, and from an old backup; the database is now version 2 |
+| Version-guard check | `scripts/version-guard-check/run.sh` (real `281d57b` build + candidate, one origin, throwaway profile) | **Passed, 14/14**, no page errors |
+| Beta build | `npm run build:beta` | Exit 0; `version.json` build `6d1e91b-…`; no AI address in the output |
+| Beta refuses paid AI | `scripts/beta-ai-guard-check/run.sh` (10 real builds, made-up address) | **Passed, 10/10**: refused from the environment, `.env.local`, `.env.beta.local`, with `VITE_CHANNEL=production` (SP-016), `VITE_CHANNEL=beta` in production mode, test hooks, and via `npm run build:beta`; refused builds write nothing and never repeat the address |
+| Deploy workflow pre-upload check | `3119ff3` (after the tested commit; app code identical): the step's script run with a stubbed `curl` and three fixtures, no Cloudflare call | Goes ahead for `stockpilot-beta.pages.dev` + `main`; **stops before uploading** for production branch `production` or address `stockpilot-beta-4xa.pages.dev`; prints only the address and branch |
+| Quick checks after the workflow commit | `npm run check`, `npm run build:beta`, `scripts/beta-ai-guard-check/run.sh` on `3119ff3` (the commit after it only adds these records) | 467/467; beta build `3119ff3-…` OK; **10/10** refusals |
+
+**Defect found while verifying: SP-016** (fixed in `b0a5b31`, before the candidate). Before the
+fix, `VITE_CHANNEL=production VITE_SCAN_API_URL=… vite build --mode beta` exited 0 with the AI
+address in the bundle. See `BUG_TRACKER.md`.
+
+**Docs checked against Cloudflare's current documentation (2026-12-24):** Pages known issues
+(Access on the `*.pages.dev` domain: enable the access policy, remove the wildcard, enable it
+again, expect two policies); preview deployments (the Pages setting alone protects previews
+only); Zero Trust setup (payment details required on the Free plan); one-time PIN (no longer
+added automatically to new organizations).
+
 ## 2026-12-21 — Beta tools, backup checks, version guard (after the owner's decisions)
 
 | Run | Scope | Result |

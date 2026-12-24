@@ -1,44 +1,61 @@
 # Project status
 
-_Last updated: 2026-12-21 (session 1, continued after the owner's decisions)_
+_Last updated: 2026-12-24 (beta release candidate prepared, after the Dec 24 infrastructure handoff)_
 
 ## Where things stand
 
-- **Working branch:** `claude/funny-mccarthy-g5cp6t` (from `fix/tutorial-beta-readiness` @
-  `a9bade8`). **PR #16** (https://github.com/Luis3377/StockPilot/pull/16) proposes it into
-  `fix/tutorial-beta-readiness`. Open, **not merged**.
-- **Version guard:** `claude/version-guard`, one commit on top of the working branch
-  (`docs/VERSION_GUARD.md`). Pushed; not merged and no PR yet: both wait for the owner.
+- **Beta release candidate:** branch **`claude/beta-rc-1`**, local only (not pushed), tip tagged
+  **`beta-rc-1`** (local tag). Tested commit **`6d1e91b`**; `3119ff3` adds the deploy workflow's
+  pre-upload check (app code identical); the tip only records the results
+  (`docs/beta/RC1_READINESS_REPORT.md`). It contains:
+  - the working branch `claude/funny-mccarthy-g5cp6t` @ `9140858` (= PR #16, open, not merged);
+  - `claude/beta-rc-prep` (local): the seven doc corrections from the Dec 24 handoff, the Cowork
+    setup handoff and placeholder page, and the SP-016 fix (every beta build refuses paid AI);
+  - `claude/version-guard` (`926da14`, pushed earlier), now merged with the above locally.
 - **Default branch** `claude/stockpilot-prototype` @ `281d57b` (Oct 28) is what's live on GitHub
-  Pages. Untouched. All later work is in the 15 stacked PRs plus #16.
-- **Health (latest):** `npm run check` 455 unit tests on the working branch (461 with the guard) ·
-  full browser suite #5 on `07810e8`: 391 passed, 4 failed, all one new bug (SP-015, fixed in
-  `e3f8c0e`; the affected specs then passed 60/60) · suite #6 on the guard branch
-  (working branch + guard): **399 passed, 0 failed, 0 flaky** · upgrade check and version-guard check passed.
-- **Nothing deployed, published or sent.** The beta site, feedback form and production gate are
-  prepared and need the owner's accounts (`docs/DEPLOYMENT.md`, "What needs you").
+  Pages. Untouched. There is no `beta` branch.
+- **Health on the candidate** (`QA_RESULTS.md`, 2026-12-24): unit 467/467, worker 88/88, full
+  browser suite **399 passed, 0 failed, 0 flaky**, upgrade check passed, version-guard check
+  14/14, beta build OK and paid-AI refusal 10/10.
+- **Nothing pushed, merged, deployed, published or sent** in this block. No account settings
+  changed, no credentials created.
 
 ## Phase plan
 
 | # | Phase | Status |
 | --- | --- | --- |
 | 1–9 | Docs, tutorial verification, audit, fixes, polish, data/perf/privacy, integration plan, beta prep, roadmap | Done (session log below) |
-| 10 | Owner decisions of 2026-12-20: #16, deploy gate, beta tools, version guard, beta package | **Done for everything Claude can do**; owner actions open |
+| 10 | Owner decisions of 2026-12-20: #16, deploy gate, beta tools, version guard, beta package | Done for everything Claude can do |
+| 11 | Owner decisions of 2026-12-24: Cloudflare beta with the version guard, AI off, $0, production and scanner Worker untouched | **Release candidate ready**; infrastructure setup next (Cowork + owner) |
 
 ## Next step
 
-The beta is ready for the owner's setup. In order (details in `docs/RELEASE_CHECKLIST.md`):
-
-1. **Owner:** "What needs you" items 1–7 in `docs/DEPLOYMENT.md` (production gate; Cloudflare
-   account, Pages project, token; GitHub `beta` environment; Access; feedback form).
-2. **Owner:** say "go" for the first beta deploy, and whether the version guard ships with the
-   beta (recommended: yes, so testers run what production will; it's harmless on a fresh site).
-3. **Claude, after that "go":** rerun the full suite and upgrade check on the exact commit; create
-   the `beta` branch from it and push; the owner approves the run in Actions.
+1. **Owner + Cowork:** the infrastructure setup in `docs/beta/COWORK_INFRA_HANDOFF.md`, in its
+   order: production gate → Zero Trust Free (owner's payment details) + one-time PIN → Pages
+   project with the placeholder → Access on the main and preview addresses, checked in a private
+   window → API token (owner) → GitHub `beta` environment with reviewer and secrets (owner pastes).
+   Cowork's report comes back to a Claude Code session.
+2. **Owner:** authorize pushing `claude/beta-rc-prep` and `claude/beta-rc-1` (needed before the
+   `beta` branch can be created from the candidate), and say **"go"** for the first deploy.
+3. **Claude, after "go":** rerun the checks on the approved commit, have the `beta` environment
+   confirmed in the browser, create and push `beta`; the owner approves the run in Actions;
+   private-window checks again (`docs/RELEASE_CHECKLIST.md` A14–A15).
 4. **Owner:** test the beta (checklist part B), then invite testers.
 
-If a session resumes before any owner action: nothing is blocked on Claude. Optional work only:
-keep PR #16's description current, rerun suites after any change.
+If a session resumes before any owner action: work from `claude/beta-rc-1`. Nothing is blocked on
+Claude.
+
+## Owner decisions (2026-12-24)
+
+1. A separate, access-restricted **Cloudflare Pages** beta website.
+2. **Include the version guard in the beta candidate.**
+3. Keep all paid AI functionality disabled.
+4. Keep production and the existing scanner Worker untouched.
+5. A **$0** operating budget for this initial beta.
+
+Authorized: the remaining local development and pre-deployment preparation. Not authorized:
+pushing, merging, deploying, publishing, changing account settings, creating credentials,
+spending money, contacting testers.
 
 ## Owner decisions (2026-12-20)
 
@@ -62,14 +79,17 @@ the owner's explicit approval.
 
 ## Decisions needed from the owner
 
-Actions only the owner can take (accounts, settings) are listed in `docs/DEPLOYMENT.md` ("What
-needs you"). Decisions waiting for the owner, none of them urgent:
+Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
+`docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:
 
-1. **"Go" for the first beta deploy**, once the setup is done.
-2. **Ship the version guard with the beta?** Recommended: yes (testers then run what production
-   will; on a fresh beta site it changes nothing visible). Otherwise it waits for the production
-   release.
-3. Later: authorization for the top-down merges and the production deploy
+1. **Authorize pushing** `claude/beta-rc-prep` and `claude/beta-rc-1` (and, if wanted, a PR for
+   them on top of #16). Until then they exist only in this cloud session's container: if it's
+   reclaimed, the work is lost, so this is the most time-sensitive item.
+2. **"Go" for the first beta deploy**, after the infrastructure setup passes its checks.
+3. **The existing scanner Worker** is live and enabled with its AI key (left untouched by your
+   decision). The beta never calls it. Do you want it switched off (`SCANNER_ENABLED=false`) for
+   the beta period? Only you can change it; it's not needed for the beta.
+4. Later: authorization for the top-down merges and the production deploy
    (`docs/INTEGRATION_PLAN.md`, `docs/RELEASE_CHECKLIST.md` part D).
 
 **Important for any release:** never roll back the live site to the Oct 28 version once users
@@ -81,6 +101,20 @@ version guard, it can't open them at all).
 _None._
 
 ## Session log
+
+### Session 1 (Dec 24 handoff) — 2026-12-24
+- Started from Cowork's read-only infrastructure handoff; rechecked only the Git facts it states
+  (all matched: production `281d57b` → #15 `a9bade8` → working branch `9140858`; the guard lacked
+  only `9140858`; no `beta` branch).
+- SP-016 found and fixed: a beta-mode build with `VITE_CHANNEL` overridden could turn on paid AI.
+  New guard module, unit tests and `scripts/beta-ai-guard-check/run.sh` (also in CI) (`b0a5b31`).
+- The seven doc corrections, verified against Cloudflare's current docs (and the one-time PIN no
+  longer being added automatically); Cowork infrastructure handoff and placeholder page (`6b8905c`).
+- Version guard merged with the above; release candidate `claude/beta-rc-1` @ `6d1e91b`, fully
+  tested (399/0/0 browser suite). Found that Direct Upload projects don't show their production
+  branch, so the deploy workflow now checks it before uploading (`3119ff3`). All local; nothing
+  pushed.
+
 
 ### Session 1 (after the owner's decisions) — 2026-12-20/21
 - CI split into per-device browser jobs (the single job was near its time limit) (`67618f6`).
