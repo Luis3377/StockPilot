@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from './cn';
 import { Button, IconButton, type ButtonVariant } from './Button';
+import { FOCUSABLE, problemSnapshot, revealFirstProblem } from './revealProblem';
 
 let openCount = 0;
 
@@ -43,8 +44,6 @@ export function DialogCancel({ children = 'Cancel', variant, onClick, ...rest }:
 }
 
 const widths = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' };
-
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /** Accessible modal: a centered dialog on larger screens, a bottom sheet on phones. */
 export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, testId }: DialogProps) {
@@ -97,6 +96,23 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
 
   const markDirty = () => {
     dirtyRef.current = true;
+  };
+
+  // A save button (in the footer, or a form's submit) that leaves the dialog open with problems
+  // showing: show the first one (SP-034). Once React has drawn the messages; skipped when the dialog
+  // closed, asks "Discard?", or another dialog took focus (a confirmation).
+  const revealAfterSave = (e: { target: EventTarget | null; type: string }) => {
+    if (e.type === 'click' && !(e.target instanceof Element && e.target.closest('[data-dialog-footer] button'))) return;
+    const before = problemSnapshot(panelRef.current?.querySelector('[data-dialog-body]') ?? null);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const panel = panelRef.current;
+        if (!panel?.isConnected || askingRef.current) return;
+        const active = document.activeElement;
+        if (active && active !== document.body && !panel.contains(active)) return;
+        revealFirstProblem(panel.querySelector('[data-dialog-body]'), before);
+      }),
+    );
   };
 
   useEffect(() => {
@@ -166,6 +182,8 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
         data-testid={testId}
         onInputCapture={markDirty}
         onChangeCapture={markDirty}
+        onClickCapture={revealAfterSave}
+        onSubmitCapture={revealAfterSave}
         className={cn(
           'animate-sheet-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop outline-none sm:max-h-[86vh] sm:rounded-3xl',
           widths[size],
