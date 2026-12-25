@@ -6,7 +6,7 @@ import { startLedger } from '../domain/ledger';
 import { totalSales } from '../domain/calc';
 import { emptyData, defaultSettings } from '../domain/types';
 import { periodRange } from '../domain/dates';
-import { adjustmentSummary } from './adjustments';
+import { adjustmentSummary, netInventoryLabels } from './adjustments';
 import { periodRollForward, monthPeriod } from './monthly';
 import { at, tracked } from './closeFixture';
 
@@ -42,5 +42,16 @@ describe('inventory losses next to realized profit', () => {
     expect([a.losses.amount, a.found.amount, a.personal.amount, a.returns.amount, a.netLoss]).toEqual([-8, 8, -8, 8, 0]);
     // Outside the period: nothing.
     expect(adjustmentSummary(data, periodRange('last_month', '2026-11-15')).losses.records).toHaveLength(0);
+  });
+});
+
+// SP-025: a net gain (more found than lost) was labelled "Net documented inventory loss".
+describe('net inventory change label (SP-025)', () => {
+  it('names the direction from the sign, and stays neutral at zero', () => {
+    expect(netInventoryLabels(-6.5)).toEqual({ net: 'Net documented inventory loss', after: 'Realized sales profit after documented inventory losses' });
+    expect(netInventoryLabels(18.2)).toEqual({ net: 'Net documented inventory gain', after: 'Realized sales profit after documented inventory gains' });
+    expect(netInventoryLabels(0)).toEqual({ net: 'Net documented inventory change', after: 'Realized sales profit after documented inventory changes' });
+    // Rounds to cents first: a float remainder is not a gain.
+    expect(netInventoryLabels(0.1 + 0.2 - 0.3).net).toBe('Net documented inventory change');
   });
 });

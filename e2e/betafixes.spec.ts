@@ -107,6 +107,26 @@ test('a purchased Max Bid plan is a read-only prediction that cannot be deleted'
   await noHorizontalOverflow(page);
 });
 
+// SP-025 (QA, 2026-12-25): $6.50 lost and $24.70 found is a net gain of $18.20, not a loss.
+test('a net inventory gain is labelled a gain', async ({ page }, testInfo) => {
+  await page.clock.install({ time: new Date('2026-11-15T10:00:00') });
+  await onboard(page, 'Reseller');
+  let data = startLedger(emptyData(), at('2026-11-01'));
+  const mug = tracked(data, '2026-11-02', (d) => addItem(d, { name: 'Mug', quantity: 2, unitCost: 6.5, purchaseDate: '2026-11-02' }, at('2026-11-02')));
+  const lamp = tracked(mug.data, '2026-11-02', (d) => addItem(d, { name: 'Lamp', quantity: 1, unitCost: 24.7, purchaseDate: '2026-11-02' }, at('2026-11-02')));
+  data = tracked(lamp.data, '2026-11-10', (d) => adjustQuantity(d, mug.item.id, 1, 'Count: broken', at('2026-11-10'))).data; // −$6.50
+  data = tracked(data, '2026-11-10', (d) => adjustQuantity(d, lamp.item.id, 2, 'Count: found one', at('2026-11-10'))).data; // +$24.70
+  const cup = tracked(data, '2026-11-03', (d) => addItem(d, { name: 'Cup', quantity: 1, unitCost: 5, purchaseDate: '2026-11-03' }, at('2026-11-03')));
+  data = sell(cup.data, cup.item.id, 1, 5, '2026-11-04', 0, 0).data; // $0 profit, so the page shows its figures
+  await restore(page, data, testInfo.outputPath('found.json'));
+  await nav(page, 'Sales & Profit');
+  const card = page.getByTestId('inventory-losses');
+  await expect(card.getByTestId('loss-net')).toHaveText(/^Net documented inventory gain\s*\$18\.20$/);
+  await expect(card.getByTestId('loss-after')).toContainText('Realized sales profit after documented inventory gains');
+  await expect(card.getByTestId('loss-after')).toContainText('$18.20');
+  await expect(card).not.toContainText('Net documented inventory loss');
+});
+
 test('documented inventory losses are shown next to realized profit, not as net income', async ({ page }, testInfo) => {
   await page.clock.install({ time: new Date('2026-11-15T10:00:00') });
   await onboard(page, 'Reseller');
@@ -120,6 +140,7 @@ test('documented inventory losses are shown next to realized profit, not as net 
   const card = page.getByTestId('inventory-losses');
   await expect(card.getByTestId('loss-losses')).toContainText('−$8.00');
   await expect(card.getByTestId('loss-after')).toContainText('−$1.00');
+  await expect(card.getByTestId('loss-net')).toHaveText(/^Net documented inventory loss\s*−\$8\.00$/);
   await expect(card).toContainText('Not net income');
   await noHorizontalOverflow(page);
   await axe(page);
