@@ -2,7 +2,7 @@
 // overruns, concurrency, failures and bad configuration can't quietly get past it.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SCAN_JSON_SCHEMA, SCAN_SYSTEM_PROMPT, SCAN_USER_PROMPT } from '../../src/ai/scanSchema';
 import { interpretMessage } from '../src/claude';
 import { hashCode, normalizeCode } from '../src/codes';
@@ -195,8 +195,11 @@ describe('budget through the scan endpoint', () => {
     const gate = new Promise<void>((r) => (release = r));
     const t = setup({ budget: '0.10', respond: async () => (await gate, fakeMessage(SNEAKERS)) });
     const code = await t.createCode();
-    const pending = Array.from({ length: 10 }, () => t.scan(code));
-    await new Promise((r) => setTimeout(r, 20));
+    let settled = 0;
+    const pending = Array.from({ length: 10 }, () => t.scan(code).finally(() => (settled += 1)));
+    // The 8 refused scans answer without waiting for the AI; once they have, the other 2 are
+    // the ones held at the AI. (A fixed wait here failed when the machine was busy.)
+    await vi.waitFor(() => expect(settled).toBe(8));
     expect(t.ai.calls).toHaveLength(2);
     expect(t.usage()).toMatchObject({ reservedMicros: 2 * WORST, spentMicros: 0 });
     release();
