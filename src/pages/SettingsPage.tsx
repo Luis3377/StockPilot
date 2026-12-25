@@ -416,7 +416,7 @@ export function SettingsPage() {
         <Section title="About StockPilot">
           <div className="space-y-2 text-sm text-ink-2">
             <p data-testid="app-version">
-              Version {APP_VERSION} (build {BUILD_ID}) · {CHANNEL === 'beta' ? 'Private beta' : 'Early version'}
+              Version {APP_VERSION} (build {BUILD_ID}) · {CHANNEL === 'beta' ? 'Private beta' : CHANNEL === 'ai-owner' ? 'Owner AI test' : 'Early version'}
             </p>
             <p>
               <strong className="text-ink">Smart Insights are rule-based.</strong> They are calculated from your recorded data using fixed, explainable rules. No AI model is used for insights, and your records never leave this device{scannerEnabled ? ' (except a photo you choose to analyze with the AI scanner, or the question and figures of an answer you choose to have AI explain, as described above)' : ''}.

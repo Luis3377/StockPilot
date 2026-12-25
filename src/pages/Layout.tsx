@@ -101,6 +101,11 @@ function Logo({ compact = false }: { compact?: boolean }) {
           Beta
         </span>
       )}
+      {CHANNEL === 'ai-owner' && (
+        <span className={cn('shrink-0 rounded-md bg-accent-soft py-0.5 text-xs font-semibold text-accent-text', compact ? 'px-1' : 'px-1.5')} data-testid="ai-owner-badge">
+          AI test
+        </span>
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:beta": "tsc -b && vite build --mode beta --outDir dist-beta",
+    "build:ai-owner": "tsc -b && vite build --mode aiowner --outDir dist-ai-owner",
     "build:scan-preview": "tsc -b && vite build --mode scanpreview --outDir dist-scan-preview",
     "preview": "vite preview",
     "typecheck": "tsc -b",
