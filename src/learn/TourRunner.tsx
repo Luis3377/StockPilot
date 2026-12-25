@@ -288,12 +288,18 @@ export function TourRunner({ lesson, active, staticEnv }: { lesson: Lesson; acti
     const timer = window.setInterval(measure, 250);
     window.addEventListener('scroll', onFrame, true);
     window.addEventListener('resize', onFrame);
+    // A dialog sliding in moves its fields without scrolling: measure again when it stops, so the
+    // box doesn't wait for the next interval in the wrong place (on a busy device, then jump).
+    window.addEventListener('animationend', onFrame, true);
+    window.addEventListener('transitionend', onFrame, true);
     return () => {
       mark([]);
       window.clearInterval(timer);
       cancelAnimationFrame(raf);
       window.removeEventListener('scroll', onFrame, true);
       window.removeEventListener('resize', onFrame);
+      window.removeEventListener('animationend', onFrame, true);
+      window.removeEventListener('transitionend', onFrame, true);
     };
   }, [step, steps, stepKey, index, go]);
 

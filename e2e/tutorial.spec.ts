@@ -7,7 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { addItem, isMobile, nav, onboard, recordSale, reloadWhenSaved, saved } from './helpers';
-import { answer, at, axe, buttonsInside, clickStep, expectReachable, fieldOf, itemForm, lessonRow, openLearn, pop, startLesson, step, tap, walk } from './tourHelpers';
+import { answer, at, axe, buttonsInside, clickStep, expectReachable, fieldOf, itemForm, lessonRow, openLearn, pop, settledBox, startLesson, step, tap, walk } from './tourHelpers';
 
 // ---------------------------------------------------------------------------------------------
 // Welcome and the first lessons
@@ -88,10 +88,11 @@ test('guided tour: getting around, then adding a practice product step by step w
   // Invalid answers don't move on, and the lesson box's buttons don't move when the reason appears.
   const name = await fieldOf(page, 'name');
   await name.fill('a');
-  const nextBefore = await page.getByTestId('tour-next').boundingBox();
+  // Measured once the box has settled: it glides with the form as the dialog slides in.
+  const nextBefore = await settledBox(page.getByTestId('tour-next'));
   await page.getByTestId('tour-next').click();
   await expect(page.getByTestId('tour-hint')).toHaveText('Type a name (at least two letters).');
-  expect(await page.getByTestId('tour-next').boundingBox()).toEqual(nextBefore);
+  expect(await settledBox(page.getByTestId('tour-next'))).toEqual(nextBefore);
   await step(page, 'name');
   await answer(page, 'name', 'Item name', 'Practice coffee mug');
   // The whole quantity field is highlighted, and its − / + buttons work.

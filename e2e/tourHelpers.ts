@@ -154,3 +154,26 @@ export async function walk(page: Page, id: string) {
   }
   throw new Error(`lesson ${id} didn't finish`);
 }
+
+/**
+ * The element's box once it has stopped moving. A lesson box follows its target, so it glides while
+ * a dialog slides in; on a busy machine a single read can catch it mid-way. Waits for the page's
+ * animations to end, then for the box to stay put across reads longer apart than the lesson's own
+ * re-measure interval (250 ms).
+ */
+export async function settledBox(locator: Locator) {
+  await locator.page().evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  let last = await locator.boundingBox();
+  await expect
+    .poll(
+      async () => {
+        const now = await locator.boundingBox();
+        const same = JSON.stringify(now) === JSON.stringify(last);
+        last = now;
+        return same;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  return last;
+}

@@ -380,7 +380,11 @@ test('no lesson changes real or demo records: the demo’s figures are the same 
   await onboard(page, 'Small business', true);
   const figures = async () => {
     await nav(page, 'Sales & Profit');
+    // The Overview has an "All time" choice too: wait for the Sales page before choosing it.
+    await expect(page.getByRole('heading', { level: 1, name: 'Sales & Profit' })).toBeVisible();
     await page.getByRole('radio', { name: 'All time' }).click();
+    // Read once the page shows all time (on a busy machine an immediate read got this month's figures).
+    await expect(page.getByText(/^\d+ sales? all time$/)).toBeVisible();
     const sales = { revenue: await text(page, 'sales-revenue-value'), net: await text(page, 'sales-net-value'), rows: await page.getByTestId('sale-row').count() };
     await nav(page, 'Overview');
     return { ...sales, inventoryCost: await text(page, 'hero-inventory-value-value') };
