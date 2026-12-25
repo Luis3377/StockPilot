@@ -2,6 +2,7 @@
 // file is the only copy that survives cleared website data, a lost phone or a new device.
 
 import type { AppData } from '../domain/types';
+import { daysBetween, localDate, todayISO } from '../domain/dates';
 
 /** Remind again when the newest backup is older than this and there are changes since. */
 export const BACKUP_STALE_DAYS = 7;
@@ -53,10 +54,16 @@ export function backupStatus(data: AppData, lastBackupAt: string | null, now: nu
   return { due: stale, reason: stale ? 'stale' : null, daysSinceBackup, changedSinceBackup, records };
 }
 
-/** Plain-language age of the last backup, e.g. "never", "today", "3 days ago". */
+/**
+ * Plain-language age of the last backup, e.g. "never", "today", "3 days ago". Counted in calendar
+ * days on this device, the way a person reads "yesterday": a backup at 11:56 PM is "yesterday" the
+ * next afternoon (SP-036; it used to count 24-hour blocks and said "today"). The reminder itself
+ * (backupStatus) still waits a full week of elapsed time.
+ */
 export function backupAgeText(lastBackupAt: string | null, now: number = Date.now()): string {
   if (!lastBackupAt) return 'never';
-  const days = Math.floor((now - Date.parse(lastBackupAt)) / DAY_MS);
+  const days = daysBetween(localDate(lastBackupAt), todayISO(new Date(now)));
+  if (Number.isNaN(days)) return 'never';
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
   return `${days} days ago`;
