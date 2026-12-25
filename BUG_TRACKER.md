@@ -41,9 +41,10 @@ problem with a workaround · **S4** minor polish.
 | SP-027 | Dialog buttons touched the bottom edge (0 px instead of 12 px) | S4 | UI | Fixed (`106bd7e`) |
 | SP-028 | Typed quantities and counts changed silently ("1.5" counted 15; "1e3" saved as 1,000; settings rounded fractions) | S2 | Forms / Data integrity | Fixed (`76b54e5`) |
 | SP-029 | Two phone pages scrolled sideways unnoticed (Max Bid plan, payout detail); the tests' width check was blind on iPhone | S3 | UI / Mobile / Tests | Fixed (`03a8223`) |
-| SP-030 | The lesson box lagged behind a sliding dialog on a busy device; two lesson tests failed under load | S2 | Learning Center / Tests | Fixed (`e45dfa4`) |
+| SP-030 | The lesson box lagged behind a sliding dialog on a busy device; two lesson tests failed under load | S2 | Learning Center / Tests | Fixed (`e45dfa4`; test helper `settledBox` corrected after a CI flake) |
 | SP-031 | Insights showed sales and asking-price wording to a collector who doesn't sell | S4 | Wording / Collector | Fixed (`df3f863`) |
 | SP-032 | Post-deploy QA observations: wording, focus, notifications over buttons, defaults, currency symbol (12 items) | S4 | Polish | Fixed (`2942c4c`, `d977d3f`) |
+| SP-033 | Labels ran out of their buttons on narrow phones (Count Check choices, lesson "Next", payout button); header name cut with wider fonts; GitHub CI red on RC2 | S3 | UI / Mobile / CI | Fixed (`0c1de32`) |
 
 ## Details
 
@@ -411,6 +412,14 @@ problem with a workaround · **S4** minor polish.
 - **Fix:** the box also re-measures when an animation or transition ends; the tour test waits for the
   box to settle before measuring (`settledBox`), keeping its check; the demo test waits for the Sales page.
 - **Regression evidence:** both tests 16/16 with 4 workers.
+- **Follow-up (2026-12-25, `0c1de32` CI):** the guided tour failed once on GitHub's desktop job and
+  passed on its retry (622 then 598). The app was right: once a dialog stops sliding, the box follows
+  within a frame or two, which a 6× slower CPU confirmed (12/12). The helper was wrong: `expect.poll`
+  checks once straight away, so `settledBox` compared two readings taken milliseconds apart (it
+  returned after 147 ms on a still element) and could catch the box in those frames. Its first reading
+  no longer counts, so "settled" means still for 300 ms (405 ms on a still element). The test's check
+  is unchanged. Guided tour after the fix: 16/16 desktop with Inter, 24/24 on both projects with
+  DejaVu Sans (CI's font), 4 workers.
 
 ### SP-031 — Insights showed sales wording to a collector who doesn't sell
 - **Found:** 2026-12-25, RC2 Phase 4 three-mode review.
@@ -430,3 +439,27 @@ problem with a workaround · **S4** minor polish.
   low-stock default of 5; demo planning history shows the currency.
 - **Regression tests:** `src/insights/polish.test.ts`, `e2e/polish.spec.ts`, `e2e/layout.spec.ts`
   (notifications never cover dialog buttons). Each failed before its fix.
+
+### SP-033 — Labels ran out of their buttons on narrow phones; GitHub CI red on RC2
+- **Found:** 2026-12-25, GitHub CI on `claude/beta-rc-2`. The mobile e2e job failed from `106bd7e`
+  to `df3f863` while every local run passed. Two causes:
+  1. `106bd7e`–`80d76d4`: SP-027 moved dialog buttons up into the notification's place on phones,
+     so "Record sale" was covered (payout tests timed out). Fixed by `2942c4c` (notifications move
+     above an open dialog), before this was noticed.
+  2. `03a8223`–`df3f863`: GitHub's Linux runner draws text in DejaVu Sans, about 18% wider than the
+     Inter installed here. "StockPilot" was cut at 360–375 px, and the payout page scrolled 2 px
+     sideways at 320 px. Reproduced with `scripts/ci-fonts/fonts.conf` (hides Inter).
+- **Found looking further (with any font):** Count Check's "What to count" at 320–360 px:
+  "Everything" needed 84 px in a 69 px choice and spilled into its neighbour (the page width was
+  fine, so SP-024's test passed). The lesson's "Next: Sourcing Performance and profit per hour"
+  never wrapped: SP-007's fix set `whitespace-normal`/`h-auto` through className, but classes
+  aren't merged and the stylesheet's order made Button's `whitespace-nowrap` win.
+- **Fix:** Segmented choices never get narrower than their longest word and wrap onto a second row
+  when needed (tighter padding below 400 px); Button has a `wrap` option (used for the lesson's
+  "Next" and the payout button); the phone header's gaps and the name size below 400 px leave room
+  for wider fonts; conflicting gap classes removed.
+- **Regression tests:** the narrow-phone sweep (`e2e/layout.spec.ts`) fails when a button's text
+  runs out of it; `buttonsInside` (`e2e/tourHelpers.ts`) checks the same for lesson-box buttons.
+  Both failed first and pass with Inter and with DejaVu Sans. A one-off crawl of every dialog
+  reachable in one click from 13 screens, at 320 px, all three modes, with both fonts: clean.
+

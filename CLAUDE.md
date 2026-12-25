@@ -157,6 +157,12 @@ worker/        Cloudflare Worker for the AI scanner (invite codes, limits, budge
 - Phone-width checks in tests compare `documentElement.scrollWidth` with `clientWidth`, never with
   `window.innerWidth`: on the iPhone project Chrome zooms out a too-wide page and `innerWidth`
   grows with it (SP-029).
+- Buttons: `Button`/`buttonClass` classes aren't merged, so a className can't override
+  `whitespace-nowrap` or the height (the stylesheet's order wins). For a long label use
+  `<Button wrap>` (SP-033). `cn` only joins strings: never pass two classes for the same property.
+- GitHub's runners draw text in DejaVu Sans, wider than the Inter installed in cloud sessions. A
+  layout test that passes here but fails in CI: rerun it with
+  `FONTCONFIG_FILE=$PWD/scripts/ci-fonts/fonts.conf` (SP-033).
 - Keep commits focused, with messages explaining *why*. Run `npm run check` before pushing;
   run the affected e2e specs (both projects) for UI changes.
 

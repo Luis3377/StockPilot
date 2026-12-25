@@ -166,17 +166,22 @@ export async function walk(page: Page, id: string) {
  */
 export async function settledBox(locator: Locator) {
   await locator.page().evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
-  let last = await locator.boundingBox();
+  // The first reading never counts: expect.poll checks once straight away, and two readings taken
+  // milliseconds apart can both catch the box in the frame or two it takes to follow a dialog that
+  // has just stopped sliding (CI, 2026-12-25: 622 then 598). Still for 300 ms means settled.
+  let last: string | null = null;
+  let box: Awaited<ReturnType<Locator['boundingBox']>> = null;
   await expect
     .poll(
       async () => {
-        const now = await locator.boundingBox();
-        const same = JSON.stringify(now) === JSON.stringify(last);
+        box = await locator.boundingBox();
+        const now = JSON.stringify(box);
+        const same = now === last;
         last = now;
         return same;
       },
       { intervals: [300] },
     )
     .toBe(true);
-  return last;
+  return box;
 }

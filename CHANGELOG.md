@@ -46,6 +46,9 @@ same causes elsewhere. Database version (2), backup format and stored records ar
   and moves to the first missing reason; Year-End Review opens on a year that has sales to review;
   switching to Small business sets the low-stock default of 5; demo planning history shows "$".
 - **Lesson box** keeps up with a form sliding in on a slow device (SP-030).
+- **Labels stay inside their buttons on narrow phones** (SP-033): Count Check's "What to count"
+  choices wrap onto a second row at 320 px instead of spilling into each other; a long "Next: …"
+  lesson button wraps; the header shows "StockPilot" whole from 360 px with any font.
 
 ## [Unreleased] — beta release candidate `claude/beta-rc-1` (version guard, on top of `claude/funny-mccarthy-g5cp6t`; not deployed)
 
