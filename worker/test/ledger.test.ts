@@ -4,7 +4,7 @@ import type { Limits } from '../src/config';
 import { asyncLedger, memorySql } from './helpers';
 
 const T0 = Date.UTC(2026, 10, 10, 15, 0, 0);
-const limits: Limits = { dailyPerCode: 20, dailyGlobal: 200, perMinutePerCode: 6, monthlyBudgetMicros: 10_000_000 };
+const limits: Limits = { dailyPerCode: 20, dailyGlobal: 200, perMinutePerCode: 6, perMinuteGlobal: null, monthlyBudgetMicros: 10_000_000, monthlyPerCodeMicros: null };
 const EST = 33_480; // Sonnet worst case
 
 function setup(codeCount = 1, dailyLimit = 20) {

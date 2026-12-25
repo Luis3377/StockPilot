@@ -1,4 +1,4 @@
-// Compares Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 on your own product photos, using exactly
+// Compares Claude Haiku 5.5, Sonnet 5.6 and Opus 5.6 on your own product photos, using exactly
 // the prompt, schema, settings and validation the scanner uses in production.
 //
 // THIS CALLS THE REAL ANTHROPIC API AND COSTS MONEY. Without --confirm-cost it only prints the
@@ -9,7 +9,8 @@
 //
 // Options:
 //   --photos <dir>        folder of .jpg/.jpeg/.png/.webp photos (required)
-//   --models a,b,c        any of haiku, sonnet, opus (default: all three)
+//   --models a,b,c        any of haiku, sonnet, opus (default: all three), or a full model ID
+//                         from src/config.ts, e.g. claude-sonnet-5-5
 //   --effort low|medium|high   (default: low, same as the scanner)
 //   --labels <file.csv>   optional "file,what it really is" lines, shown next to each photo
 //   --out <dir>           where to write results (default: compare-results-<time>)
@@ -23,7 +24,7 @@ import { analyzeImage, createClient, type AiOutcome } from '../src/claude';
 import { MAX_IMAGE_BYTES, MAX_INPUT_TOKENS, MAX_OUTPUT_TOKENS, MODELS, worstCaseMicros, type Effort, type ScanModel } from '../src/config';
 import { checkImage, type ImageMediaType } from '../src/image';
 
-const SHORT: Record<string, ScanModel> = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-5', opus: 'claude-opus-5-5' };
+const SHORT: Record<string, ScanModel> = { haiku: 'claude-haiku-5-5', sonnet: 'claude-sonnet-5-6', opus: 'claude-opus-5-6' };
 /** The app resizes photos to this before sending them. */
 const APP_MAX_SIDE = 1600;
 

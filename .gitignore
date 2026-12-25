@@ -8,4 +8,6 @@ playwright-report
 dist-scan-preview
 dist-scan-test
 dist-beta
+dist-ai-owner
 dist-beta-test
+dist-ai-owner-test

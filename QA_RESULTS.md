@@ -5,7 +5,23 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
-## 2026-12-25 — Beta release candidate 3 `claude/beta-rc-3` (app code final at `6737a47`)
+## 2026-12-25 — AI audit and the owner-only AI test (`claude/ai-owner-test`, on RC3 @ `020e760`)
+
+No real AI request, deploy, credential or change to the live scanner Worker. AI answers came from
+mocks in the browser and a fake Anthropic API on this machine.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | **746/746** (RC3's 740 + 6 for the owner build guard), build OK |
+| `npm run test:worker` | **107/107** (88 + 19 for the new safeguards) |
+| `npm run test:owner-test` (the owner Worker in workerd via `wrangler dev`, fake AI): as shipped AI is off and nothing reaches the AI; switched on locally: scan and AI answer work, per-code cap, other codes unaffected, pause/resume through the admin tool, "Check code" while paused, per-minute limit across codes, usage by code and purpose, configured model | **19/19** |
+| `npm run test:integration` (the live scanner's local-runtime check, on the new Worker code) | **Passed** |
+| Owner build in a browser (`playwright.ai-owner.config.ts`, desktop + iPhone 13) | **8/8** |
+| Browser specs the change touches, standard config (scanner, assistant, beta readiness and tools, layout, navigation, install) | **146 passed**, 8 skipped |
+| `npm run build:ai-owner` / with another AI address / with the beta channel | OK / **refused** / **refused** (by the beta rule) |
+| `scripts/beta-ai-guard-check/run.sh` | **Passed** |
+
+ `claude/beta-rc-3` (app code final at `6737a47`)
 
 From `claude/beta-rc-2` @ `52a9558`. Fixes Cowork's RC2 retest findings (SP-034 to SP-036), its
 smaller notes and the same causes elsewhere (SP-037 to SP-040). Not deployed.

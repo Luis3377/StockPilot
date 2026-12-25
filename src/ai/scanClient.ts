@@ -15,6 +15,9 @@ export type ScanErrorCode =
   | 'code_daily_limit'
   | 'global_daily_limit'
   | 'budget_exhausted'
+  | 'global_rate_limited'
+  | 'code_monthly_budget'
+  | 'paused'
   | 'scanner_unavailable'
   | 'origin_not_allowed'
   | 'ai_timeout'
@@ -31,7 +34,7 @@ export type ScanErrorCode =
   | 'bad_response';
 
 const CODE_ERRORS: ScanErrorCode[] = ['missing_code', 'invalid_code', 'code_revoked', 'code_expired'];
-const RETRYABLE: ScanErrorCode[] = ['ai_timeout', 'ai_busy', 'ai_error', 'ai_bad_response', 'network', 'timeout', 'bad_response', 'rate_limited'];
+const RETRYABLE: ScanErrorCode[] = ['ai_timeout', 'ai_busy', 'ai_error', 'ai_bad_response', 'network', 'timeout', 'bad_response', 'rate_limited', 'global_rate_limited'];
 
 const DEVICE_MESSAGES: Partial<Record<ScanErrorCode, string>> = {
   network: 'Couldn’t reach the scanner. Check your connection and try again.',

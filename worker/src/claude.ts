@@ -68,6 +68,15 @@ function usageOf(message: Anthropic.Message): AiUsage {
   };
 }
 
+/**
+ * Sonnet and Opus 5.6 can stop with "schema_enforcement_failed" when their answer never matched
+ * the JSON schema. The text is then discarded, never parsed. (The SDK version in use predates
+ * this value, so it's compared as a string.)
+ */
+function schemaFailed(message: Anthropic.Message): boolean {
+  return (message.stop_reason as string | null) === 'schema_enforcement_failed';
+}
+
 /** Turns the model's message into a validated result; never trusts the content blindly. */
 export function interpretMessage(message: Anthropic.Message, model: ScanModel): AiOutcome {
   const usage = usageOf(message);
@@ -83,6 +92,9 @@ export function interpretMessage(message: Anthropic.Message, model: ScanModel): 
   }
   if (message.stop_reason === 'max_tokens') {
     return { kind: 'error', error: 'bad_response', usage, costMicros: cost, mayBeBilled: false, detail: 'max_tokens' };
+  }
+  if (schemaFailed(message)) {
+    return { kind: 'error', error: 'bad_response', usage, costMicros: cost, mayBeBilled: false, detail: 'schema_enforcement_failed' };
   }
   const text = message.content.find((b): b is Anthropic.TextBlock => b.type === 'text')?.text;
   if (!text) return { kind: 'error', error: 'bad_response', usage, costMicros: cost, mayBeBilled: false, detail: 'no text block' };
@@ -176,6 +188,7 @@ export async function callStructured<T>(client: MessagesClient, r: TextRequest, 
   const bad = (detail: string): AiFailure => ({ kind: 'error', error: 'bad_response', usage, costMicros: cost, mayBeBilled: false, detail });
   if (message.stop_reason === 'refusal') return bad('refusal');
   if (message.stop_reason === 'max_tokens') return bad('max_tokens');
+  if (schemaFailed(message)) return bad('schema_enforcement_failed');
   const text = message.content.find((b): b is Anthropic.TextBlock => b.type === 'text')?.text;
   if (!text) return bad('no text block');
   try {

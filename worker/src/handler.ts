@@ -43,11 +43,11 @@ import {
   type Limits,
 } from './config';
 import { checkImage } from './image';
-import type { BeginResult, CodeSummary, FinishResult, StatusResult } from './ledgerCore';
+import type { BeginResult, CodeSummary, FinishResult, PauseState, StatusResult, UsageMode } from './ledgerCore';
 
 export interface LedgerApi {
   beginScan(args: { codeHash: string | null; clientKey: string; reservationId: string; estimateMicros: number; limits: Limits; now: number }): Promise<BeginResult>;
-  finishScan(args: { reservationId: string; actualMicros: number; refundScan: boolean }): Promise<FinishResult>;
+  finishScan(args: { reservationId: string; actualMicros: number; refundScan: boolean; mode?: UsageMode }): Promise<FinishResult>;
   status(args: { codeHash: string | null; clientKey: string; now: number }): Promise<StatusResult>;
   throttledFor(clientKey: string, now: number): Promise<number>;
   recordFailure(clientKey: string, now: number): Promise<void>;
@@ -55,6 +55,8 @@ export interface LedgerApi {
   listCodes(now: number): Promise<CodeSummary[]>;
   revokeCode(id: string, now: number): Promise<boolean>;
   usage(now: number, limits: Limits): Promise<Record<string, unknown>>;
+  pause(reason: string, now: number): Promise<PauseState>;
+  resume(): Promise<PauseState>;
 }
 
 export interface HandlerDeps {
@@ -77,6 +79,9 @@ const MESSAGES: Record<string, string> = {
   code_daily_limit: 'You’ve used all of today’s scans. They reset at midnight UTC.',
   global_daily_limit: 'The beta has reached today’s scan limit. Try again tomorrow.',
   budget_exhausted: 'AI scanning is paused for the rest of this month.',
+  global_rate_limited: 'Lots of people are scanning right now. Wait a minute and try again.',
+  code_monthly_budget: 'You’ve used this month’s AI allowance for your code. It renews on the 1st (UTC).',
+  paused: 'AI features are switched off for now. Enter the details yourself; everything else works as usual.',
   scanner_unavailable: 'AI scanning isn’t available right now.',
   origin_not_allowed: 'This site isn’t allowed to use the scanner.',
   ai_timeout: 'The AI took too long to respond. Try again.',
@@ -96,6 +101,9 @@ const ASSISTANT_MESSAGES: Record<string, string> = {
   code_daily_limit: 'You’ve used all of today’s AI requests (scans and AI answers share one daily limit). They reset at midnight UTC.',
   global_daily_limit: 'The beta has reached today’s AI limit. Try again tomorrow.',
   budget_exhausted: 'AI features are paused for the rest of this month: the shared monthly AI budget is used up.',
+  global_rate_limited: 'Lots of AI requests right now. Wait a minute and try again.',
+  code_monthly_budget: 'You’ve used this month’s AI allowance for your code (scans and AI answers share it). It renews on the 1st (UTC).',
+  paused: 'AI answers are switched off for now. The verified calculation is unchanged.',
   ai_bad_response: 'The AI’s answer couldn’t be used. The verified calculation is unchanged.',
   ai_error: 'The AI service had a problem. The verified calculation is unchanged.',
   invalid_request: 'The request wasn’t valid.',
@@ -110,7 +118,10 @@ const STATUS_FOR: Record<string, number> = {
   rate_limited: 429,
   code_daily_limit: 429,
   global_daily_limit: 429,
+  global_rate_limited: 429,
+  code_monthly_budget: 429,
   budget_exhausted: 503,
+  paused: 503,
   scanner_unavailable: 503,
   origin_not_allowed: 403,
 };
@@ -234,7 +245,7 @@ async function scan(request: Request, deps: HandlerDeps, cors: Cors): Promise<Re
    */
   const settle = async (chargeMicros: number, succeeded = false): Promise<FinishResult> => {
     const refundScan = !succeeded && chargeMicros === 0;
-    const result = await ledger.finishScan({ reservationId: begin.reservationId, actualMicros: chargeMicros, refundScan });
+    const result = await ledger.finishScan({ reservationId: begin.reservationId, actualMicros: chargeMicros, refundScan, mode: 'scan' });
     if (result.overrunMicros > 0) {
       // The worst-case estimate was too low (e.g. prices or limits changed). Charged in full;
       // later reservations are raised automatically. Shown by `node scripts/admin.mjs usage`.
@@ -366,7 +377,7 @@ async function assistant(request: Request, deps: HandlerDeps, cors: Cors): Promi
     return fail(begin.error, { retryAfterSeconds: begin.retryAfterSeconds });
   }
   const settle = async (chargeMicros: number, succeeded: boolean) => {
-    const result = await ledger.finishScan({ reservationId: begin.reservationId, actualMicros: chargeMicros, refundScan: !succeeded && chargeMicros === 0 });
+    const result = await ledger.finishScan({ reservationId: begin.reservationId, actualMicros: chargeMicros, refundScan: !succeeded && chargeMicros === 0, mode });
     if (result.overrunMicros > 0) log({ evt: 'budget_overrun', kind: 'assistant', mode, code: begin.codeId, reservedMicros: begin.reservedMicros, chargedMicros: result.chargedMicros });
   };
 
@@ -480,6 +491,28 @@ async function admin(request: Request, path: string, deps: HandlerDeps): Promise
     });
     // The plain code is shown once and never stored.
     return json(201, { code, ...summary });
+  }
+  // Emergency pause: stops every AI request at the next call, with no redeploy or dashboard
+  // change. Requests already running finish. Resume undoes it. SCANNER_ENABLED=false (a Worker
+  // setting) and the monthly budget stop AI too; this is the fastest of the three.
+  if (path === '/admin/pause' && request.method === 'POST') {
+    const read = await readTextLimited(request, MAX_ADMIN_BODY_BYTES);
+    if (!read.ok) return bodyError(read, {});
+    let reason = '';
+    try {
+      const parsed: unknown = JSON.parse(read.text || '{}');
+      if (parsed && typeof parsed === 'object' && typeof (parsed as { reason?: unknown }).reason === 'string') reason = (parsed as { reason: string }).reason.trim();
+    } catch {
+      // No reason given.
+    }
+    const state = await ledger.pause(reason, now());
+    deps.log({ evt: 'admin_pause', reason: state.reason });
+    return json(200, state);
+  }
+  if (path === '/admin/resume' && request.method === 'POST') {
+    const state = await ledger.resume();
+    deps.log({ evt: 'admin_resume' });
+    return json(200, state);
   }
   const revoke = /^\/admin\/codes\/([\w-]+)\/revoke$/.exec(path);
   if (revoke && request.method === 'POST') {

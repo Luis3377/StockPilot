@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import pkg from './package.json' with { type: 'json' };
 import { betaBuildProblems } from './src/lib/betaBuildGuard';
+import { aiOwnerBuildProblems } from './src/lib/aiOwnerBuildGuard';
 
 /** Identifies one build: the commit plus when it was built. A running copy compares it with the site's version.json. */
 function buildId(builtAt: Date): string {
@@ -36,6 +37,9 @@ export default defineConfig(({ mode }) => {
   // would turn it on, however VITE_CHANNEL is set.
   const problems = betaBuildProblems(mode, env);
   if (problems.length) throw new Error(`The beta build was refused: ${problems.join('; ')}.`);
+  // The owner-only AI test talks only to its own Worker (src/lib/aiOwnerBuildGuard.ts).
+  const ownerProblems = aiOwnerBuildProblems(mode, env);
+  if (ownerProblems.length) throw new Error(`The owner AI test build was refused: ${ownerProblems.join('; ')}.`);
   const builtAt = new Date();
   const info = { version: pkg.version, build: buildId(builtAt), builtAt: builtAt.toISOString() };
   return {

@@ -41,6 +41,8 @@ export function asyncLedger(core: LedgerCore): LedgerApi {
     listCodes: (n) => call(() => core.listCodes(n)),
     revokeCode: (id, n) => call(() => core.revokeCode(id, n)),
     usage: (n, l) => call(() => core.usage(n, l)),
+    pause: (r, n) => call(() => core.pause(r, n)),
+    resume: () => call(() => core.resume()),
   };
 }
 

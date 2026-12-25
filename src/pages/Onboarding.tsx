@@ -69,6 +69,7 @@ export function Onboarding() {
           <img src="./icon.svg" alt="" className="size-9 rounded-[10px]" />
           <span className="text-lg font-semibold tracking-tight">StockPilot</span>
           {CHANNEL === 'beta' && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-text">Beta</span>}
+          {CHANNEL === 'ai-owner' && <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-text">AI test</span>}
           <span className="ml-auto text-xs text-muted" aria-live="polite">
             Step {step} of 2
           </span>

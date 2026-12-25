@@ -4,6 +4,8 @@ Take or upload a photo of an item and Claude suggests its **name, brand, model, 
 
 The scanner is **off in the production build**. It appears only in a build made with `VITE_SCAN_API_URL` set, and only works with a private-beta invite code. Nothing in this document has been deployed or switched on.
 
+> **2026-12-25:** the AI audit is in [AI_AUDIT.md](AI_AUDIT.md), cost estimates for 10 to 1,000 users in [AI_COSTS.md](AI_COSTS.md), and the owner-only AI test version (its own Worker, AI off until the owner turns it on) in [AI_OWNER_TEST.md](AI_OWNER_TEST.md). The Worker now also has an allowance per code, a per-minute limit for everyone, an emergency pause and a fuller usage report (AI_AUDIT.md §3). Each is off unless set, so the live scanner behaves as before.
+
 ---
 
 ## 1. How it works
@@ -56,6 +58,8 @@ Phone / browser (StockPilot preview build)        Cloudflare Worker (worker/)   
 ---
 
 ## 2. Safeguards
+
+> New safeguards (all off unless set): `MONTHLY_BUDGET_PER_CODE_USD` (most one code can spend in a month), `SCANS_PER_MINUTE_GLOBAL` (per-minute limit across all codes), `node scripts/admin.mjs pause "<reason>"` / `resume` (instant emergency stop, no redeploy), and a usage report by code, purpose and day with warnings. Details and tests: [AI_AUDIT.md §3](AI_AUDIT.md#3-the-10-a-month-safeguards-built-and-tested-on-claudeai-owner-test).
 
 > The same Worker also serves the assistant's optional AI layer (`POST /v1/assistant`: explain a verified answer, or interpret a question). It uses the same invite codes, and the limits and monthly budget below are **shared**: an AI answer counts like a scan. See [EXPLAINABLE_AI.md §5](EXPLAINABLE_AI.md#5-the-ai-layer-security-and-budget).
 
