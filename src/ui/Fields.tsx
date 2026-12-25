@@ -195,10 +195,12 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
   // What was typed is kept as typed (no character is ever silently dropped: that turned -3 into 3,
   // 1.5 into 15 and 1e3 into 13), and the problem is said straight away.
   const typed = value.trim();
-  const problem = typed === '-' ? null : wholeNumberError(typed, min, max);
-  // A mistake in what's typed now comes first: a message from the last Save can be about an older
-  // value ("Quantity sold is required." for 1e3, or still showing after the text changed).
-  const shown = problem ?? error ?? undefined;
+  const problem = typed === '-' ? null : wholeNumberError(typed, min);
+  const tooMany = problem === null && max !== undefined ? wholeNumberError(typed, min, max) : null;
+  // A mistake in how it's typed comes first: a message from the last Save can be about an older
+  // value ("Quantity sold is required." for 1e3, or still showing after the text changed). Too
+  // many is said by the form when it can be more specific ("Only 5 of … are available").
+  const shown = problem ?? error ?? tooMany ?? undefined;
   const step = (d: number) => {
     const base = valid ? n : min;
     let next = base + d;
