@@ -112,7 +112,9 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">{children}</div>
         {footer && (
-          <div className="pb-safe border-t border-line bg-surface px-5 py-3 sm:px-6">
+          // At least the normal padding below the buttons, more above a phone's home indicator. The
+          // shared .pb-safe class set it to 0 on computers, so the buttons touched the edge (SP-027).
+          <div className="border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
             {footerTop}
             <div className="flex flex-col-reverse gap-2 pb-1 sm:flex-row sm:justify-end sm:pb-0">{footer}</div>
           </div>
