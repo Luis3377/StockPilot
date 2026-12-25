@@ -289,7 +289,7 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
             />
           ))}
         </fieldset>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} max={todayISO()} />
           <TextField label="Where you bought it" value={draft.source} onChange={(v) => set('source', v)} error={errors.source} maxLength={120} />
         </div>

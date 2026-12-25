@@ -3,6 +3,8 @@ import type { Settings, UserMode } from '../domain/types';
 export interface ModeInfo {
   id: UserMode;
   name: string;
+  /** For the phone header, where space is tight. */
+  shortName: string;
   tagline: string;
   features: string[];
 }
@@ -11,18 +13,21 @@ export const MODES: ModeInfo[] = [
   {
     id: 'reseller',
     name: 'Reseller',
+    shortName: 'Reseller',
     tagline: 'I buy items and resell them on eBay, Marketplace, Poshmark and more.',
     features: ['Profit after fees & shipping', 'What’s unsold and for how long', 'Best items & categories'],
   },
   {
     id: 'collector',
     name: 'Collector',
+    shortName: 'Collector',
     tagline: 'I collect sneakers, cards, games, memorabilia or other valuables.',
     features: ['A photo catalog of your collection', 'What it cost vs. what it’s worth', 'Value changes over time'],
   },
   {
     id: 'business',
     name: 'Small business',
+    shortName: 'Business',
     tagline: 'I run a small or side business with products in stock.',
     features: ['Stock levels & low-stock alerts', 'Sales and product profitability', 'Physical count vs. records'],
   },

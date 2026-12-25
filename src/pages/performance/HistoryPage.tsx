@@ -44,7 +44,7 @@ export function HistoryPage() {
       ) : (
         <>
           <Card className="mb-4 p-4" data-testid="history-filters">
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <TextField label="Bought from" type="date" value={filters.from ?? ''} onChange={(v) => set({ from: v || null })} />
               <TextField label="Bought to" type="date" value={filters.to ?? ''} onChange={(v) => set({ to: v || null })} />
               <SelectField label="Lot type" value={filters.kind ?? ''} onChange={(v) => set({ kind: (v || null) as BidLotKind | 'unplanned' | null })}>
@@ -99,7 +99,7 @@ export function HistoryPage() {
             </ul>
           )}
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             <RankCard title="Best-performing lots" rows={h.best} testId="history-best" />
             <RankCard title="Worst-performing lots" rows={h.worst} testId="history-worst" empty="Shown once you have more than 3 completed lots (the best 3 aren’t repeated here)." />
           </div>

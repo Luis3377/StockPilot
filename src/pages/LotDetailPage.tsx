@@ -105,7 +105,7 @@ export function LotDetailPage() {
 
       <PlannedWith lotId={lot.id} totalCost={s.total} />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="p-4 sm:p-5" data-testid="lot-realized">
           <SectionHeader title="Sold so far" description="Completed sales of this lot’s items. Real money." />
           <div className="mt-3 grid grid-cols-2 gap-3">
@@ -248,7 +248,7 @@ export function LotDetailPage() {
         </ul>
       </Card>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="p-4 sm:p-5">
           <SectionHeader title="Cost breakdown" />
           <div className="mt-2">
@@ -342,7 +342,7 @@ function PlannedWith({ lotId, totalCost }: { lotId: string; totalCost: number })
           </span>
         }
       />
-      <div className="mt-3 grid gap-x-6 text-sm sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
         <Row label="Max bid estimate (expected)" value={expected?.maxBid != null ? money(expected.maxBid) : 'None'} />
         <Row label="Paid" value={money(plan.purchase.pricePaid)} />
         <Row label="Expected net proceeds (estimate)" value={expected ? money(expected.netProceeds) : '—'} />

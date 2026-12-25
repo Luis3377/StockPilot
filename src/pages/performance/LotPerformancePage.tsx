@@ -99,7 +99,7 @@ export function LotPerformancePage() {
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-4">
           <ComparisonTable perf={perf} />
           {perf.attribution && <WhyCard perf={perf} />}

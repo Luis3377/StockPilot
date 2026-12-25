@@ -117,7 +117,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
         <SectionHeader title="Resale value: your estimates" description="What you think the contents would sell for. StockPilot doesn’t look up prices, and the AI scanner doesn’t price items." />
         <ModeChoice value={draft.valueMode} onChange={(m) => set('valueMode', m, ['totalResaleValue', 'items'])} />
         {draft.valueMode === 'total' ? (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <MoneyField
               label="Estimated resale value, whole lot"
               required
@@ -188,7 +188,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
                       </p>
                     </div>
                   )}
-                  <div className="mt-2 grid gap-3 sm:grid-cols-[1fr_8rem]">
+                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem]">
                     <TextField
                       label={
                         <>
@@ -208,7 +208,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
                     />
                     <QuantityField label="Quantity" min={1} value={it.quantity} onChange={(val) => setItem(i, { quantity: val }, 'quantity')} error={errors[`item.${i}.quantity`]} />
                   </div>
-                  <div className="mt-3 grid items-end gap-3 sm:grid-cols-[1fr_auto]">
+                  <div className="mt-3 grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_auto]">
                     <MoneyField
                       label="Your resale estimate, per item"
                       required
@@ -227,7 +227,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
                     <ChevronDown className={cn('size-3.5 transition-transform', it.showMore && 'rotate-180')} />
                   </button>
                   {it.showMore && (
-                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <TextField label="Category" value={it.category} onChange={(val) => setItem(i, { category: val }, 'category')} suggestions={categories} error={errors[`item.${i}.category`]} />
                       <TextField label="Condition" value={it.condition} onChange={(val) => setItem(i, { condition: val }, 'condition')} suggestions={CONDITION_SUGGESTIONS} error={errors[`item.${i}.condition`]} />
                       <TextAreaField className="sm:col-span-2" label="Notes" value={it.notes} onChange={(val) => setItem(i, { notes: val }, 'notes')} rows={2} error={errors[`item.${i}.notes`]} />
@@ -252,7 +252,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
 
       <Card className="p-4 sm:p-5" data-testid="bid-selling">
         <SectionHeader title="Selling costs (expected)" description="Paid only on what sells. The conservative and optimistic scenarios have their own fees and unsold share below." />
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <PercentField
             label="Expected unsold or unsellable"
             value={draft.scenarios.expected.unsoldPct}
@@ -282,7 +282,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
 
       <Card className="p-4 sm:p-5" data-testid="bid-buying">
         <SectionHeader title="Buying costs" description="Added to your bid. They count once, as part of what the lot costs you." />
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <PercentField label="Buyer’s premium" value={draft.buyerPremiumPct} onChange={(v) => set('buyerPremiumPct', v)} error={errors.buyerPremiumPct} hint="% of your bid" data-testid="bid-premium" />
           <PercentField label="Sales tax on the purchase" value={draft.salesTaxPct} onChange={(v) => set('salesTaxPct', v)} error={errors.salesTaxPct} hint="% of your bid" data-testid="bid-tax" />
         </div>
@@ -326,7 +326,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
 
       <Card className="p-4 sm:p-5" data-testid="bid-goal">
         <SectionHeader title="Your goal" />
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <PercentField
             label="Target return (ROI)"
             required
@@ -353,7 +353,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
             )
           }
         />
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {SCENARIO_KEYS.map((k) => (
             <fieldset key={k} className={cn('space-y-2 rounded-2xl border p-3', k === 'expected' ? 'border-accent/50' : 'border-line')} data-testid={`bid-scenario-${k}`}>
               <legend className="px-1 text-sm font-semibold text-ink">{SCENARIO_LABELS[k]}</legend>

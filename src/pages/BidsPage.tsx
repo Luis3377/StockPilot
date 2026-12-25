@@ -65,7 +65,7 @@ export function BidsPage() {
           {shown.length === 0 ? (
             <p className="text-sm text-ink-2">No plans here.</p>
           ) : (
-            <ul className="grid gap-3 md:grid-cols-2" data-testid="bid-list">
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="bid-list">
               {shown.map((p) => (
                 <li key={p.id}>
                   <PlanCard plan={p} />

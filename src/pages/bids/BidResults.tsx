@@ -130,7 +130,7 @@ function ScenarioTable({ calc }: { calc: BidCalculation }) {
     ['ROI', (s) => (s.atMaxBid ? formatPercent(s.atMaxBid.roiPct) : '—')],
   ];
   return (
-    <div className="mt-4 overflow-x-auto" data-testid="bid-scenarios">
+    <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label="Maximum bid by scenario" data-testid="bid-scenarios">
       <table className="w-full text-sm">
         <caption className="sr-only">Maximum bid by scenario</caption>
         <thead>

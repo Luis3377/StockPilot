@@ -104,7 +104,7 @@ function SummaryCard({ s }: { s: PlanningSummary }) {
   return (
     <Card className="mb-4 p-4 sm:p-5" data-testid="planning-summary">
       <SectionHeader title={s.period.label} description={s.periodStatus} />
-      <div className="mt-3 grid gap-x-8 md:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-x-8 md:grid-cols-2">
         <dl className="divide-y divide-line">
           <Row label="Recorded realized profit" value={<span className={s.profit.netProfit < 0 ? 'text-bad-text' : undefined}>{money(s.profit.netProfit)}</span>} tag="recorded" note={`${plural(s.profit.salesCount, 'sale')}; same figure as Sales & Profit`} testId="pl-profit" />
           <Row label="Suggested tax reserve" value={s.tax ? money(s.tax.target ?? 0) : 'Choose a percentage'} tag={s.tax ? 'estimated' : undefined} note={s.tax ? `At the ${percentText(s.tax.category.percent ?? 0)} you chose` : undefined} testId="pl-tax" />
@@ -558,7 +558,7 @@ function ObligationDialog({ obligation, onClose }: { obligation: Obligation | nu
             </option>
           ))}
         </SelectField>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField label="Expected date" type="date" required value={dueDate} onChange={setDueDate} error={errors.dueDate} />
           <MoneyField label="Estimated amount" currency={settings.currency} value={amount} onChange={setAmount} error={errors.amount} />
         </div>

@@ -211,7 +211,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
             title="Purchased"
             description={`Recorded ${formatDateTime(plan.purchase.recordedAt)}${plan.purchase.how === 'linked' ? ' by linking a lot you had already added' : ''}. The estimate below is the original one, kept unchanged.`}
           />
-          <div className="mt-3 grid gap-x-6 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
             <div>
               <PurchaseRow label="Price paid" value={money(plan.purchase.pricePaid)} />
               <PurchaseRow label="Buying costs recorded on the lot" value={money(plan.purchase.additionalCosts)} />
@@ -263,7 +263,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
         </button>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <BidForm draft={draft} onChange={onChange} errors={errors} categories={categories} locked={locked} />
         <div className="space-y-4 lg:sticky lg:top-6" id="bid-results">
           <BidResults

@@ -173,7 +173,7 @@ function Dashboard({ list }: { list: YearChecklist }) {
   return (
     <Card className="mb-4 p-4 sm:p-5" data-testid="year-dashboard">
       <SectionHeader title={`${list.label} at a glance`} description="Verified: worked out from dated records, with the checks passing. Not verified: only partly covered by the records. Missing: the records can’t establish it. All amounts are at cost." />
-      <div className="mt-3 grid gap-x-8 md:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-x-8 md:grid-cols-2">
         <dl className="divide-y divide-line">
           <Row label={y.partialYear ? `Inventory when records began (${since})` : 'Beginning inventory'} value={avail ? money(rf.beginning!) : 'Not available'} basis={y.beginning.status === 'verified' ? VERIFIED : y.beginning.status === 'partial' ? UNVERIFIED : MISSING} note={y.beginning.text} testId="ye-beginning" />
           <Row label={y.partialYear ? `Purchases from ${since}` : 'Purchases and acquisition costs'} value={y.purchases === null ? 'Not available' : money(y.purchases)} basis={y.purchases === null ? MISSING : ledgerBasis} note={`${y.capitalizedCosts ? `Includes ${money(y.capitalizedCosts)} of freight, premiums and other buying costs on bulk lots` : 'Items, bulk lots and restocks'}${y.partialYear ? '; earlier purchases weren’t recorded with dates' : ''}`} testId="ye-purchases" />
@@ -208,7 +208,7 @@ function FinalizedFigures({ review }: { review: YearReview }) {
   return (
     <Card className="mb-4 p-4 sm:p-5" data-testid="year-finalized">
       <SectionHeader title={`As finalized on ${formatDate(review.finalizedAt)}`} description="The figures kept when the year was finalized. Later changes never alter them; they’re flagged above instead." />
-      <dl className="mt-3 grid gap-x-8 divide-y divide-line md:grid-cols-2 md:divide-y-0">
+      <dl className="mt-3 grid grid-cols-1 gap-x-8 divide-y divide-line md:grid-cols-2 md:divide-y-0">
         <Row label="Beginning inventory" value={v(f.beginning)} note={f.beginningBasis} />
         <Row label="Purchases and acquisition costs" value={v(f.purchases)} />
         <Row label="Cost of goods sold" value={money(f.costOfGoodsSold)} />

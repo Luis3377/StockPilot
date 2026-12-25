@@ -160,7 +160,7 @@ function FiguresCard({ list }: { list: Checklist }) {
   return (
     <Card className="mb-4 p-4 sm:p-5" data-testid="close-figures">
       <SectionHeader title="Financial summary" description="Verified: recalculated from your records, with the checks passing. Not verified: only partly covered by the records. Missing: can’t be worked out from the records. No estimates are used." />
-      <div className="mt-3 grid gap-x-8 md:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-x-8 md:grid-cols-2">
         <dl className="divide-y divide-line">
           <FigureRow label="Sales revenue" value={money(t.revenue)} basis={VERIFIED} note={plural(t.salesCount, 'sale')} testId="fig-revenue" />
           <FigureRow label="Cost of goods sold" value={money(t.costOfGoods)} basis={incomplete ?? VERIFIED} note={incomplete ? `${plural(f.noCostSales.length, 'sale')} without a recorded cost` : undefined} testId="fig-cogs" />
@@ -443,7 +443,7 @@ function ClosedView({ close }: { close: MonthClose }) {
     <>
       <Card className="mb-4 p-4 sm:p-5" data-testid="closed-figures">
         <SectionHeader title={`As closed on ${formatDate(close.closedAt)}`} description="The figures kept when the month was closed. They don’t change when records change later." />
-        <dl className="mt-3 grid gap-x-8 divide-y divide-line md:grid-cols-2 md:divide-y-0">
+        <dl className="mt-3 grid grid-cols-1 gap-x-8 divide-y divide-line md:grid-cols-2 md:divide-y-0">
           {rows.map(([label, v]) => (
             <FigureRow key={label} label={label} value={v === null ? 'Not available' : money(v)} />
           ))}

@@ -368,7 +368,9 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
           {...radio(o.value)}
           onClick={() => onChange(o.value)}
           className={cn(
-            'flex-1 rounded-lg font-medium whitespace-nowrap transition-colors',
+            // Labels may wrap onto two lines when space runs out (e.g. Count Check at 320 px),
+            // instead of pushing the page sideways (SP-024).
+            'min-w-0 flex-1 rounded-lg text-center leading-tight font-medium text-balance transition-colors',
             size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-sm',
             value === o.value ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
           )}

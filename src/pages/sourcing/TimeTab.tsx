@@ -270,7 +270,7 @@ export function TimeTab() {
     }
   };
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <TimerCard />
       <Card className="p-4 sm:p-5" data-testid="time-log">
         <SectionHeader

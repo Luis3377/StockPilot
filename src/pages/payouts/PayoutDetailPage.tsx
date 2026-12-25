@@ -95,7 +95,7 @@ export function PayoutDetailPage() {
         <span>{p.statusReason}</span>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="p-4 sm:p-5" data-testid="payout-calculation">
           <SectionHeader title="The calculation" description="Every line comes from your recorded sales or from eBay’s report." />
           <div className="mt-3">

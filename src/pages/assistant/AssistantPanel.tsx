@@ -298,7 +298,7 @@ function CalculationSummary({ calc }: { calc: Calculation }) {
 function AnswerTable({ answer }: { answer: AssistantAnswer }) {
   const table = answer.table!;
   return (
-    <div className="mt-2 overflow-x-auto rounded-lg border border-line bg-surface">
+    <div className="mt-2 overflow-x-auto rounded-lg border border-line bg-surface" tabIndex={0} role="region" aria-label="Figures behind this answer">
       <table className="w-full text-xs">
         <thead className="bg-surface-2 text-left text-ink-2">
           <tr>

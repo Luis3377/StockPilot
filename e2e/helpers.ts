@@ -123,8 +123,12 @@ export async function openItem(page: Page, name: string) {
   await expect(page.getByTestId('item-title')).toHaveText(name);
 }
 
+/**
+ * The page fits the screen. Measured against the layout width (clientWidth), not innerWidth: on a
+ * phone, Chrome zooms out to fit a too-wide page, so innerWidth grows with it and hid SP-024.
+ */
 export async function noHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, 'page should not scroll sideways').toBeLessThanOrEqual(1);
 }
 
