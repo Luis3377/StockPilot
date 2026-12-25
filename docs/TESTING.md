@@ -233,7 +233,7 @@ The full map is in [TUTORIAL_BETA_READINESS.md](TUTORIAL_BETA_READINESS.md#tests
 
 ## Beta release candidate 2 → tests
 
-Fixes from the first beta's QA (`BUG_TRACKER.md` SP-018 to SP-032). Every test below failed on the code before its fix.
+Fixes from the first beta's QA (`BUG_TRACKER.md` SP-018 to SP-033). Every test below failed on the code before its fix.
 
 | Area | Tests |
 | --- | --- |
@@ -246,4 +246,10 @@ Fixes from the first beta's QA (`BUG_TRACKER.md` SP-018 to SP-032). Every test b
 | Net gain/loss label (SP-025), erase sees every record (SP-026) | `src/insights/adjustments.test.ts`, `e2e/betafixes.spec.ts`, `src/data/storedRecords.test.ts`, `e2e/payouts.spec.ts` |
 | Wording, defaults and focus per mode (SP-031, SP-032) | `src/insights/polish.test.ts`, `e2e/polish.spec.ts` |
 | Lesson box timing (SP-030) | `e2e/tutorial.spec.ts` (`settledBox`), `e2e/beta-readiness.spec.ts` |
+| Labels inside their buttons at 320–430 px, header name with wider fonts (SP-033) | `e2e/layout.spec.ts` (narrow-phone sweep), `e2e/tourHelpers.ts` (`buttonsInside`) |
+
+GitHub's runners draw text in DejaVu Sans, about 18% wider than the Inter installed in cloud
+sessions. A layout test that passes in a session but fails in CI: run it again with
+`FONTCONFIG_FILE=$PWD/scripts/ci-fonts/fonts.conf` (it hides Inter). The RC2 narrow-phone, payout,
+lesson and tour specs pass with both fonts.
 

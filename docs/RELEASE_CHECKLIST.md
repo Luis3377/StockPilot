@@ -41,7 +41,7 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
-| R1 | `claude/beta-rc-2` = `claude/beta-rc-1` @ `4c938a7` + the fixes, each with a test that failed first | Claude | Done: app code final at `df3f863`; pushed; PR opened |
+| R1 | `claude/beta-rc-2` = `claude/beta-rc-1` @ `4c938a7` + the fixes, each with a test that failed first | Claude | Done: app code final at `0c1de32` (later commits: a test helper and Markdown); pushed; GitHub CI green; PR opened |
 | R2 | `npm run check`, `npm run test:tz` (Chicago, Los Angeles, Tokyo), `npm run test:worker` | Claude | Done: 734/734 (×3 zones), worker 88/88 |
 | R3 | Full browser suite, desktop + iPhone 13 (includes the beta build at 320–430 px in all modes, install behind a stand-in for Access) | Claude | Done: 463 passed, 0 failed, 0 flaky |
 | R4 | Upgrade check, version-guard check, `build:beta`, paid-AI refusal | Claude | Done: no differences; 14/14; OK; 10/10 |

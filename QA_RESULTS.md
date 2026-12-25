@@ -5,23 +5,28 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
-## 2026-12-25 — Beta release candidate 2 `claude/beta-rc-2` (app code final at `df3f863`)
+## 2026-12-25 — Beta release candidate 2 `claude/beta-rc-2` (app code final at `0c1de32`)
 
 From `claude/beta-rc-1` @ `4c938a7`. Fixes the first beta's QA findings (SP-018 to SP-027, and its
-smaller observations as SP-032) and what turned up looking for the same causes (SP-028 to SP-031).
-Every check below ran on `df3f863` (the commits after it change only Markdown).
+smaller observations as SP-032) and what turned up looking for the same causes (SP-028 to SP-031,
+and SP-033 from GitHub CI). The checks ran first on `df3f863`, then again on the final app code
+`0c1de32` (the full browser suite) and `ea8ba8e` (the rest; it changes only a test helper and
+Markdown), with the same results. GitHub CI on `0c1de32`: 4/4 jobs passed.
 
 | Check | Result |
 | --- | --- |
 | `npm run check` (typecheck, unit tests, build) | **734/734** (was 467), build OK |
 | `npm run test:tz`: the whole unit suite in America/Chicago, America/Los_Angeles, Asia/Tokyo | **734/734** in each |
 | `npm run test:worker` | **88/88** |
-| Full browser suite (`CI=1 npx playwright test --trace off`), desktop 1366×900 + iPhone 13 | **463 passed, 0 failed, 0 flaky**, 17 skipped (19.6 min). Was 399 |
+| Full browser suite (`CI=1 npx playwright test --trace off`), desktop 1366×900 + iPhone 13 | **463 passed, 0 failed, 0 flaky**, 17 skipped (20.7 min on `0c1de32`; 19.6 on `df3f863`). Was 399 |
 | `scripts/upgrade-check/run.sh` (records saved by the Oct 28 live version) | **Passed: no differences** (items, sales, adjustments, counts, photos, settings) |
 | `scripts/version-guard-check/run.sh` | **Passed, 14/14** |
 | `npm run build:beta` | OK (272.7 kB gzip main bundle) |
 | `scripts/beta-ai-guard-check/run.sh` | **Passed, 10/10** refusals |
 | Stress, 4 workers: `tutorial.spec.ts:42` (desktop) and `beta-readiness.spec.ts:378` | **16/16** each after SP-030 (the guided tour failed 6 of 8 on the RC1 baseline `4c938a7`) |
+| GitHub CI (`ci.yml`: unit, worker, e2e desktop, e2e mobile) | Mobile e2e red from `106bd7e` to `0e5f298`, every local run green: CI's DejaVu Sans is ~18% wider than Inter (SP-033). Reproduced with `scripts/ci-fonts/fonts.conf`; fixed in `0c1de32`: **4/4 green**. One guided-tour flake on desktop (passed on retry) traced to the `settledBox` test helper and fixed in `ea8ba8e` (SP-030 follow-up) |
+| With CI's font (DejaVu Sans), mobile: `layout`, `audit-sweep`, `verify-lessons`, `tutorial`, `payouts` | **58/58** (4 failed before the fix: three narrow-phone sweeps and the 320 px payout page) |
+| Guided tour after the helper fix, 4 workers | **16/16** desktop (Inter), **24/24** desktop + mobile (DejaVu Sans) |
 
 **Written to fail first.** Each new regression test was run against the code before its fix and
 failed: money input and the CSV preview (SP-018); 12-zone unit tests and Chicago/LA/Tokyo browser
@@ -39,7 +44,7 @@ other records (SP-026); dialog footer gap 0 px (SP-027); typed numbers (SP-028);
 | Month-end, year-end, daylight saving | `timezones.test.ts`: every hour of New Year's Eve/Day per zone, month-end periods, US/EU/AU/NZ changeover days, Chicago's repeated and skipped hours |
 | Money formats and malformed input | `money.test.ts`, `numbers.test.ts`, `inventoryImport.test.ts`, `ebay.test.ts`, `e2e/money-input.spec.ts`, `e2e/polish.spec.ts` |
 | Actual beta builds, all three modes | `e2e/layout.spec.ts` (beta build on port 4176), the dialog exploration below |
-| Widths 320, 340, 360, 375, 390, 430 | `e2e/layout.spec.ts`: 14 screens × 6 widths × 3 modes; page width, header overlap, Beta label, full name from 360 |
+| Widths 320, 340, 360, 375, 390, 430 | `e2e/layout.spec.ts`: 14 screens × 6 widths × 3 modes; page width, labels inside their buttons, header overlap, Beta label, full name from 360. Passes with Inter and DejaVu Sans |
 | Install behind the sign-in | `e2e/install.spec.ts` (stand-in for Cloudflare Access; the browser's own manifest reader) |
 | Financial integrity | Every existing finance suite unchanged and passing (profit, lots, close, year-end, planning, reconcile, proven cases); SP-025 label |
 | Backup compatibility and restore | Backup round-trip tests (unchanged), the browser backup/restore tests, the upgrade check |
@@ -48,14 +53,18 @@ other records (SP-026); dialog footer gap 0 px (SP-027); typed numbers (SP-028);
 **Exploration (not kept as tests):** on the beta build at 320 px, every dialog reachable with one
 click from 13 screens, in all three modes with demo data: no content outside the panel and no
 overlapping controls (a first pass flagged fields scrolled under the footer; clipped to the
-scroll area, none). A wording sweep as a collector without sales led to SP-031.
+scroll area, none). A wording sweep as a collector without sales led to SP-031. The same crawl,
+repeated with a check that each button's text fits it, with both fonts, found Count Check's
+"Everything" spilling into "A category" at 320–360 px and, with DejaVu Sans only, the Planning
+"Adjustment" choice (SP-033); after the fix, clean in all three modes with both fonts.
 
 **Existing tests changed (none weakened):** `count.spec` and `beta-tools.spec` expect the new
 wording ("No count yet", "Early version"; beta-tools also checks "prototype" is gone); seven tests
 that cancel a form after typing now answer "Discard what you’ve typed?" (`cancelAndDiscard`); the
 phone width checks compare `scrollWidth` with `clientWidth`, which is stricter (it found SP-029);
-the guided tour measures the lesson box once settled, with the same assertion; the demo-records
-test waits for the Sales page; six unit tests' clocks match their records (SP-021).
+the guided tour measures the lesson box once settled (still for 300 ms), with the same assertion;
+the demo-records test waits for the Sales page; six unit tests' clocks match their records
+(SP-021); the narrow-phone sweep and `buttonsInside` also check that button text fits (stricter).
 
 **Not checked here:** the live beta after signing in, a real iPhone, a real install behind the
 real Access. Those are the Cowork retest (`docs/beta/COWORK_RC2_RETEST_HANDOFF.md`) after a deploy.

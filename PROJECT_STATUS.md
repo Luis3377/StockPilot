@@ -4,13 +4,14 @@ _Last updated: 2026-12-25 (release candidate 2 ready on `claude/beta-rc-2`; beta
 
 ## Where things stand
 
-- **Release candidate 2 is ready** on `claude/beta-rc-2` (pushed; app code final at `df3f863`, later
-  commits change only Markdown). It is `claude/beta-rc-1` @ `4c938a7` plus the fixes for everything
-  the first beta's QA found (SP-018 to SP-027, and its smaller observations as SP-032) and what
-  turned up looking for the same causes (SP-028 to SP-031): `BUG_TRACKER.md`. Health on `df3f863`:
-  unit **734/734** (and in Chicago, Los Angeles and Tokyo), worker 88/88, browser suite **463
-  passed, 0 failed, 0 flaky**, upgrade check passed, version guard 14/14, beta build OK, paid-AI
-  refusal 10/10 (`QA_RESULTS.md`). Database version 2, the backup format and stored records are
+- **Release candidate 2 is ready** on `claude/beta-rc-2` (pushed; app code final at `0c1de32`,
+  later commits change only a test helper and Markdown). It is `claude/beta-rc-1` @ `4c938a7` plus
+  the fixes for everything the first beta's QA found (SP-018 to SP-027, and its smaller
+  observations as SP-032) and what turned up looking for the same causes (SP-028 to SP-031, and
+  SP-033 from GitHub CI): `BUG_TRACKER.md`. Health on the final code: unit **734/734** (and in
+  Chicago, Los Angeles and Tokyo), worker 88/88, browser suite **463 passed, 0 failed, 0 flaky**,
+  upgrade check passed, version guard 14/14, beta build OK, paid-AI refusal 10/10, GitHub CI 4/4
+  (`QA_RESULTS.md`). Database version 2, the backup format and stored records are
   unchanged. **Not deployed**: the live beta still has SP-018 (S1), SP-019 (S2) and SP-028 (S2).
 - **The first beta's QA** (Cowork, 2026-12-25, signed in): private (nine addresses showed the
   sign-in), build `d91e75b-my2j3v2t`, Beta label, no AI, sale and lot arithmetic exact; one check
@@ -60,7 +61,8 @@ _Last updated: 2026-12-25 (release candidate 2 ready on `claude/beta-rc-2`; beta
 ## Next step
 
 1. **Owner:** review RC2 (the pull request for `claude/beta-rc-2`, and `BUG_TRACKER.md` SP-018 to
-   SP-032), answer the decisions below, then give the **"go" for the named RC2 commit**.
+   SP-033), answer the decisions below, then give the **"go" for the named RC2 commit** (the
+   branch's tip once the pull request's checks are green).
 2. **Owner + Cowork, before the deploy:** Part 0 of `docs/beta/COWORK_RC2_RETEST_HANDOFF.md` (note
    the first beta's figures).
 3. **Claude, after the "go":** rerun the checks on that commit, move `beta` to it; the owner
@@ -149,7 +151,12 @@ _None._
 - Phase 4 finds: SP-028 (typed quantities and counts changed silently), SP-029 (two phone pages
   scrolled sideways, hidden by a blind width check), SP-030 (lesson box lag and two load-sensitive
   tests, already failing on RC1), SP-031 (collector Insights wording).
-- Full regression on `df3f863`: everything passed (`QA_RESULTS.md`). Docs, `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`, PR.
+- Full regression on `df3f863`: everything passed (`QA_RESULTS.md`). Docs, `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`.
+- GitHub CI was red on mobile from `106bd7e` while every local run passed: its font (DejaVu Sans)
+  is wider. Reproduced with `scripts/ci-fonts/fonts.conf`; looking further found labels running out
+  of their buttons with any font (SP-033, fixed in `0c1de32`). One guided-tour flake on CI traced
+  to the `settledBox` helper (SP-030 follow-up, `ea8ba8e`). Every check rerun on the final code:
+  all passed; GitHub CI 4/4. PR opened.
 - Known limitations kept: unit-test fixtures use noon UTC, so the whole suite is valid from UTC−11
   to UTC+11 (the dedicated time-zone tests cover +13 and +14); the Sales page shows the inventory
   losses card only once a sale exists (no period picker there before that).

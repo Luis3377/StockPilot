@@ -22,7 +22,7 @@ Check **independently**, as a person would, that:
 1. the beta is still **private**;
 2. it now runs the **RC2 build**, still labelled **Beta**, with **no AI**;
 3. the records saved under the first beta are **still there, unchanged**;
-4. each defect from the first QA pass (SP-018 to SP-027) and the RC2 finds (SP-028 to SP-032) is
+4. each defect from the first QA pass (SP-018 to SP-027) and the RC2 finds (SP-028 to SP-033) is
    fixed, as described in `BUG_TRACKER.md`;
 5. what worked before still works;
 6. **production is unchanged**.
@@ -139,9 +139,9 @@ Use Chrome's device toolbar (F12 → the phone/tablet icon → Responsive) at th
 
 | # | Steps | Expected |
 | --- | --- | --- |
-| 4.1 | 320 px, Reseller: Overview, Inventory, Count Check (start card), Sales, Settings | No sideways scrolling; the **Beta** label is visible and not covered |
+| 4.1 | 320 px, Reseller: Overview, Inventory, Count Check (start card), Sales, Settings | No sideways scrolling; the **Beta** label is visible and not covered; on Count Check, "Everything", "A category" and "A location" each sit inside their own choice (at 320 px "A location" goes on a second row), no word running into the next (SP-033) |
 | 4.2 | 320 px: switch to **Small business** (header mode menu), same screens | No sideways scrolling; Beta visible; the menu says "Business"; a message says new items get a low-stock alert at 5 |
-| 4.3 | 360 px | The header shows the full name **StockPilot** |
+| 4.3 | 360 px | The header shows the full name **StockPilot**, not cut off, in all three modes (SP-033) |
 | 4.4 | 375 and 390 px, Max Bid with a saved plan; Sales → Payout reconciliation | No sideways scrolling |
 | 4.5 | Switch to **Collector** (sales tracking off). Overview | "Get started" talks about values, not sales |
 | 4.6 | Collector, Smart Insights | No "Sitting the longest", no "asking price", no "sales records"; suggested questions are about the collection |
