@@ -90,13 +90,14 @@ export function useNavItems(): NavItem[] {
 
 function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={cn('flex items-center gap-2.5', compact && 'min-w-0 gap-2')}>
+    <div className={cn('flex items-center', compact ? 'min-w-0 gap-1.5' : 'gap-2.5')}>
       <img src="./icon.svg" alt="" className="size-8 shrink-0 rounded-[9px]" />
       {/* On the narrowest phones the name gives way (still read out), so the Beta label and the
-          buttons fit without overlapping (SP-024). */}
-      <span className={cn('text-[17px] font-semibold tracking-tight text-ink', compact && 'truncate max-[359px]:sr-only')}>StockPilot</span>
+          buttons fit without overlapping (SP-024). From 360 px it fits whole, with room to spare
+          for wider fonts (GitHub's Linux runners draw it 18% wider than Inter). */}
+      <span className={cn('text-[17px] font-semibold tracking-tight text-ink', compact && 'truncate max-[399px]:text-base max-[359px]:sr-only')}>StockPilot</span>
       {CHANNEL === 'beta' && (
-        <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-text" data-testid="beta-badge">
+        <span className={cn('shrink-0 rounded-md bg-accent-soft py-0.5 text-xs font-semibold text-accent-text', compact ? 'px-1' : 'px-1.5')} data-testid="beta-badge">
           Beta
         </span>
       )}
@@ -137,8 +138,8 @@ export function ModeSwitcher({ compact = false }: { compact?: boolean }) {
         aria-expanded={open}
         data-testid="mode-switcher"
         className={cn(
-          'flex items-center gap-1.5 rounded-xl border border-line bg-surface text-sm font-medium text-ink hover:bg-surface-2',
-          compact ? 'h-9 min-w-0 px-2.5' : 'h-10 w-full justify-between px-3',
+          'flex items-center rounded-xl border border-line bg-surface text-sm font-medium text-ink hover:bg-surface-2',
+          compact ? 'h-9 min-w-0 gap-1 px-2' : 'h-10 w-full justify-between gap-1.5 px-3',
         )}
       >
         {compact ? (
@@ -383,9 +384,9 @@ export function Layout() {
           <StorageWarnings />
           <UpdateBanner />
           {/* Mobile top bar */}
-          <header className="flex h-14 items-center justify-between gap-2 border-b border-line bg-canvas/90 px-4 backdrop-blur lg:hidden">
+          <header className="flex h-14 items-center justify-between gap-1.5 border-b border-line bg-canvas/90 px-4 backdrop-blur lg:hidden">
             <Logo compact />
-            <div className="flex min-w-0 shrink-0 items-center gap-2">
+            <div className="flex min-w-0 shrink-0 items-center gap-1.5">
               <LearnLink compact />
               <ModeSwitcher compact />
             </div>

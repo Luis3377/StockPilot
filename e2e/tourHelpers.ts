@@ -112,6 +112,9 @@ export async function buttonsInside(page: Page) {
     expect(r!.x + r!.width).toBeLessThanOrEqual(vw.width + 0.5);
     expect(r!.y).toBeGreaterThanOrEqual(0);
     expect(r!.y + r!.height).toBeLessThanOrEqual(vw.height + 0.5);
+    // Its words fit inside it too: a box kept on screen can still let its text run out of it
+    // (a long "Next: …" title didn't wrap, SP-033).
+    expect(await b.evaluate((e) => e.scrollWidth - e.clientWidth), `text fits in "${await b.textContent()}"`).toBeLessThanOrEqual(1);
   }
 }
 

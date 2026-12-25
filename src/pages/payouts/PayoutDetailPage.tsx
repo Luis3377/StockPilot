@@ -133,7 +133,7 @@ export function PayoutDetailPage() {
           )}
           <div className="mt-3 flex flex-wrap gap-2">
             {p.difference !== null && toCents(p.difference) !== 0 && !p.acceptedDifference && (
-              <Button size="sm" onClick={() => setPending({ kind: 'payout' })} data-testid="accept-difference">
+              <Button size="sm" wrap onClick={() => setPending({ kind: 'payout' })} data-testid="accept-difference">
                 Accept the difference with a reason…
               </Button>
             )}

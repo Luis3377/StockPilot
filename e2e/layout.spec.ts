@@ -156,6 +156,11 @@ async function measure(page: Page) {
       beta: box(header.querySelector('[data-testid="beta-badge"]')),
       learn: box(header.querySelector('[data-tour="learn-link"]')),
       mode: box(header.querySelector('[data-testid="mode-switcher"]')),
+      // Buttons whose words run out of them (the page can be the right width while a label spills
+      // into its neighbour: "Everything" on Count Check at 320 px). Scroll areas are left out.
+      spilled: [...document.querySelectorAll<HTMLElement>('button')]
+        .filter((b) => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1 && !b.closest('[role="region"][tabindex]'))
+        .map((b) => `"${(b.textContent ?? '').trim().slice(0, 40)}" needs ${b.scrollWidth}px, has ${b.clientWidth}px`),
     };
   });
 }
@@ -182,6 +187,7 @@ test.describe('beta build on narrow phones (SP-024)', () => {
           const m = await measure(page);
           const where = `${width}px #/${screen}`;
           if (m.scroll > m.width) problems.push(`${where}: page is ${m.scroll}px wide`);
+          for (const b of m.spilled) problems.push(`${where}: text runs out of button ${b}`);
           if (screen !== '') continue; // the header is the same on every screen
           if (!m.beta) problems.push(`${where}: no Beta label`);
           // Below 360 px the name gives way to the icon and Beta label; from 360 px it's shown whole.
