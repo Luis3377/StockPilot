@@ -20,7 +20,7 @@ import { useConfirm } from '../ui/Confirm';
 import { useToast } from '../ui/Toast';
 import { cn } from '../ui/cn';
 import { plural, pluralWord } from '../domain/format';
-import { parseNumberInput } from '../domain/numbers';
+import { parseNumberInput, wholeNumberError } from '../domain/numbers';
 
 const REASONS = ['Miscounted before', 'Damaged', 'Lost', 'Stolen', 'Sold but not recorded', 'Found extra', 'Received but not recorded', 'Other'];
 
@@ -399,7 +399,7 @@ function CountRow({ item, counted, changedFrom, line, onChange, onKeep, money }:
     if (raw.trim() === '') return set(null);
     const n = parseNumberInput(raw);
     if (Number.isInteger(n) && n >= 0) set(n);
-    else setProblem('Enter a whole number, like 3.');
+    else setProblem(wholeNumberError(raw) ?? 'Use a whole number, like 3.');
   };
   return (
     <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5" data-testid="count-row">

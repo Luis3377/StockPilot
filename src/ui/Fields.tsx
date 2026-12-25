@@ -2,7 +2,7 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 import { Minus, Plus } from 'lucide-react';
 import { cn } from './cn';
 import { useRadioGroup } from './useRadioGroup';
-import { parseNumberInput } from '../domain/numbers';
+import { parseNumberInput, wholeNumberError } from '../domain/numbers';
 
 // Text is 16px on phones: iOS Safari zooms the whole page when a smaller field is tapped, and
 // stays zoomed (which looks like sideways scrolling). 15px from the sm breakpoint up.
@@ -195,20 +195,10 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
   // What was typed is kept as typed (no character is ever silently dropped: that turned -3 into 3,
   // 1.5 into 15 and 1e3 into 13), and the problem is said straight away.
   const typed = value.trim();
-  const problem =
-    typed === '' || typed === '-'
-      ? null
-      : !Number.isFinite(n)
-        ? 'Enter a number, like 3.'
-        : !Number.isInteger(n)
-          ? 'Use a whole number, like 3.'
-          : n < min
-            ? min === 0
-              ? 'Can’t be negative.'
-              : `Must be at least ${min}.`
-            : max !== undefined && n > max
-              ? `Can’t be more than ${max}.`
-              : null;
+  const problem = typed === '-' ? null : wholeNumberError(typed, min, max);
+  // A mistake in what's typed now comes first: a message from the last Save can be about an older
+  // value ("Quantity sold is required." for 1e3, or still showing after the text changed).
+  const shown = problem ?? error ?? undefined;
   const step = (d: number) => {
     const base = valid ? n : min;
     let next = base + d;
@@ -217,7 +207,7 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
     onChange(String(next));
   };
   return (
-    <Field label={label} hint={hint} error={error ?? problem ?? undefined} required={required} className={className}>
+    <Field label={label} hint={hint} error={shown} required={required} className={className}>
       {(id, describedBy) => (
         <div className="flex items-stretch">
           <button
@@ -235,9 +225,9 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
             autoComplete="off"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            aria-invalid={Boolean(error ?? problem)}
+            aria-invalid={Boolean(shown)}
             aria-describedby={describedBy}
-            className={cn(inputBase, borderFor(error ?? problem ?? undefined), 'tabular text-center')}
+            className={cn(inputBase, borderFor(shown), 'tabular text-center')}
             {...rest}
           />
           <button

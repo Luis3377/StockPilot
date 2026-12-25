@@ -1,7 +1,7 @@
 // Smaller observations from the post-deploy QA (2026-12-25). Each test failed before its fix.
 
-import { expect, test } from '@playwright/test';
-import { addItem, dismissWelcome, isMobile, nav, onboard } from './helpers';
+import { expect, test, type Locator } from '@playwright/test';
+import { addItem, cancelAndDiscard, dismissWelcome, isMobile, nav, onboard, openItem } from './helpers';
 
 test('Collector mode’s first screen doesn’t promote sales when sales tracking is off', async ({ page }) => {
   await onboard(page, 'Collector');
@@ -151,6 +151,13 @@ test('quantities and counts refuse unclear numbers and say why, instead of chang
   await expect(form).toContainText('Enter a number, like 3.');
   await form.getByRole('button', { name: 'Add item' }).click();
   await expect(form).toBeVisible();
+  // After Save it says the same thing, once (it changed to "Enter a whole number").
+  await expect(form.getByText('Enter a number, like 3.')).toHaveCount(1);
+  await expect(form).not.toContainText('Enter a whole number');
+  await expect(qty).toBeFocused();
+  await qty.fill('2.5');
+  await form.getByRole('button', { name: 'Add item' }).click();
+  await expect(form.getByText('Use a whole number, like 3.')).toHaveCount(1);
   await qty.fill('4');
   await form.getByLabel('Cost per item').fill('18');
   await form.getByRole('button', { name: 'Add item' }).click();
@@ -161,14 +168,15 @@ test('quantities and counts refuse unclear numbers and say why, instead of chang
   const count = page.getByLabel('Counted quantity for Hoodie');
   await count.fill('1e3');
   await count.press('Enter');
-  await expect(page.getByTestId('count-row')).toContainText('Enter a whole number, like 3.');
+  // The same words as every other quantity field (RC2 retest: 1e3 had two different messages).
+  await expect(page.getByTestId('count-row')).toContainText('Enter a number, like 3.');
   await expect(count).toHaveValue('1e3');
   await count.fill('1.5');
   await count.press('Enter');
-  await expect(page.getByTestId('count-row')).toContainText('Enter a whole number, like 3.');
+  await expect(page.getByTestId('count-row')).toContainText('Use a whole number, like 3.');
   await count.fill('3');
   await count.press('Enter');
-  await expect(page.getByTestId('count-row')).not.toContainText('Enter a whole number');
+  await expect(page.getByTestId('count-row')).not.toContainText('like 3.');
   await expect(count).toHaveValue('3');
 });
 
@@ -178,11 +186,11 @@ test('whole-number settings refuse fractions instead of rounding them', async ({
   const days = page.getByLabel('Slow-moving after');
   await days.fill('1.5');
   await days.blur();
-  await expect(page.locator('#alerts')).toContainText('Enter a whole number');
+  await expect(page.locator('#alerts')).toContainText('Use a whole number, like 3.');
   const low = page.getByLabel('Default low-stock alert for new items');
   await low.fill('2.5');
   await low.blur();
-  await expect(page.locator('#alerts').getByText('Enter a whole number')).toHaveCount(2);
+  await expect(page.locator('#alerts').getByText('Use a whole number, like 3.')).toHaveCount(2);
   await page.reload();
   await expect(page.getByLabel('Slow-moving after')).toHaveValue('60');
   await expect(page.getByLabel('Default low-stock alert for new items')).toHaveValue('5');
@@ -196,4 +204,52 @@ test('Insights for a collector who doesn’t sell: nothing about sales or asking
   await expect(main).toContainText('1 in-stock item has no market value yet.');
   await expect(main).not.toContainText(/asking price|without a sale|Sitting the longest|sales records/);
   await expect(main.getByText('Running low')).toBeVisible();
+});
+
+// RC2 retest follow-up: after Save, a typed "1e3" said "Quantity sold is required." (it isn't empty),
+// and in Add stock the message from the last Save stayed up while typing. Every quantity field now
+// says the same thing while typing and after Save.
+test('quantity fields say the same thing while typing and after Save: sale, add stock, adjust', async ({ page }) => {
+  await onboard(page, 'Reseller');
+  await addItem(page, { name: 'Lamp', quantity: 5, cost: '10' });
+
+  const expectSame = async (field: Locator, save: Locator) => {
+    const message = async () => {
+      const id = ((await field.getAttribute('aria-describedby')) ?? '').split(' ').find((i) => i.endsWith('-err'));
+      return id ? page.locator(`[id="${id}"]`).innerText() : null;
+    };
+    for (const [typed, says] of [['1e3', 'Enter a number, like 3.'], ['1.5', 'Use a whole number, like 3.'], ['-2', 'Must be at least 1.']] as const) {
+      await field.fill(typed);
+      await expect.poll(message).toBe(says);
+      await save.click();
+      await expect(field).toBeFocused();
+      await expect.poll(message).toBe(says);
+    }
+  };
+
+  await page.getByRole('button', { name: 'Record sale' }).first().click();
+  const sale = page.getByTestId('sale-form');
+  const select = sale.getByLabel('Item sold');
+  await select.selectOption((await select.locator('option', { hasText: 'Lamp' }).first().getAttribute('value'))!);
+  await sale.getByLabel('Sale price').fill('20');
+  await expectSame(sale.getByLabel('Quantity sold'), sale.getByRole('button', { name: 'Record sale' }));
+  await cancelAndDiscard(page, sale);
+
+  await openItem(page, 'Lamp');
+  await page.getByRole('button', { name: 'Add stock' }).click();
+  const stock = page.getByTestId('stock-dialog');
+  await expectSame(stock.getByLabel('How many are you adding?'), stock.getByRole('button', { name: 'Add stock' }));
+  // A good number clears the message at once.
+  await stock.getByLabel('How many are you adding?').fill('2');
+  await expect(stock.getByLabel('How many are you adding?')).toHaveAttribute('aria-invalid', 'false');
+  await cancelAndDiscard(page, stock);
+
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Adjust quantity' }).click();
+  const adjust = page.getByTestId('stock-dialog');
+  const have = adjust.getByLabel('Quantity you actually have');
+  await have.fill('1e3');
+  await adjust.getByRole('button', { name: 'Save quantity' }).click();
+  await expect(adjust.getByText('Enter a number, like 3.')).toHaveCount(1);
+  await expect(adjust).not.toContainText('is required');
 });

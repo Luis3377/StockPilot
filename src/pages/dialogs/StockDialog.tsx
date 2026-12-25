@@ -46,6 +46,12 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
 
   if (!item) return null;
 
+  // A field's message from the last Save goes once that field changes (it stayed up while typing).
+  const clearing = (setter: (v: string) => void, keys: string[]) => (v: string) => {
+    setter(v);
+    if (keys.some((k) => errors[k])) setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !keys.includes(k))));
+  };
+
   const n = parseNumberInput(qty);
   const c = parseMoneyInput(cost);
   const newAvg =
@@ -95,8 +101,8 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
       <form id="stock-form" onSubmit={submit} noValidate className="space-y-4">
         {mode === 'restock' ? (
           <>
-            <QuantityField label="How many are you adding?" min={1} value={qty} onChange={setQty} error={errors.restockQuantity} hint={`Currently ${item.quantity} on hand`} />
-            <MoneyField label="Cost per item for this batch" currency={currency} value={cost} onChange={setCost} error={errors.restockCost} />
+            <QuantityField label="How many are you adding?" min={1} value={qty} onChange={clearing(setQty, ['restockQuantity'])} error={errors.restockQuantity} hint={`Currently ${item.quantity} on hand`} />
+            <MoneyField label="Cost per item for this batch" currency={currency} value={cost} onChange={clearing(setCost, ['restockCost'])} error={errors.restockCost} />
             {newAvg !== null && Math.abs(newAvg - item.unitCost) > 0.00005 && (
               <p className="rounded-xl bg-surface-2 p-3 text-sm text-ink-2">
                 Your cost per item becomes the average of old and new stock: <strong className="text-ink">{money(newAvg)}</strong> (was {money(item.unitCost)}).
@@ -105,13 +111,13 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
           </>
         ) : (
           <>
-            <QuantityField label="Quantity you actually have" value={qty} onChange={setQty} error={errors.newQuantity} hint={`Recorded: ${item.quantity}`} />
+            <QuantityField label="Quantity you actually have" value={qty} onChange={clearing(setQty, ['newQuantity'])} error={errors.newQuantity} hint={`Recorded: ${item.quantity}`} />
             <SelectField label="Reason" value={reason} onChange={setReason}>
               {REASONS.map((r) => (
                 <option key={r}>{r}</option>
               ))}
             </SelectField>
-            <TextField label={reason === 'Other' ? 'Describe the reason' : 'Note (optional)'} value={note} onChange={setNote} error={errors.reason} required={reason === 'Other'} />
+            <TextField label={reason === 'Other' ? 'Describe the reason' : 'Note (optional)'} value={note} onChange={clearing(setNote, ['reason'])} error={errors.reason} required={reason === 'Other'} />
             <p className="text-xs text-muted">Adjustments are kept in the item’s history and in Count Check reports. Use “Record a sale” for items you sold.</p>
           </>
         )}
