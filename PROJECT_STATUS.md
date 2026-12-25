@@ -1,29 +1,39 @@
 # Project status
 
-_Last updated: 2026-12-24 (beta release candidate prepared, after the Dec 24 infrastructure handoff)_
+_Last updated: 2026-12-25 (first beta deploy approved by the owner; waiting for the run's approval)_
 
 ## Where things stand
 
-- **Beta release candidate: the tip of `claude/beta-rc-1`**, pushed 2026-12-24 with the owner's
-  OK. Every check ran on **`6d1e91b`**; every commit since changes only tests, the deploy
-  workflow's pre-upload check, or Markdown, so the app is byte-for-byte the one tested (check with
-  `git diff --name-only 6d1e91b claude/beta-rc-1`). GitHub CI passed on `8c3925b` (all 4 jobs).
-  Details: `docs/beta/RC1_READINESS_REPORT.md`. (A local tag `beta-rc-1` → `8c3925b` couldn't be
-  pushed: the session's Git proxy refuses tags.) It contains:
-  - the working branch `claude/funny-mccarthy-g5cp6t` @ `9140858` (= PR #16, open, not merged);
-  - `claude/beta-rc-prep` (pushed): the seven doc corrections from the Dec 24 handoff, the Cowork
-    setup handoff and placeholder page, the SP-016 fix (every beta build refuses paid AI), and
-    the SP-017 test fix (its first CI run caught a flaky check, see `BUG_TRACKER.md`);
-  - the version guard (`926da14`), merged with the above in `dbbd69c`. That merge is on
-    `claude/beta-rc-1`; the `claude/version-guard` branch on GitHub is still at `07a44ec`.
+- **First beta deploy in progress.** The owner gave the "go" (2026-12-25) for
+  **`d91e75b71e827c4a3cc88fdb811866c1baa4f486`** (`claude/beta-rc-1`), private Cloudflare beta only.
+  All checks were rerun on that exact commit (`QA_RESULTS.md`, 2026-12-25), then the branch
+  **`beta`** was created at it and pushed. Run **51729293899** ("Deploy beta (Cloudflare Pages)"):
+  build job passed; the deploy job is **waiting for the owner's approval** on the `beta`
+  environment (reviewer Luis3377). Nothing uploaded to Cloudflare yet.
+  https://github.com/Luis3377/StockPilot/actions/runs/51729293899
+- **Infrastructure: done 2026-12-24** by Claude Cowork and the owner
+  (`docs/beta/COWORK_INFRA_HANDOFF.md`, findings folded into `docs/DEPLOYMENT.md`): production gate
+  on `github-pages`; Zero Trust Free (team `stockpilot-beta`, One-time PIN); Pages project
+  `stockpilot-beta` (production branch `main`) holding only the placeholder; Access on the main
+  and every preview address (two applications, one shared policy with only the owner's email),
+  verified signed out; Pages-only API token (expires **2027-03-24**); GitHub `beta` environment
+  with reviewer, `beta`-only branch rule and both secrets. Rechecked by Claude 2026-12-25: signed
+  out, the main address, `/version.json` and a made-up preview address all `302` to the sign-in.
+- **The deployed commit** `d91e75b` contains: the working branch `claude/funny-mccarthy-g5cp6t`
+  @ `9140858` (= PR #16, open, not merged); `claude/beta-rc-prep` (doc corrections, Cowork
+  handoff, placeholder, SP-016 fix, SP-017 test fix); the version guard (`926da14`, merged in
+  `dbbd69c`; the `claude/version-guard` branch on GitHub is still `07a44ec`). Its app code is
+  identical to `6d1e91b`.
+- **Branches on GitHub:** `beta` = `d91e75b` (deploys only after approval). `claude/beta-rc-1`:
+  `d91e75b` on GitHub; locally it has one more, docs-only commit (Cowork's findings, the
+  post-deploy test handoff), not pushed yet: the owner is asked first.
 - **Default branch** `claude/stockpilot-prototype` @ `281d57b` (Oct 28) is what's live on GitHub
-  Pages. Untouched. There is no `beta` branch.
-- **Health on the candidate** (`QA_RESULTS.md`, 2026-12-24): unit 467/467, worker 88/88, full
-  browser suite **399 passed, 0 failed, 0 flaky**, upgrade check passed, version-guard check
-  14/14, beta build OK and paid-AI refusal 10/10; GitHub CI green on `8c3925b`. SP-017 (a test
-  timing problem, not an app defect) fixed and stress-tested 20/20.
-- **Nothing merged, deployed, published or sent.** Only the two branches above were pushed, on
-  the owner's OK; that ran CI only. No account settings changed, no credentials created.
+  Pages. Untouched (one deployment, Oct 28).
+- **Health on `d91e75b`:** unit 467/467, worker 88/88, browser suite **399 passed, 0 failed,
+  0 flaky**, upgrade check passed, version-guard check 14/14, beta build OK, paid-AI refusal 10/10,
+  GitHub CI 4/4. No open S1/S2.
+- Not done, by the owner's limits: no merges, no production change, no paid AI, scanner Worker
+  untouched, no testers invited, no forms published, no expenses.
 
 ## Phase plan
 
@@ -31,23 +41,22 @@ _Last updated: 2026-12-24 (beta release candidate prepared, after the Dec 24 inf
 | --- | --- | --- |
 | 1–9 | Docs, tutorial verification, audit, fixes, polish, data/perf/privacy, integration plan, beta prep, roadmap | Done (session log below) |
 | 10 | Owner decisions of 2026-12-20: #16, deploy gate, beta tools, version guard, beta package | Done for everything Claude can do |
-| 11 | Owner decisions of 2026-12-24: Cloudflare beta with the version guard, AI off, $0, production and scanner Worker untouched | **Release candidate ready**; infrastructure setup next (Cowork + owner) |
+| 11 | Owner decisions of 2026-12-24: Cloudflare beta with the version guard, AI off, $0, production and scanner Worker untouched | Release candidate done; infrastructure done (Cowork + owner) |
+| 12 | First beta deploy (owner's "go", 2026-12-25) | **Waiting for the owner's approval of run 51729293899** |
 
 ## Next step
 
-1. **Owner + Cowork:** the infrastructure setup in `docs/beta/COWORK_INFRA_HANDOFF.md`, in its
-   order: production gate → Zero Trust Free (owner's payment details) + one-time PIN → Pages
-   project with the placeholder → Access on the main and preview addresses, checked in a private
-   window → API token (owner) → GitHub `beta` environment with reviewer and secrets (owner pastes).
-   Cowork's report comes back to a Claude Code session.
-2. **Owner:** say **"go"** for the first deploy (the candidate branches are already pushed).
-3. **Claude, after "go":** rerun the checks on the approved commit, have the `beta` environment
-   confirmed in the browser, create and push `beta`; the owner approves the run in Actions;
-   private-window checks again (`docs/RELEASE_CHECKLIST.md` A14–A15).
-4. **Owner:** test the beta (checklist part B), then invite testers.
+1. **Owner:** approve the run: the link above → **Review deployments** → `beta` → **Approve and
+   deploy**.
+2. **Claude:** watch the deploy to completion; signed-out checks on the main address, the new
+   deployment's preview address and `/version.json`; record the results (`QA_RESULTS.md`,
+   checklist A14–A15).
+3. **Owner + Cowork:** the independent test pass in `docs/beta/COWORK_POSTDEPLOY_TEST_HANDOFF.md`
+   (signed-in checks: Beta label, build `d91e75b`, no AI, main paths, production unchanged).
+4. **Owner:** checklist part B (own use, iPhone, feedback form), then the "go" to invite.
 
-If a session resumes before any owner action: work from `claude/beta-rc-1`. Nothing is blocked on
-Claude.
+If the deploy stops at "Check the beta project": a secret value is probably wrong; the owner
+re-enters it in the `beta` environment and re-runs the job. Never print the values.
 
 ## Owner decisions (2026-12-24)
 
@@ -86,13 +95,17 @@ the owner's explicit approval.
 Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
 `docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:
 
-1. **"Go" for the first beta deploy**, after the infrastructure setup passes its checks.
-2. **The existing scanner Worker** is live and enabled with its AI key (left untouched by your
+1. **Approve the deploy run** (link above). The "go" itself was given 2026-12-25.
+2. **Push the docs-only commit** on `claude/beta-rc-1` (Cowork's findings, post-deploy test
+   handoff). Not pushed until you say so.
+3. **Turn on two-factor sign-in for Cloudflare** (Cowork saw it off on 2026-12-24). Recommended.
+4. **Renew the Cloudflare token before 2027-03-24** (`docs/DEPLOYMENT.md`, section 3 step 4).
+5. **The existing scanner Worker** is live and enabled with its AI key (left untouched by your
    decision). The beta never calls it. Do you want it switched off (`SCANNER_ENABLED=false`) for
    the beta period? Only you can change it; it's not needed for the beta.
-3. Optional: a PR for `claude/beta-rc-1` on top of #16, so it's visible in the stack (only if
+6. Optional: a PR for `claude/beta-rc-1` on top of #16, so it's visible in the stack (only if
    you ask for one).
-4. Later: authorization for the top-down merges and the production deploy
+7. Later: authorization for the top-down merges and the production deploy
    (`docs/INTEGRATION_PLAN.md`, `docs/RELEASE_CHECKLIST.md` part D).
 
 **Important for any release:** never roll back the live site to the Oct 28 version once users
@@ -104,6 +117,18 @@ version guard, it can't open them at all).
 _None._
 
 ## Session log
+
+### Session 1 (first beta deploy) — 2026-12-25
+- Cowork finished the infrastructure on 2026-12-24 (its report is in `QA_RESULTS.md`). The owner
+  gave the "go" for `d91e75b`.
+- Reran every check on that exact commit: all passed (399/0/0 browser suite). Confirmed the
+  Cloudflare API field names behind the workflow's pre-upload check, the signed-out redirects, and
+  that no `beta` branch existed. Pushed `beta` at `d91e75b`; the build job passed and the deploy
+  waits on the `beta` environment (reviewer Luis3377; confirmed read-only from the run's pending
+  deployment).
+- Folded Cowork's findings into the docs (Restrict previews; production branch shown; one shared
+  Access policy; team and sign-in page names; charges above free limits; token expiry) and wrote
+  `docs/beta/COWORK_POSTDEPLOY_TEST_HANDOFF.md`. Docs commit kept local until the owner OKs a push.
 
 ### Session 1 (Dec 24 handoff) — 2026-12-24
 - Started from Cowork's read-only infrastructure handoff; rechecked only the Git facts it states

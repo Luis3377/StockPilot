@@ -1,9 +1,10 @@
 # Deployment: production gate and the private beta site
 
-_For the owner. Status (2026-12-24): prepared, **nothing applied or deployed**. Corrected from
-the read-only infrastructure check of 2026-12-24. The browser steps are written out for Claude
-Cowork in `docs/beta/COWORK_INFRA_HANDOFF.md`. Claude never deploys, merges, spends money,
-creates credentials or contacts testers without your explicit go-ahead._
+_For the owner. Status (2026-12-25): the one-time setup (sections 1 and 3) was **done on
+2026-12-24** by Claude Cowork and you (`docs/beta/COWORK_INFRA_HANDOFF.md`; findings below are
+folded in). You gave the "go" for the first beta deploy of `d91e75b` on 2026-12-25 (section 4).
+Production is untouched. Claude never deploys, merges, spends money, creates credentials or
+contacts testers without your explicit go-ahead._
 
 ## Decisions (2026-12-24)
 
@@ -29,14 +30,14 @@ approval; Cowork can do the clicking around it (see the Cowork handoff).
 | 7 | Feedback form (script provided, `docs/beta/FEEDBACK_FORM.md`) and its tester link for `BETA_FEEDBACK_URL`. Can follow later | Google Forms, GitHub → Variables | you | 5 min | $0 |
 | 8 | Say **"go"** for the first beta deploy, then, after your own test, for inviting testers | here | **you** | — | — |
 
-The Cloudflare account already exists (Workers Free, no payment method on file, no Pages
-projects, no API tokens, Zero Trust never set up), so there's no account to create.
+**Done on 2026-12-24:** items 1–6 (Cowork's report). Open: item 7 (feedback form; the script is
+saved in your Google account, not run yet). Item 8: "go" for the first deploy given 2026-12-25;
+inviting testers still needs your separate "go".
 
-**If you'd rather not add payment details to Zero Trust:** there's no supported way to put the
-main `*.pages.dev` address behind a sign-in without Cloudflare Access, and Access is part of Zero
-Trust. Pages' own "Enable access policy" setting creates Access applications too, so it isn't a
-way around it. Stop at step 2 and decide. Any other host would be a new decision: the costs table
-below shows why the alternatives aren't free.
+**Account state since 2026-12-24:** Workers Free and Zero Trust Free ("Teams Free Base"), with a
+payment method on file. Cloudflare requires it for Zero Trust even on the Free plan, and the
+signup **authorizes charges for usage above the free limits**. The free limit that matters here
+is **50 users**: keep the beta well under it (5–10 testers plus you). No paid plan was started.
 
 ## 1. Production deploy gate (approved; you apply it)
 
@@ -45,8 +46,9 @@ Every push to the default branch `claude/stockpilot-prototype` deploys to GitHub
 `github-pages` environment, so a required reviewer there makes every deploy **wait for your
 approval**: merging and going live become two separate decisions.
 
-**Already in place (checked 2026-12-24):** `github-pages` only accepts deploys from
-`claude/stockpilot-prototype`. **Missing:** the required reviewer.
+**Done 2026-12-24:** required reviewer **Luis3377**, prevent self-review off, admin bypass
+**off** (your choice), deployments only from `claude/stockpilot-prototype`. The steps below are
+kept for reference.
 
 **In the browser (recommended):**
 1. GitHub → **Luis3377/StockPilot → Settings → Environments → `github-pages`**.
@@ -126,11 +128,12 @@ The order matters: **the sign-in must protect both the main and the preview addr
 checked, before StockPilot is ever uploaded.** Until then the project holds only a placeholder page.
 
 1. **Zero Trust Free** (Cloudflare dashboard → **Zero Trust**):
-   - Choose a **team name**. Testers see it in the sign-in address
-     (`<team-name>.cloudflareaccess.com`), so use something neutral such as `stockpilot-beta`, not
-     a personal name.
-   - Choose the **Free** plan and enter payment details (required by Cloudflare even on Free; you
-     won't be charged).
+   - **Team name:** signup assigns a random one; change it in Zero Trust → **Settings**. Testers
+     see it in the sign-in address (`<team-name>.cloudflareaccess.com`), so use something neutral.
+     It's **`stockpilot-beta`**. The name shown *on* the sign-in page is a separate setting:
+     **Reusable components → Custom pages → Access login page** (it's "StockPilot Beta").
+   - Choose the **Free** plan and enter payment details (required by Cloudflare even on Free; the
+     signup authorizes charges only for usage above the free limits, e.g. more than 50 users).
    - **Add One-time PIN:** Zero Trust → **Integrations → Identity providers → Add new identity
      provider → One-time PIN**. New organizations only have Cloudflare-account sign-in, so without
      this, testers can't sign in.
@@ -141,27 +144,32 @@ checked, before StockPilot is ever uploaded.** Until then the project holds only
    - **Check:** the project's address is exactly `stockpilot-beta.pages.dev`. If Cloudflare added a
      suffix because the name is taken, stop: the workflow and docs use that name.
    - Production branch: the workflow uploads with `--branch main`, so the project's production
-     branch must be `main`. Cloudflare doesn't show or change it in the dashboard for Direct Upload
-     projects, so the deploy workflow reads it (and the address) from the project and **stops
-     before uploading** if either is different. If that ever happens, see "If the production
-     branch isn't `main`" in section 4.
+     branch must be `main`. The dashboard shows it under **Settings → General** (it's `main`,
+     checked 2026-12-24). The deploy workflow also reads it (and the address) from the project and
+     **stops before uploading** if either is different; see "If the production branch isn't
+     `main`" in section 4.
 3. **Access on the main and preview addresses** (Cloudflare's documented flow:
    https://developers.cloudflare.com/pages/platform/known-issues/#enable-access-on-your-pagesdev-domain):
-   1. Pages project → **Settings** → **Enable access policy**. This protects preview addresses
+   1. Pages project → **Settings → General → Preview access → Restrict previews** (older
+      dashboards called it "Enable access policy"). This protects preview addresses
       (`*.stockpilot-beta.pages.dev`) only.
    2. Select **Manage** on the Access policy it created → under **Access → Applications** select the
       project → **Configure**.
    3. Under **Public hostname**, delete the wildcard (`*`) from the **Subdomain** field and
       **Save**. If it reports an error, change the **Application name** (e.g. add "main"). This
       application now protects `stockpilot-beta.pages.dev`.
-   4. Back in the Pages project → **Settings** → **General**, select **Enable access policy**
-      again, to re-protect the preview addresses.
+   4. Back in the Pages project → **Settings → General**, select **Restrict previews** again, to
+      re-protect the preview addresses.
    5. **Check:** Zero Trust → Access → Applications lists **two** applications: one for
       `stockpilot-beta.pages.dev` and one for `*.stockpilot-beta.pages.dev`.
-   6. **Policies of both applications:** Action **Allow**, Include **Emails** = **only your
-      address** for now (add testers' addresses just before you invite them). Remove anything
-      broader (e.g. "everyone", a whole email domain). Login methods include **One-time PIN**.
-      Session duration: **1 month**, so testers aren't asked for a code every day.
+   6. **The policy:** both applications use **one reusable policy**, "Cloudflare Pages Preview
+      URLs" (Zero Trust → **Access controls → Policies**). Cloudflare created it with only the
+      account owner's email, so it needed no edit. Action **Allow**, Include **Emails** = **only
+      your address** for now; testers' addresses are added **once, there**, just before you invite
+      them. Never add anything broader (e.g. "everyone", a whole email domain): deleting or
+      loosening this policy opens **both** addresses. Each application: login method **One-time
+      PIN** only, instant sign-in on; session duration **1 month**, so testers aren't asked for a
+      code every day.
    7. **Check in a private window, before anything else is uploaded:**
       - `https://stockpilot-beta.pages.dev` shows the Cloudflare sign-in page, not the placeholder;
       - a preview address (the placeholder deployment's own `https://<id>.stockpilot-beta.pages.dev`
@@ -174,6 +182,9 @@ checked, before StockPilot is ever uploaded.** Until then the project holds only
    only. Optional: an expiry date after the beta. Copy the token once, straight into step 5. Never
    paste it into chat, a file or an issue. Note the **Account ID** (Workers & Pages overview,
    right-hand side).
+   - **The token made on 2026-12-24 expires on 2027-03-24.** Deploys after that fail at the
+     workflow's check step. To renew: create a new token the same way, replace the
+     `CLOUDFLARE_API_TOKEN` secret in the `beta` environment, then delete the old token.
 5. **GitHub `beta` environment** (before any `beta` branch exists: GitHub creates a missing
    environment by itself, **without** a reviewer): Settings → Environments → **New environment** →
    `beta`:
@@ -193,6 +204,8 @@ Deploys run from GitHub (`.github/workflows/deploy-beta.yml`) and never touch pr
 2. Claude confirms that the `beta` environment exists with its reviewer and both secret names,
    without ever reading the values. Claude's session can't read environment settings through
    GitHub's API, so you (or Cowork) confirm them in the browser: Settings → Environments → `beta`.
+   Once the run is waiting, the run's pending deployment also shows the environment and its
+   reviewer.
 3. With your OK, Claude creates the branch **`beta`** from the approved commit and pushes it.
 4. The workflow's first job builds and checks the beta (Beta label, feedback link, **AI refused at
    build time**). The second job **waits for your approval** (Actions → the run → **Review

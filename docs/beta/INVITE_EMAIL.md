@@ -2,8 +2,10 @@
 
 _For the owner. Send it yourself, from your own email, once the beta site is up and you've tested
 it (`docs/RELEASE_CHECKLIST.md`, part A). Replace everything in [brackets]. Before sending, add
-each tester's email to the Cloudflare Access allow list (`docs/DEPLOYMENT.md`, section 3, step 3.6: the policies of **both** Access applications, the main address and the previews), or the
-sign-in code won't arrive._
+each tester's email to the Cloudflare Access allow list, or the sign-in code won't arrive: the
+reusable policy "Cloudflare Pages Preview URLs" in Zero Trust → Access controls → Policies, which
+covers both the main address and the previews (`docs/DEPLOYMENT.md`, section 3, step 3.6). Keep the
+total under 50 people (the free limit)._
 
 Send one email per tester (or BCC), so testers don't see each other's addresses.
 

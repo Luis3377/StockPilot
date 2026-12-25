@@ -5,6 +5,42 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-25 — First beta deploy: checks on the approved commit `d91e75b`
+
+Luis gave the "go" for `d91e75b71e827c4a3cc88fdb811866c1baa4f486` (`claude/beta-rc-1`), private
+Cloudflare beta only. Everything below ran on that exact commit, in a clean detached checkout.
+
+| Check | Result |
+| --- | --- |
+| Commit and history | `origin/claude/beta-rc-1` = the approved commit; production `281d57b` is an ancestor; app code identical to the fully tested `6d1e91b` (only tests, the deploy workflow's pre-check and Markdown differ); GitHub CI on it: 4/4 passed |
+| `npm run check` | **467/467**, build OK |
+| `npm run test:worker` | **88/88** |
+| Full browser suite (`CI=1`, desktop + iPhone 13) | **399 passed, 0 failed, 0 flaky**, 11 skipped (17.6 min) |
+| `scripts/upgrade-check/run.sh` | **Passed: no differences** |
+| `scripts/version-guard-check/run.sh` | **Passed, 14/14** |
+| `npm run build:beta` with `VITE_FEEDBACK_URL` empty (as in the workflow today) | Exit 0; `version.json` build `d91e75b-…`; no AI address in the output; 51 files, 1.5 MB |
+| `scripts/beta-ai-guard-check/run.sh` | **Passed, 10/10** refusals |
+| Cloudflare API field names used by the workflow's pre-upload check | Cloudflare's API reference shows `subdomain` as the full host (`"helloworld.pages.dev"`) and `production_branch`: matches the check |
+| Signed-out requests from this session (`curl -A stockpilot-check`) | `https://stockpilot-beta.pages.dev/`, `/version.json` and `https://check-123.stockpilot-beta.pages.dev/`: all **`302`** to `stockpilot-beta.cloudflareaccess.com/cdn-cgi/access/login/…` |
+| GitHub, read-only | No `beta` branch; `beta` environment: 0 deployments; `github-pages`: 1 deployment (`281d57b`, Oct 28); the beta workflow had never run. The environment's settings can't be read by this session's GitHub access: Cowork verified them in the browser on 2026-12-24 (reviewer Luis3377, admin bypass off, branch `beta` only, both secret names) |
+
+**Deploy:** `beta` pushed at `d91e75b` (2026-12-25). Run 51729293899: build job passed
+(typecheck, 467 unit tests, `build:beta`, AI-off check; built `version.json`
+`"build":"d91e75b-…"`); the deploy job waits on the `beta` environment, reviewer **Luis3377**
+(read from the run's pending deployment). Upload and post-deploy checks: pending the owner's
+approval.
+
+**Infrastructure (Cowork + Luis, 2026-12-24), from Cowork's report:** production gate on
+`github-pages` (reviewer Luis3377, admin bypass off, branch list unchanged); Zero Trust Free, team
+`stockpilot-beta`, One-time PIN, no charge; Pages project `stockpilot-beta` (Direct Upload,
+production branch `main`) with only the placeholder, byte-identical to the handoff's; two Access
+applications (`stockpilot-beta.pages.dev`, `*.stockpilot-beta.pages.dev`) sharing one reusable
+policy with one email, One-time PIN only, instant sign-in, 1-month sessions; signed out, main,
+preview, a made-up address, `/index.html`, `main.` and `/version.json` all showed the sign-in;
+after sign-in, the placeholder; token Pages-Edit-only for this account, expiring 2027-03-24;
+`beta` environment with reviewer, `beta`-only branch rule and both secret names. The scanner
+Worker was not opened or changed.
+
 ## 2026-12-24 — Beta release candidate `claude/beta-rc-1` @ `6d1e91b`
 
 Every check named in the Dec 24 infrastructure handoff, run on the exact candidate commit

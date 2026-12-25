@@ -47,8 +47,9 @@ approval; never create or push `beta` without the owner's explicit "go".
   Irreversible per browser. The owner decided (2026-12-24) that it ships in the beta.
 - **Beta release candidate (newest line):** `claude/beta-rc-1` = working branch +
   `claude/beta-rc-prep` (doc corrections, SP-016) + `claude/version-guard`. Continue from it.
-  Both were pushed on 2026-12-24 with the owner's OK; the candidate is commit `8c3925b`. The
-  beta deploys from the approved RC commit after the owner's "go".
+  Both were pushed on 2026-12-24 with the owner's OK. The owner approved `d91e75b` for the first
+  beta deploy (2026-12-25); the branch `beta` points at it. Later beta deploys also need the
+  owner's "go" for a named commit, then their approval of the run.
 - **Never run `npm run deploy:preview` in `worker/`:** it overwrites the live scanner Worker.
 - The 15 open PRs (#1–#15) are a **linear stack**: each PR's base is the previous PR's branch,
   and #1's base is the default branch. See `docs/INTEGRATION_PLAN.md` for how they'll be merged.

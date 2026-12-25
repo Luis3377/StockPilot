@@ -3,11 +3,11 @@
 _For the owner and Claude. Work through it top to bottom: each part has to be complete before the
 next one starts. **Owner** items need your login, payment details, a credential or your decision;
 **Claude** items are done in a session and recorded in `QA_RESULTS.md`; **Cowork** items are browser
-steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 2026-12-24._
+steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 2026-12-25._
 
 ## A. Before you test the beta yourself
 
-**Release candidate (Claude, local, nothing pushed)**
+**Release candidate (Claude)**
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
@@ -23,18 +23,18 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
-| A8 | Production gate: required reviewer on `github-pages` (branch restriction already in place) | Owner approves; Cowork can click | Open |
-| A9 | Zero Trust Free set up (payment details required, $0), neutral team name, **One-time PIN** added | Owner | Open |
-| A10 | Pages project `stockpilot-beta` created with the **placeholder page** only; address exactly `stockpilot-beta.pages.dev` (its production branch, which the dashboard doesn't show, is checked by the deploy workflow before uploading) | Cowork, with your OK | Open |
-| A11 | **Check the gate on the placeholder, before the first real deploy:** Access applications for the main address and `*.stockpilot-beta.pages.dev`, only your email allowed; in a private window, the main address **and** a preview address show the Cloudflare sign-in; your code then shows the placeholder | Cowork + Owner (receives the code) | Open |
-| A12 | API token limited to Cloudflare Pages: Edit, your account only | Owner (credential) | Open |
-| A13 | GitHub `beta` environment: you as required reviewer, `beta` branch only, both Cloudflare secrets. Exists **before** any `beta` branch is pushed | Cowork creates; Owner pastes secrets | Open |
+| A8 | Production gate: required reviewer on `github-pages` (branch restriction already in place) | Owner approves; Cowork can click | Done 2026-12-24: reviewer Luis3377, admin bypass off, branch list unchanged |
+| A9 | Zero Trust Free set up (payment details required, $0), neutral team name, **One-time PIN** added | Owner | Done 2026-12-24: Free plan, team `stockpilot-beta`, One-time PIN, no charge |
+| A10 | Pages project `stockpilot-beta` created with the **placeholder page** only; address exactly `stockpilot-beta.pages.dev`; production branch `main` (Settings → General; the deploy workflow checks it too) | Cowork, with your OK | Done 2026-12-24: Direct Upload, production branch `main`, placeholder byte-identical |
+| A11 | **Check the gate on the placeholder, before the first real deploy:** Access applications for the main address and `*.stockpilot-beta.pages.dev`, only your email allowed; in a private window, the main address **and** a preview address show the Cloudflare sign-in; your code then shows the placeholder | Cowork + Owner (receives the code) | Done 2026-12-24: 2 applications, one shared policy (your email only); signed out, main, preview, a made-up address, `/index.html`, `main.` and `/version.json` all showed the sign-in; after sign-in, the placeholder. Rechecked by Claude 2026-12-25 (`302` to the sign-in) |
+| A12 | API token limited to Cloudflare Pages: Edit, your account only | Owner (credential) | Done 2026-12-24: expires **2027-03-24** |
+| A13 | GitHub `beta` environment: you as required reviewer, `beta` branch only, both Cloudflare secrets. Exists **before** any `beta` branch is pushed | Cowork creates; Owner pastes secrets | Done 2026-12-24: reviewer Luis3377, admin bypass off, branch `beta` only, both secret names; no repository secrets |
 
 **First deploy**
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
-| A14 | Your **"go"**. Claude reruns the checks on the approved commit, confirms (with you or Cowork, in the browser) the environment, reviewer and secret names, then creates and pushes `beta`; you approve the run in GitHub Actions | Owner → Claude | Open |
+| A14 | Your **"go"**. Claude reruns the checks on the approved commit, confirms (with you or Cowork, in the browser) the environment, reviewer and secret names, then creates and pushes `beta`; you approve the run in GitHub Actions | Owner → Claude | In progress: "go" for `d91e75b` on 2026-12-25; every check rerun and passed; `beta` pushed at `d91e75b`; run 51729293899 waiting for your approval |
 | A15 | After the deploy: in a private window the main and a preview address still show the sign-in; after signing in, the main address shows StockPilot (not the placeholder) with the **Beta** badge and no AI scanner | Owner | Open |
 
 ## B. Go / no-go before inviting testers
@@ -47,7 +47,7 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | B4 | Claude sets `BETA_FEEDBACK_URL` (repo variable, with your OK) and redeploys; **Settings → Feedback & problems → Send feedback** opens the form | Owner → Claude | Open |
 | B5 | Placeholders filled in the tester guide and invitation (`docs/beta/INVITE_EMAIL.md`): beta address, your reply email | Owner | Open |
 | B6 | No open S1 or S2 in `BUG_TRACKER.md` | Claude | Done (none open) |
-| B7 | Testers' emails added to the policies of **both** Access applications (main address and previews), and nothing broader | Owner (or Cowork, with the list you give it) | Open |
+| B7 | Testers' emails added **once** to the reusable Access policy "Cloudflare Pages Preview URLs" (Zero Trust → Access controls → Policies), which both applications (main address and previews) use; nothing broader; stay under the 50-user free limit | Owner (or Cowork, with the list you give it) | Open |
 | B8 | **Your "go" to invite.** You send the invitations yourself; Claude never contacts testers | Owner | Open |
 
 ## C. During the beta

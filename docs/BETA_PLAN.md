@@ -24,7 +24,7 @@ least three on iPhone, three on Android or desktop Chrome. Prefer people who'll 
 
 | # | Item | Owner | Status |
 | --- | --- | --- | --- |
-| 1 | Hosting decided and set up: separate beta site on Cloudflare Pages behind Access (`DEPLOYMENT.md`) | Owner | Decided; setup open ("What needs you" items 1–6; browser steps in `docs/beta/COWORK_INFRA_HANDOFF.md`) |
+| 1 | Hosting decided and set up: separate beta site on Cloudflare Pages behind Access (`DEPLOYMENT.md`) | Owner | Done: set up 2026-12-24 by Cowork and the owner (`docs/beta/COWORK_INFRA_HANDOFF.md`); first deploy approved 2026-12-25 |
 | 2 | Full e2e suite green on the release branch, both projects | Claude | Done: suite #5 + SP-015 rerun (see `QA_RESULTS.md`); rerun on the commit that ships |
 | 3 | Upgrade test: data from the Oct 28 version opens unchanged | Claude | Done: `scripts/upgrade-check/run.sh` passed (rerun on the final branch) |
 | 4 | Dev-dependency advisories patched (SP-004) | Claude | Done: `npm audit` 0 in app and worker |

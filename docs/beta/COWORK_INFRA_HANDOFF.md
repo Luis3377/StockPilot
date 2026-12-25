@@ -1,5 +1,10 @@
 # StockPilot beta: infrastructure setup handoff for Claude Cowork
 
+> **Completed on 2026-12-24** by Claude Cowork and Luis; every check passed. The report and the
+> verified settings are in `PROJECT_STATUS.md` and `QA_RESULTS.md` (2026-12-25). The steps below
+> are corrected with what Cowork found while doing them (marked "Found 2026-12-24"); keep them for
+> rebuilding the setup or adding a second beta site.
+
 _Written 2026-12-24 by Claude Code, after Cowork's read-only investigation of the same day.
 For Claude Cowork, working in Luis's browser, and for Luis. Don't repeat that investigation:
 recheck only what a step depends on._
@@ -81,11 +86,15 @@ the placeholder before any credential exists that could upload anything.
 ### Phase 2. Zero Trust Free and the one-time PIN
 
 1. [COWORK] Cloudflare dashboard → **Zero Trust**.
-2. [LUIS-OK] [COWORK] Team name: suggest **`stockpilot-beta`** (testers will see
+2. [LUIS-OK] [COWORK] Team name (Found 2026-12-24: signup assigns a random name; change it in
+   Zero Trust → **Settings**. The name shown on the sign-in page is separate: **Reusable
+   components → Custom pages → Access login page**, set to "StockPilot Beta"): suggest
+   **`stockpilot-beta`** (testers will see
    `<team-name>.cloudflareaccess.com` in the sign-in address, so no personal name). If it's taken,
    ask Luis for another neutral name.
 3. [COWORK] Choose the **Free** plan. [CHECK] The screen shows **$0** / Free, up to 50 users.
-4. [LUIS-PAY] Cloudflare requires payment details even on the Free plan (it doesn't charge). Hand
+4. [LUIS-PAY] Cloudflare requires payment details even on the Free plan (Found 2026-12-24: the
+   signup authorizes charges for usage above the free limits; the free limit is 50 users). Hand
    over to Luis to enter them. If anything shows a non-zero charge, [STOP].
 5. [COWORK] Zero Trust → **Integrations → Identity providers** → **Add new identity provider** →
    **One-time PIN**. (New organizations only have Cloudflare-account sign-in; without the PIN,
@@ -100,10 +109,9 @@ the placeholder before any credential exists that could upload anything.
    → **Deploy**.
 3. [CHECK] The project's address is exactly **`stockpilot-beta.pages.dev`**. If Cloudflare added a
    suffix (name taken), [STOP]: the deploy workflow and docs use that exact name.
-4. Production branch: Cloudflare doesn't show it for Direct Upload projects, so don't look for a
-   setting. If the dashboard happens to show one for the placeholder deployment (e.g. a `main`
-   label next to it under **Production**), note it in the report. The deploy workflow reads it
-   before uploading and stops if it isn't `main`.
+4. [CHECK] Production branch (Found 2026-12-24: the dashboard does show it for Direct Upload
+   projects, under **Settings → General**): it must be **`main`**. The deploy workflow also reads it
+   before uploading and stops if it isn't.
 5. Note the placeholder deployment's own preview address from the **Deployments** list
    (`https://<id>.stockpilot-beta.pages.dev`). You'll test it in Phase 4.
 
@@ -116,18 +124,22 @@ This is Cloudflare's documented flow
 (https://developers.cloudflare.com/pages/platform/known-issues/#enable-access-on-your-pagesdev-domain).
 On its own, the Pages setting protects **only preview addresses**: steps 3–4 add the main address.
 
-1. [COWORK] Pages project **`stockpilot-beta`** → **Settings** → **Enable access policy**.
+1. [COWORK] Pages project **`stockpilot-beta`** → **Settings → General → Preview access →
+   Restrict previews** (Found 2026-12-24: the new name of "Enable access policy").
 2. [COWORK] Select **Manage** on the Access policy it created. In Zero Trust → **Access**
    (newer menus: **Access controls**) → **Applications**, select the project's application →
    **Configure**.
 3. [COWORK] Under **Public hostname**, delete the wildcard **`*`** from the **Subdomain** field →
    **Save**. If saving fails, change the **Application name** (e.g. `stockpilot-beta main`) and
    save again. This application now protects `stockpilot-beta.pages.dev`.
-4. [COWORK] Back to the Pages project → **Settings** → **General** → select **Enable access
-   policy** again. This re-creates protection for `*.stockpilot-beta.pages.dev`.
+4. [COWORK] Back to the Pages project → **Settings** → **General** → select **Restrict
+   previews** again. This re-creates protection for `*.stockpilot-beta.pages.dev`.
 5. [CHECK] Zero Trust → Applications lists **exactly two** applications for this project: one for
    **`stockpilot-beta.pages.dev`** and one for **`*.stockpilot-beta.pages.dev`**. If not, [STOP].
-6. [COWORK] For **each** of the two applications:
+6. [COWORK] For **each** of the two applications (Found 2026-12-24: both use **one reusable
+   policy**, "Cloudflare Pages Preview URLs", in Zero Trust → Access controls → Policies. Cloudflare
+   created it with only the account owner's email, so it needed no edit. Testers are added there,
+   once; deleting or loosening it affects both addresses):
    - **Policy:** Action **Allow**; Include **Emails** = **Luis's email address only** (Luis tells
      you or types it). Remove any broader rule (everyone, an email domain, "any Cloudflare
      account member" beyond Luis). Don't write the address anywhere else.
@@ -235,7 +247,7 @@ window checks are repeated on the real StockPilot (`docs/RELEASE_CHECKLIST.md`, 
 
 | What you see | What to do |
 | --- | --- |
-| No **Enable access policy** in the Pages settings | Zero Trust isn't set up yet: finish Phase 2 |
+| No **Restrict previews** (formerly "Enable access policy") in the Pages settings | Zero Trust isn't set up yet: finish Phase 2 |
 | Saving the application without `*` fails | Change the application name, save again (Cloudflare's documented workaround) |
 | Only one Access application after step 4 | Repeat Phase 4 step 4 once. If it's still one, [STOP] |
 | The code email doesn't arrive | Check spam; confirm One-time PIN is a login method of that application; confirm the email is in the policy |
