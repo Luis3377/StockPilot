@@ -78,6 +78,18 @@ export function requireWholeNumber(value: number | null | undefined, field: stri
   return value;
 }
 
+/**
+ * Refuses a date after today (the local date) for a record of something that happened: a sale, a
+ * purchase, logged time, a trip. A future-dated record drops out of "This month" and "This year"
+ * while still counting in "All time" (SP-021). `keep` is the record's saved date: an older record
+ * that already has a future date can still be edited as long as that date isn't changed.
+ * Planning dates (planned expenses, reserves, Max Bid plans) are never checked.
+ */
+export function futureDateError(date: string | null | undefined, today: string, label: string, keep?: string | null): string | null {
+  if (!date || date <= today || date === keep) return null;
+  return `${label} can’t be in the future. Today is ${formatDate(today)}.`;
+}
+
 export function optionalDate(value: string | null | undefined, field: string, label: string): string | null {
   if (value === null || value === undefined || value.trim() === '') return null;
   if (!isValidISODate(value.trim())) throw new DomainError(`${label} must be a valid date.`, field);
@@ -167,7 +179,13 @@ export function nextSku(items: Item[]): string {
   return `SP-${String(n).padStart(4, '0')}`;
 }
 
-function normalizeItemInput(data: AppData, input: ItemInput, existingId: string | null) {
+/** When set, a purchase date after `today` is refused unless it's the saved one (`keep`). */
+interface DateRule {
+  today: string;
+  keep?: string | null;
+}
+
+function normalizeItemInput(data: AppData, input: ItemInput, existingId: string | null, dates?: DateRule) {
   const v = new FieldErrors();
   const name = v.check(() => requireText(input.name, 'name', 'Item name'));
   let sku = v.check(() => optionalText(input.sku, 'sku', 'SKU', 64));
@@ -183,6 +201,8 @@ function normalizeItemInput(data: AppData, input: ItemInput, existingId: string 
   const askingPrice = v.check(() => optionalMoney(input.askingPrice, 'askingPrice', 'Asking price'));
   const estimatedValue = v.check(() => optionalMoney(input.estimatedValue, 'estimatedValue', 'Estimated value'));
   const purchaseDate = v.check(() => optionalDate(input.purchaseDate, 'purchaseDate', 'Purchase date'));
+  const future = dates ? futureDateError(purchaseDate, dates.today, 'The purchase date', dates.keep) : null;
+  if (future) v.add('purchaseDate', future);
   const condition = v.check(() => optionalText(input.condition, 'condition', 'Condition', 80));
   const location = v.check(() => optionalText(input.location, 'location', 'Location', 120));
   const lowStockThreshold =
@@ -213,9 +233,10 @@ function normalizeItemInput(data: AppData, input: ItemInput, existingId: string 
 }
 
 /** Every problem with an item's fields at once ({} when it would save). */
-export function itemInputErrors(data: AppData, input: ItemInput, existingId: string | null): Record<string, string> {
+export function itemInputErrors(data: AppData, input: ItemInput, existingId: string | null, today?: string): Record<string, string> {
   try {
-    normalizeItemInput(data, input, existingId);
+    const keep = existingId ? data.items.find((i) => i.id === existingId)?.purchaseDate : undefined;
+    normalizeItemInput(data, input, existingId, today ? { today, keep } : undefined);
     return {};
   } catch (e) {
     if (isDomainError(e)) return e.fields;
@@ -233,7 +254,7 @@ export function withValuePoint(history: ValuePoint[], value: number | null, toda
 
 export function addItem(data: AppData, input: ItemInput, clock?: Clock): { data: AppData; item: Item } {
   const { iso, today } = nowParts(clock);
-  const fields = normalizeItemInput(data, input, null);
+  const fields = normalizeItemInput(data, input, null, { today });
   const item: Item = {
     id: newId(),
     ...fields,
@@ -261,7 +282,7 @@ export function updateItem(
 ): { data: AppData; item: Item } {
   const { iso, today } = nowParts(clock);
   const existing = findItem(data, id);
-  const fields = normalizeItemInput(data, input, id);
+  const fields = normalizeItemInput(data, input, id, { today, keep: existing.purchaseDate });
   // An unchanged cost is kept exactly (a split lot cost can have more than 4 decimals).
   if (input.unitCost === existing.unitCost) fields.unitCost = existing.unitCost;
   const item: Item = {
@@ -452,6 +473,8 @@ export function setItemPurchaseDate(data: AppData, itemId: string, date: string,
   const item = findItem(data, itemId);
   if (data.lots.some((l) => l.lines.some((line) => line.itemId === itemId))) throw new DomainError('This item is part of a bulk lot: change the purchase date on the lot.');
   if (!isValidISODate(date)) throw new DomainError('Enter a valid date.', 'purchaseDate');
+  const future = futureDateError(date, nowParts(clock).today, 'The purchase date', item.purchaseDate);
+  if (future) throw new DomainError(future, 'purchaseDate');
   return updateItem(
     data,
     itemId,
@@ -488,9 +511,11 @@ export function saleUnitCost(item: Item, quantity: number): number {
 }
 
 export function recordSale(data: AppData, input: SaleInput, clock?: Clock): { data: AppData; sale: Sale } {
-  const { iso } = nowParts(clock);
+  const { iso, today } = nowParts(clock);
   const v = new FieldErrors();
   const checked = validateSaleFields(input, data.sales, v);
+  const future = futureDateError(checked.saleDate, today, 'The sale date');
+  if (future) v.add('saleDate', future);
   const item = input.itemId ? data.items.find((i) => i.id === input.itemId) : undefined;
   if (input.itemId && !item) v.add('itemId', 'That item no longer exists.');
   if (item && checked.quantity !== undefined && checked.quantity > item.quantity) {
@@ -525,7 +550,7 @@ export function recordSale(data: AppData, input: SaleInput, clock?: Clock): { da
  * different) item, so quantities are never double-counted.
  */
 export function updateSale(data: AppData, id: string, input: SaleInput, clock?: Clock): { data: AppData; sale: Sale } {
-  const { iso } = nowParts(clock);
+  const { iso, today } = nowParts(clock);
   const existing = data.sales.find((s) => s.id === id);
   if (!existing) throw new DomainError('That sale no longer exists.');
   const v = new FieldErrors();
@@ -534,6 +559,8 @@ export function updateSale(data: AppData, id: string, input: SaleInput, clock?: 
     data.sales.filter((s) => s.id !== id),
     v,
   );
+  const future = futureDateError(checked.saleDate, today, 'The sale date', existing.saleDate);
+  if (future) v.add('saleDate', future);
 
   let items = data.items;
   const originalItem = items.find((i) => i.id === existing.itemId);

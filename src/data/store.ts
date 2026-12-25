@@ -119,7 +119,7 @@ export class AppStore {
         }
       }
       const dataset = datasetFor(settings);
-      const data = await this.loadDataset(dataset);
+      const data = await this.loadDataset(dataset, settings.currency);
       this.set({ status: 'ready', settings, dataset, data, storageKind: this.adapter.kind });
       this.listenToOtherTabs();
       void this.cleanOrphanPhotos(dataset);
@@ -131,11 +131,11 @@ export class AppStore {
     }
   }
 
-  private async loadDataset(dataset: DatasetId): Promise<AppData> {
+  private async loadDataset(dataset: DatasetId, currency: string = this.state.settings.currency): Promise<AppData> {
     const raw = await this.storage.getData(dataset);
     if (raw === undefined || raw === null) {
       if (dataset === 'demo') {
-        const demo = startLedger(buildDemoData());
+        const demo = startLedger(buildDemoData(undefined, currency));
         await this.storage.putData('demo', demo);
         return demo;
       }

@@ -22,7 +22,7 @@ import { CONDITION_SUGGESTIONS } from '../../lib/modes';
 import { scannerEnabled } from '../../ai/config';
 import { suggestionToFields, type ScanFillableField } from '../../ai/applySuggestion';
 import type { ScanResult } from '../../ai/scanSchema';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button, IconButton } from '../../ui/Button';
 import { MoneyField, QuantityField, TextAreaField, TextField } from '../../ui/Fields';
 import { ItemThumb, forgetPhotos } from '../../ui/Photo';
@@ -199,7 +199,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
   if (step === 2) {
     try {
       if (Object.keys(typing).length) live = typing;
-      else preview = previewLot(input);
+      else preview = previewLot(input, todayISO());
     } catch (e) {
       if (!isDomainError(e)) throw e;
       live = Object.keys(e.fields).length ? e.fields : { form: e.message };
@@ -281,15 +281,15 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
 
   const errorsFor = (which: number): Record<string, string> => {
     if (which === 0) {
-      const all = { ...lotInputErrors(input), ...typing };
+      const all = { ...lotInputErrors(input, todayISO()), ...typing };
       return Object.fromEntries(Object.entries(all).filter(([k]) => STEP1_FIELDS.test(k)));
     }
     if (which === 1) {
       // Estimates are optional until the split method is chosen on the next step.
-      const all = { ...lotInputErrors({ ...input, method: 'equal' }), ...typing };
+      const all = { ...lotInputErrors({ ...input, method: 'equal' }, todayISO()), ...typing };
       return Object.fromEntries(Object.entries(all).filter(([k]) => k === 'lines' || k.startsWith('line.')));
     }
-    return { ...lotInputErrors(input), ...typing };
+    return { ...lotInputErrors(input, todayISO()), ...typing };
   };
 
   const goTo = (next: number) => {
@@ -348,9 +348,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
           Back
         </Button>
       ) : (
-        <Button variant="ghost" onClick={close}>
-          Cancel
-        </Button>
+        <DialogCancel variant="ghost" onClick={close} />
       )}
       {step < 2 ? (
         <Button variant="primary" onClick={next} data-testid="lot-next">
@@ -458,8 +456,8 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
             ))}
             <Row label="Total cost to split across the items" value={money(fromCents(totalCents))} strong className="border-t border-line pt-2" />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} max={todayISO()} />
             <TripField value={draft.sessionId} onChange={(id) => set('sessionId', id)} />
           </div>
           <SourceField
@@ -512,7 +510,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
                   </p>
                 </div>
               )}
-              <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_8rem]">
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_8rem]">
                 <TextField
                   label={
                     <>
@@ -546,7 +544,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
                 <ChevronDown className={cn('size-3.5 transition-transform', line.showMore && 'rotate-180')} />
               </button>
               {line.showMore && (
-                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <TextField label="Category" value={line.category} onChange={(v) => setLine(i, { category: v }, 'category')} suggestions={categories} error={errors[`line.${i}.category`]} />
                   <TextField label="Condition" value={line.condition} onChange={(v) => setLine(i, { condition: v }, 'condition')} suggestions={CONDITION_SUGGESTIONS} error={errors[`line.${i}.condition`]} />
                   <TextAreaField className="sm:col-span-2" label="Notes" value={line.notes} onChange={(v) => setLine(i, { notes: v }, 'notes')} rows={2} error={errors[`line.${i}.notes`]} />
@@ -657,7 +655,7 @@ function MethodChoice({ value, onChange }: { value: LotAllocationMethod; onChang
     equal: 'For when items are similar, or you can’t estimate them.',
   };
   return (
-    <div role="radiogroup" aria-label="How to split the cost" className="grid gap-2 sm:grid-cols-2">
+    <div role="radiogroup" aria-label="How to split the cost" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
       {values.map((m) => (
         <button
           key={m}

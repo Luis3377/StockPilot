@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowLeft, Calculator, ChevronDown, Info, Lock, LockOpen
 import { lotPerformance, stageText, type LotPerformance, type PerfRow } from '../../insights/performance';
 import { KIND_LABELS, SCENARIO_KEYS, SCENARIO_LABELS } from '../../domain/bids';
 import { closeLot, reopenLot } from '../../domain/lots';
-import { formatDate } from '../../domain/dates';
+import { formatDate, localDate } from '../../domain/dates';
 import { computeSale } from '../../domain/calc';
 import { fromCents, toCents } from '../../domain/money';
 import { plural } from '../../domain/format';
@@ -18,7 +18,7 @@ import { useAction } from '../../lib/useAction';
 import { Card, PageHeader, SectionHeader } from '../../ui/Card';
 import { Badge } from '../../ui/Badge';
 import { Button, buttonClass } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { TextAreaField } from '../../ui/Fields';
 import { useRadioGroup } from '../../ui/useRadioGroup';
@@ -93,13 +93,13 @@ export function LotPerformancePage() {
             <Link to={`/inventory/bids/${plan.id}`} className="font-medium text-accent-text hover:underline">
               “{plan.name}”
             </Link>{' '}
-            ({KIND_LABELS[plan.kind].toLowerCase()}){plan.snapshot ? `, estimate frozen ${formatDate(plan.snapshot.takenAt.slice(0, 10))}` : ''}.
+            ({KIND_LABELS[plan.kind].toLowerCase()}){plan.snapshot ? `, estimate frozen ${formatDate(localDate(plan.snapshot.takenAt))}` : ''}.
           </p>
           <ScenarioChoice value={scenario} onChange={setScenario} />
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="min-w-0 space-y-4">
           <ComparisonTable perf={perf} />
           {perf.attribution && <WhyCard perf={perf} />}
@@ -347,7 +347,7 @@ function SourcesCard({ perf }: { perf: LotPerformance }) {
                   {w.itemName}
                 </Link>{' '}
                 <span className="text-ink-2">
-                  {Math.abs(w.difference)} written off · {formatDate(w.date.slice(0, 10))} · {w.reason}
+                  {Math.abs(w.difference)} written off · {formatDate(localDate(w.date))} · {w.reason}
                 </span>
               </span>
               <span className="tabular text-ink-2">{money(Math.abs(w.valueDifference))} at cost</span>
@@ -373,7 +373,7 @@ function OriginalCard({ perf }: { perf: LotPerformance }) {
             <Calculator className="size-4 text-accent" aria-hidden /> What you believed
           </span>
         }
-        description={`Your estimate when you recorded the purchase (${formatDate(snap.takenAt.slice(0, 10))}). Kept unchanged.`}
+        description={`Your estimate when you recorded the purchase (${formatDate(localDate(snap.takenAt))}). Kept unchanged.`}
       />
       <dl className="mt-2 space-y-1 text-sm">
         {[
@@ -453,9 +453,7 @@ function CloseDialog({ perf, open, onClose }: { perf: LotPerformance; open: bool
       description="Closing says you’re done selling it, so its result becomes final. You can reopen it."
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={close} disabled={a.unitsOnHand > 0 && !keep} data-testid="perf-close-confirm">
             Close lot
           </Button>

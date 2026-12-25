@@ -11,16 +11,13 @@
 import type { AppData, Item, LedgerEvent, LedgerEventKind, Lot, Sale } from './types';
 import { itemCostValue } from './calc';
 import { fromCents, multiplyMoney, toCents } from './money';
-import { toISODate } from './dates';
 import { newId } from './ids';
 import { nowParts, type Clock } from './actions';
 import { plural } from './format';
 
 /** The local calendar day of a timestamp (the day it happened on this device). */
-export function localDate(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : toISODate(d);
-}
+/** Kept here for existing imports; the one implementation is in dates.ts. */
+export { localDate } from './dates';
 
 const cogsCents = (s: Sale) => toCents(multiplyMoney(s.unitCost, s.quantity));
 const valueCents = (i: Item | undefined) => (i ? toCents(itemCostValue(i)) : 0);

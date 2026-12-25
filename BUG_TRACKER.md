@@ -29,6 +29,22 @@ problem with a workaround · **S4** minor polish.
 | SP-015 | The new backup check rejected genuine backups of items added with the form | S2 | Data / Backup | Fixed |
 | SP-016 | A beta-mode build could turn on paid AI if VITE_CHANNEL was overridden | S2 | Build / Beta safety | Fixed |
 | SP-017 | Flaky test: demo-mode accessibility sweep checked the dark Overview while its colours were still fading | S4 | Tests (e2e) | Fixed |
+| SP-018 | A decimal comma multiplied amounts by 100 (12,50 saved as 1,250.00); the CSV preview hid amounts | S1 | Money / Forms / CSV | Fixed (`c28f0ab`) |
+| SP-019 | The sourcing timer saved tomorrow's date in the evening (Americas) | S2 | Dates / Sourcing | Fixed (`1672ad3`) |
+| SP-020 | Dates shown a day late in the evening (bid plans, payout imports, CSV names, and fallback dates in logic) | S3 | Dates | Fixed (`1672ad3`) |
+| SP-021 | Future dates accepted silently on sales, purchases and imports | S3 | Data integrity | Fixed (`752f194`) |
+| SP-022 | The app manifest was blocked by the beta's sign-in (Cloudflare Access) | S3 | Install / Beta | Fixed (`8e582f4`) |
+| SP-023 | Esc, ✕ or Cancel threw away a filled-in form without asking | S3 | Forms | Fixed (`80d76d4`) |
+| SP-024 | Narrow phones scrolled sideways and hid the Beta label | S3 | UI / Mobile | Fixed (`03a8223`) |
+| SP-025 | A net inventory gain was labelled "Net documented inventory loss" | S3 | Wording / Finance | Fixed (`4599b27`) |
+| SP-026 | "Erase all data" was disabled when only payouts, plans or time logs were stored | S3 | Data management | Fixed (`84e1689`) |
+| SP-027 | Dialog buttons touched the bottom edge (0 px instead of 12 px) | S4 | UI | Fixed (`106bd7e`) |
+| SP-028 | Typed quantities and counts changed silently ("1.5" counted 15; "1e3" saved as 1,000; settings rounded fractions) | S2 | Forms / Data integrity | Fixed (`76b54e5`) |
+| SP-029 | Two phone pages scrolled sideways unnoticed (Max Bid plan, payout detail); the tests' width check was blind on iPhone | S3 | UI / Mobile / Tests | Fixed (`03a8223`) |
+| SP-030 | The lesson box lagged behind a sliding dialog on a busy device; two lesson tests failed under load | S2 | Learning Center / Tests | Fixed (`e45dfa4`; test helper `settledBox` corrected after a CI flake) |
+| SP-031 | Insights showed sales and asking-price wording to a collector who doesn't sell | S4 | Wording / Collector | Fixed (`df3f863`) |
+| SP-032 | Post-deploy QA observations: wording, focus, notifications over buttons, defaults, currency symbol (12 items) | S4 | Polish | Fixed (`2942c4c`, `d977d3f`) |
+| SP-033 | Labels ran out of their buttons on narrow phones (Count Check choices, lesson "Next", payout button); header name cut with wider fonts; GitHub CI red on RC2 | S3 | UI / Mobile / CI | Fixed (`0c1de32`) |
 
 ## Details
 
@@ -270,3 +286,180 @@ problem with a workaround · **S4** minor polish.
   CSS transitions finish before each accessibility check (no fixed sleeps).
 - **Regression evidence:** the demo-mode sweep 20/20 on iPhone 13 and the whole sweep file on both
   projects after the fix (`QA_RESULTS.md`, 2026-12-24).
+
+### SP-018 — A decimal comma multiplied amounts by 100
+- **Found:** 2026-12-25, post-deploy QA of the first beta (`d91e75b`), live and local.
+- **Repro:** Add item with cost `12,50` → saved as 1,250.00. `0,99` → 99.00, `1.234,56` → 1.2346. A CSV
+  with `"12,50"` did the same, and the import preview didn't show amounts.
+- **Root cause:** `parseMoneyInput` (`src/domain/money.ts`) removed every comma before reading the number.
+- **Fix:** a comma is accepted only as US thousands grouping (`1,250`, `1,234.50`); anything else is
+  refused with "isn't a clear amount. Use a period for cents, like 12.50…" (`moneyInputError`), in every
+  form, Planning, lots, restock, the CSV import and eBay reports. The CSV preview shows cost, asking
+  price and market value. Stored data is untouched.
+- **Regression tests:** `money.test.ts` (QA's table and more), `inventoryImport.test.ts`, `ebay.test.ts`
+  (`1,234.50` still imports), `e2e/money-input.spec.ts` (form and CSV preview, both projects).
+
+### SP-019 — The sourcing timer saved tomorrow's date in the evening
+- **Found:** 2026-12-25, post-deploy QA (11:43 PM Central saved as Dec 25).
+- **Root cause:** `date: t.startedAt.slice(0, 10)` took the UTC date of a timestamp.
+- **Fix:** `localDate()` (`src/domain/dates.ts`) everywhere a timestamp becomes a calendar date.
+- **Regression tests:** `src/domain/timezones.test.ts` (12 zones from UTC−11 to UTC+14, New Year's Eve,
+  month-end and daylight-saving days), `e2e/timezones.spec.ts` (Chicago, Los Angeles and Tokyo in a real
+  browser), `npm run test:tz` (whole unit suite in Chicago, Los Angeles and Tokyo, also in CI).
+
+### SP-020 — Dates shown a day late in the evening
+- **Found:** with SP-019 (same root cause): "updated Dec 25" on a plan saved Dec 24, payout "already
+  imported on Dec 25", count CSV names, lot pages, diagnostics, and fallback dates in sourcing,
+  performance and planning logic.
+- **Fix:** as SP-019, in every place QA listed and others found by search.
+- **Regression tests:** `src/domain/noUtcDates.test.ts` fails if `.slice(0, 10)` or `toISOString()`
+  is used on a timestamp anywhere in `src/` again; the SP-019 tests.
+
+### SP-021 — Future dates accepted silently
+- **Found:** 2026-12-25, post-deploy QA. A sale dated Mar 1, 2027 counted in "All time" but not "This
+  month", so totals seemed to disagree.
+- **Root cause:** no domain check; the form's `max` was skipped by `noValidate`; the CSV import had none.
+- **Fix:** `futureDateError` in the domain for sales, item and lot purchase dates, time entries and
+  trips ("The sale date can’t be in the future. Today is …"); the CSV import lists such rows; date
+  pickers stop at today. Existing future-dated records still open and can be edited if the date isn't
+  changed. Planning, Max Bid plans and report filters keep future dates.
+- **Regression tests:** `src/domain/futureDates.test.ts`, `e2e/timezones.spec.ts` (the local "today").
+  Six older unit tests had records dated after their own test clock; their clocks were aligned,
+  assertions unchanged.
+
+### SP-022 — The app manifest was blocked by the beta's sign-in
+- **Found:** 2026-12-25, post-deploy QA (console: `net::ERR_FAILED` on `/manifest.webmanifest`).
+- **Root cause:** browsers fetch a manifest without cookies unless told otherwise, so Cloudflare Access
+  redirected it to the sign-in.
+- **Fix:** `crossorigin="use-credentials"` on the manifest link (`index.html`). Access is unchanged.
+- **Regression test:** `e2e/install.spec.ts`: a stand-in for Access refuses any request without its
+  cookie; the browser's own manifest reader (CDP) must load the manifest with name, icons and
+  stand-alone display, and a signed-out request must still be refused. Failed before the fix.
+- **Not verified:** a real install on Android/Chrome behind the real Access (needs the deployed beta).
+
+### SP-023 — Esc, ✕ or Cancel threw away a filled-in form
+- **Found:** 2026-12-25, post-deploy QA (Add item, Add bulk lot).
+- **Root cause:** `Dialog` closed on Escape unconditionally; only outside clicks were blocked.
+- **Fix:** a form with typing in it asks "Discard what you’ve typed?" on Esc, ✕ and Cancel (Keep editing
+  is focused, and returns focus to the field). An untouched form still closes at once. Confirmations,
+  restore and import dialogs aren't affected.
+- **Regression tests:** `e2e/layout.spec.ts` (Add item via Esc/✕/Cancel, bulk lot, sale). Seven
+  existing tests that cancel after typing now answer the question (`cancelAndDiscard`).
+
+### SP-024 — Narrow phones scrolled sideways and hid the Beta label
+- **Found:** 2026-12-25, post-deploy QA check 3.8 (Count Check 342 px at 320; Small business 341 px).
+- **Root cause:** the phone header couldn't shrink; `Segmented` labels never wrapped; 37 grids had only
+  breakpoint columns (implicit `auto` columns grow with content).
+- **Fix:** the header shrinks (short mode names, wordmark hidden only below 360 px), segmented labels
+  wrap, every grid has a base `grid-cols-1`.
+- **Regression tests:** `e2e/layout.spec.ts` "beta build on narrow phones": the beta build, all three
+  modes, 320/340/360/375/390/430 px, 14 screens, page width, header overlap, Beta label, full name from
+  360 px. `src/ui/gridColumns.test.ts` (no grid without a base column count). Failed before with QA's numbers.
+
+### SP-025 — A net inventory gain was labelled a loss
+- **Found:** 2026-12-25, post-deploy QA (−$6.50 lost, +$24.70 found → "Net documented inventory loss $18.20").
+- **Root cause:** a fixed label over a signed figure.
+- **Fix:** `netInventoryLabels` chooses "Net inventory gain" / "loss" / "Net inventory adjustments" by
+  sign, and the line below matches. The arithmetic was already right.
+- **Regression tests:** `src/insights/adjustments.test.ts`, `e2e/betafixes.spec.ts`.
+
+### SP-026 — "Erase all data" was disabled with only other records stored
+- **Found:** 2026-12-25, post-deploy QA (only an eBay report imported).
+- **Root cause:** the button checked items, sales and counts only.
+- **Fix:** `src/data/storedRecords.ts` lists every kind of stored record; the button is enabled when
+  any exists and the confirmation names what will be deleted.
+- **Regression tests:** `src/data/storedRecords.test.ts` (every field of the data model is counted, so
+  a new record type can't be missed), `e2e/payouts.spec.ts`.
+
+### SP-027 — Dialog buttons touched the bottom edge
+- **Found:** 2026-12-25, post-deploy QA, every dialog on a computer.
+- **Root cause:** `.pb-safe` overrode the footer's `py-3`.
+- **Fix:** the dialog footer uses `pb-[max(0.75rem,env(safe-area-inset-bottom))]`; the phone tab bar keeps `.pb-safe`.
+- **Regression tests:** `e2e/layout.spec.ts` (gap ≥ 12 px; tab bar unchanged).
+
+### SP-028 — Typed quantities and counts changed silently
+- **Found:** 2026-12-25, RC2 Phase 4, looking for SP-018's root cause in other number fields.
+- **Repro:** Count Check: type `1.5` → counted 15 (non-digits were deleted as you typed); `1e3` → 13.
+  Quantity field: `1e3` → 13 (letters deleted as you typed). Where the text reached `Number()` (CSV
+  quantities, hours and minutes, shares, reserve percentages, settings), `1e3` was read as 1,000; a CSV
+  quantity of `1,00` became 100. "Slow-moving after 1.5 days" saved as 2.
+- **Root cause:** characters stripped on input, and `Number()`, which accepts exponents, hex, `Infinity`.
+- **Fix:** `parseNumberInput` (`src/domain/numbers.ts`) reads plain US-formatted numbers only and every
+  typed quantity, count, percentage, hours/minutes and setting uses it; nothing is stripped while typing;
+  problems are said ("Enter a whole number, like 3."). `1,000` and `3.0` still work, imports included.
+- **Regression tests:** `src/domain/numbers.test.ts`, `inventoryImport.test.ts` (quantities),
+  `e2e/polish.spec.ts` (form, count row, settings). Each failed before the fix.
+
+### SP-029 — Two phone pages scrolled sideways unnoticed; the width check was blind on iPhone
+- **Found:** 2026-12-25 while fixing SP-024.
+- **Root cause (tests):** on the iPhone project Chrome zooms out to fit a too-wide page, and
+  `window.innerWidth` grows with it, so `scrollWidth > innerWidth` never fired. The checks now compare
+  `document.documentElement.scrollWidth` with `clientWidth` (`e2e/helpers.ts`, the 320 px sweep, the
+  lesson sweep).
+- **Product defects it hid:** Max Bid plan results (375 px at 320) and payout detail (327 px). Fixed by
+  the grid change in SP-024. Four wide tables then became scroll areas and are now keyboard-focusable
+  labelled regions (axe `scrollable-region-focusable`).
+- **Regression tests:** the corrected width checks and the narrow-phone sweep.
+
+### SP-030 — The lesson box lagged behind a sliding dialog; two lesson tests failed under load
+- **Found:** 2026-12-25, RC2 regression runs with 4 workers. Also failing on the RC1 baseline (`4c938a7`:
+  the guided tour 6 of 8), so not caused by RC2.
+- **Root cause:** (1) the lesson box re-measured its field every 250 ms or on scroll/resize; a dialog
+  sliding in moves the field without either, so on a busy device the box sat in the old place, then
+  jumped 24 px. (2) "No lesson changes demo records" clicked "All time" right after opening Sales &
+  Profit; the Overview has the same button, so the "before" figures were sometimes this month's. No
+  data was ever changed.
+- **Fix:** the box also re-measures when an animation or transition ends; the tour test waits for the
+  box to settle before measuring (`settledBox`), keeping its check; the demo test waits for the Sales page.
+- **Regression evidence:** both tests 16/16 with 4 workers.
+- **Follow-up (2026-12-25, `0c1de32` CI):** the guided tour failed once on GitHub's desktop job and
+  passed on its retry (622 then 598). The app was right: once a dialog stops sliding, the box follows
+  within a frame or two, which a 6× slower CPU confirmed (12/12). The helper was wrong: `expect.poll`
+  checks once straight away, so `settledBox` compared two readings taken milliseconds apart (it
+  returned after 147 ms on a still element) and could catch the box in those frames. Its first reading
+  no longer counts, so "settled" means still for 300 ms (405 ms on a still element). The test's check
+  is unchanged. Guided tour after the fix: 16/16 desktop with Inter, 24/24 on both projects with
+  DejaVu Sans (CI's font), 4 workers.
+
+### SP-031 — Insights showed sales wording to a collector who doesn't sell
+- **Found:** 2026-12-25, RC2 Phase 4 three-mode review.
+- **Repro:** Collector mode, sales tracking off, one item: Insights showed "Sitting the longest … without
+  a sale", "no asking price, so it isn't included in projected profit", "inventory and sales records".
+- **Fix:** that collector sees no slow-moving section, a market-value gap instead of the asking-price
+  one, and "collection records". Anyone who sells sees what they saw before.
+- **Regression tests:** `src/insights/polish.test.ts`, `e2e/polish.spec.ts`.
+
+### SP-032 — Post-deploy QA observations (12)
+- **Found:** 2026-12-25, post-deploy QA "smaller observations".
+- **Fixed:** Collector first screen; beta welcome note without a feedback form; Max Bid scanner text when
+  the scanner is off; "No count yet" before any count; "Sitting the longest" wording; suggested questions
+  per mode; "Early version" instead of "prototype"; onboarding steps start at the top; dialogs focus
+  the first field; notifications move above an open dialog and the count-reasons message is inline
+  (no toast left behind); Year-End opens on a year worth reviewing; switching to Small business sets the
+  low-stock default of 5; demo planning history shows the currency.
+- **Regression tests:** `src/insights/polish.test.ts`, `e2e/polish.spec.ts`, `e2e/layout.spec.ts`
+  (notifications never cover dialog buttons). Each failed before its fix.
+
+### SP-033 — Labels ran out of their buttons on narrow phones; GitHub CI red on RC2
+- **Found:** 2026-12-25, GitHub CI on `claude/beta-rc-2`. The mobile e2e job failed from `106bd7e`
+  to `df3f863` while every local run passed. Two causes:
+  1. `106bd7e`–`80d76d4`: SP-027 moved dialog buttons up into the notification's place on phones,
+     so "Record sale" was covered (payout tests timed out). Fixed by `2942c4c` (notifications move
+     above an open dialog), before this was noticed.
+  2. `03a8223`–`df3f863`: GitHub's Linux runner draws text in DejaVu Sans, about 18% wider than the
+     Inter installed here. "StockPilot" was cut at 360–375 px, and the payout page scrolled 2 px
+     sideways at 320 px. Reproduced with `scripts/ci-fonts/fonts.conf` (hides Inter).
+- **Found looking further (with any font):** Count Check's "What to count" at 320–360 px:
+  "Everything" needed 84 px in a 69 px choice and spilled into its neighbour (the page width was
+  fine, so SP-024's test passed). The lesson's "Next: Sourcing Performance and profit per hour"
+  never wrapped: SP-007's fix set `whitespace-normal`/`h-auto` through className, but classes
+  aren't merged and the stylesheet's order made Button's `whitespace-nowrap` win.
+- **Fix:** Segmented choices never get narrower than their longest word and wrap onto a second row
+  when needed (tighter padding below 400 px); Button has a `wrap` option (used for the lesson's
+  "Next" and the payout button); the phone header's gaps and the name size below 400 px leave room
+  for wider fonts; conflicting gap classes removed.
+- **Regression tests:** the narrow-phone sweep (`e2e/layout.spec.ts`) fails when a button's text
+  runs out of it; `buttonsInside` (`e2e/tourHelpers.ts`) checks the same for lesson-box buttons.
+  Both failed first and pass with Inter and with DejaVu Sans. A one-off crawl of every dialog
+  reachable in one click from 13 screens, at 320 px, all three modes, with both fonts: clean.
+

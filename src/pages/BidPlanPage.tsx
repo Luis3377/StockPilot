@@ -19,7 +19,7 @@ import {
   type BidCalcResult,
 } from '../domain/bids';
 import { knownCategories } from '../domain/calc';
-import { formatDate, formatDateTime } from '../domain/dates';
+import { formatDate, formatDateTime, localDate } from '../domain/dates';
 import { isDomainError } from '../domain/errors';
 import type { BidAdjustment, BidPlan, BidPlanStatus, BidScenarioInputs } from '../domain/types';
 import { store, useAppState } from '../data/store';
@@ -28,7 +28,7 @@ import { useAction } from '../lib/useAction';
 import { Card, PageHeader, SectionHeader } from '../ui/Card';
 import { Badge, type Tone } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancel } from '../ui/Dialog';
 import { EmptyState } from '../ui/EmptyState';
 import { TextAreaField } from '../ui/Fields';
 import { useConfirm } from '../ui/Confirm';
@@ -175,7 +175,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
           </span>
         }
         title={<span className="break-words">{plan ? plan.name : 'Max bid calculator'}</span>}
-        description={plan ? `${KIND_LABELS[plan.kind]} · updated ${formatDate(plan.updatedAt.slice(0, 10))}` : 'Work out the most to pay for a lot, before you buy it.'}
+        description={plan ? `${KIND_LABELS[plan.kind]} · updated ${formatDate(localDate(plan.updatedAt))}` : 'Work out the most to pay for a lot, before you buy it.'}
         actions={
           <>
             {!locked && (
@@ -211,7 +211,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
             title="Purchased"
             description={`Recorded ${formatDateTime(plan.purchase.recordedAt)}${plan.purchase.how === 'linked' ? ' by linking a lot you had already added' : ''}. The estimate below is the original one, kept unchanged.`}
           />
-          <div className="mt-3 grid gap-x-6 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
             <div>
               <PurchaseRow label="Price paid" value={money(plan.purchase.pricePaid)} />
               <PurchaseRow label="Buying costs recorded on the lot" value={money(plan.purchase.additionalCosts)} />
@@ -263,7 +263,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
         </button>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_26rem]">
         <BidForm draft={draft} onChange={onChange} errors={errors} categories={categories} locked={locked} />
         <div className="space-y-4 lg:sticky lg:top-6" id="bid-results">
           <BidResults
@@ -271,7 +271,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
             heading={plan?.status === 'purchased' ? 'Original estimate' : 'Maximum bid estimate'}
             note={
               plan?.status === 'purchased' && plan.snapshot ? (
-                <p className="mt-1 text-xs text-muted">As calculated when the purchase was recorded ({formatDate(plan.snapshot.takenAt.slice(0, 10))}).</p>
+                <p className="mt-1 text-xs text-muted">As calculated when the purchase was recorded ({formatDate(localDate(plan.snapshot.takenAt))}).</p>
               ) : undefined
             }
           />
@@ -356,9 +356,7 @@ function DecisionDialog({ plan, to, onClose }: { plan: BidPlan; to: 'passed' | '
       size="sm"
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="bid-decision-save">
             Mark as {label.toLowerCase()}
           </Button>

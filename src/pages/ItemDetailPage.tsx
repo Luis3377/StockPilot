@@ -277,7 +277,7 @@ export function ItemDetailPage() {
           {sales.length === 0 ? (
             <p className="mt-3 text-sm text-ink-2">No sales recorded for this item.</p>
           ) : (
-            <div className="mt-3 overflow-x-auto">
+            <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Sales of this item">
               <table className="w-full min-w-[520px] text-sm">
                 <thead className="text-left text-xs text-ink-2">
                   <tr>

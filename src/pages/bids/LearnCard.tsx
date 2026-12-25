@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { GraduationCap, Undo2 } from 'lucide-react';
 import { suggestAdjustments } from '../../insights/performance';
 import { calculateBid } from '../../domain/bids';
-import { formatDate } from '../../domain/dates';
+import { formatDate, localDate } from '../../domain/dates';
 import { newId } from '../../domain/ids';
 import type { BidAdjustment, BidScenarioInputs } from '../../domain/types';
 import { useAppState } from '../../data/store';
@@ -162,7 +162,7 @@ function AppliedList({ applied, onUndo }: { applied: BidAdjustment[]; onUndo?: (
       {applied.map((a, i) => (
         <li key={a.id} className="rounded-xl bg-surface-2 p-2.5 text-xs text-ink-2">
           <p>
-            <span className="font-medium text-ink">Adjusted from {a.basis}</span> on {formatDate(a.at.slice(0, 10))}: resale {pct(a.before.resalePct)} → {pct(a.after.resalePct)}, unsold{' '}
+            <span className="font-medium text-ink">Adjusted from {a.basis}</span> on {formatDate(localDate(a.at))}: resale {pct(a.before.resalePct)} → {pct(a.after.resalePct)}, unsold{' '}
             {pct(a.before.unsoldPct)} → {pct(a.after.unsoldPct)}, fees {pct(a.before.sellingFeePct)} → {pct(a.after.sellingFeePct)}.
           </p>
           {onUndo && i === applied.length - 1 && (

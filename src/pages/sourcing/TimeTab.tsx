@@ -25,11 +25,12 @@ import { store, useAppState } from '../../data/store';
 import { useAction } from '../../lib/useAction';
 import { Card, SectionHeader } from '../../ui/Card';
 import { Button, IconButton } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { SelectField, TextField } from '../../ui/Fields';
 import { useConfirm } from '../../ui/Confirm';
 import { useToast } from '../../ui/Toast';
 import { LinkText, minutesText } from './parts';
+import { parseNumberInput } from '../../domain/numbers';
 
 const KIND_LABELS: Record<TimeLinkKind, string> = { session: 'Trip', source: 'Source', lot: 'Bulk lot', item: 'Item' };
 
@@ -75,7 +76,7 @@ function LinkEditor({ links, onChange, custom }: { links: TimeLink[]; onChange: 
               label={<span className="sr-only">Link {i + 1} share (%)</span>}
               inputMode="decimal"
               value={l.sharePct === null ? '' : String(l.sharePct)}
-              onChange={(v) => onChange(links.map((x, n) => (n === i ? { ...x, sharePct: v.trim() === '' ? null : Number(v) } : x)))}
+              onChange={(v) => onChange(links.map((x, n) => (n === i ? { ...x, sharePct: v.trim() === '' ? null : parseNumberInput(v) } : x)))}
               placeholder="%"
             />
           )}
@@ -188,8 +189,8 @@ function EntryDialog({ entry, open, onClose }: { entry: TimeEntry | null; open: 
     setErrors({});
   }, [open, entry]);
   const save = () => {
-    const h = hours.trim() === '' ? 0 : Number(hours);
-    const m = mins.trim() === '' ? 0 : Number(mins);
+    const h = hours.trim() === '' ? 0 : parseNumberInput(hours);
+    const m = mins.trim() === '' ? 0 : parseNumberInput(mins);
     if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0) return setErrors({ minutes: 'Enter whole hours and minutes.' });
     const input = { date, minutes: h * 60 + m || null, activity, note, links, split };
     try {
@@ -209,9 +210,7 @@ function EntryDialog({ entry, open, onClose }: { entry: TimeEntry | null; open: 
       dismissOnBackdrop={false}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="time-save">
             Save
           </Button>
@@ -226,7 +225,7 @@ function EntryDialog({ entry, open, onClose }: { entry: TimeEntry | null; open: 
           </p>
         )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <TextField className="col-span-2" label="Date" type="date" value={date} onChange={setDate} error={errors.date} />
+          <TextField className="col-span-2" label="Date" type="date" value={date} onChange={setDate} error={errors.date} max={todayISO()} />
           <TextField label="Hours" inputMode="numeric" value={hours} onChange={setHours} data-testid="time-hours" />
           <TextField label="Minutes" inputMode="numeric" value={mins} onChange={setMins} data-testid="time-minutes" />
         </div>
@@ -272,7 +271,7 @@ export function TimeTab() {
     }
   };
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <TimerCard />
       <Card className="p-4 sm:p-5" data-testid="time-log">
         <SectionHeader

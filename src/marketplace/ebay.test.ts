@@ -83,6 +83,22 @@ describe('eBay transaction report', () => {
     expect(normalizeHeader('Very high "item not as described" fee')).toBe('very high item not as described fee');
   });
 
+  // SP-018: amounts with US thousands separators still import to the cent; a decimal comma is
+  // reported as a problem instead of being read as a number 100 times larger.
+  it('reads US thousands separators and refuses a decimal comma', () => {
+    const head = 'Transaction creation date,Type,Order number,Net amount,Item subtotal';
+    const good = [head, '2026-01-02,Order,11-1,"1,234.50","1,300.00"', '2026-01-03,Order,11-2,"$2,001.07",2001.07'].join('\n');
+    const p = previewImport(good, 'amounts.csv', emptyData());
+    expect(p.error).toBeNull();
+    const t = p.report!.transactions;
+    expect(t.map((x) => x.net)).toEqual([1234.5, 2001.07]);
+    expect(t.map((x) => x.itemSubtotal)).toEqual([1300, 2001.07]);
+    // A whole report is refused when any row can't be read (a partial report would make payouts look wrong).
+    const bad = previewImport([head, '2026-01-04,Order,11-3,"12,50",13'].join('\n'), 'comma.csv', emptyData());
+    expect(bad.error?.problem).toMatch(/1 row couldn’t be read, so nothing will be imported/);
+    expect(importableCount(bad)).toBe(0);
+  });
+
   it('says what’s missing when optional columns are left out of the export', () => {
     const p = previewImport('Transaction creation date,Type,Net amount\n2026-01-02,Order,5.00', 'min.csv', emptyData());
     expect(p.error).toBeNull();
@@ -176,7 +192,7 @@ describe('importing', () => {
     const again = previewImport(FEB.replace(/\r\n/g, '\n'), 'feb (1).csv', first);
     expect(again.duplicateOf?.fileName).toBe('feb.csv');
     expect(again.unchangedTxns).toBe(10);
-    expect(() => applyImport(first, again)).toThrow(/already imported on 2026-10-28/);
+    expect(() => applyImport(first, again)).toThrow(/already imported on Oct 28, 2026/);
     expect(fingerprint(FEB)).toBe(fingerprint(`﻿${FEB.replace(/\r\n/g, '\n')}`));
   });
 

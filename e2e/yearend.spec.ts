@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { nav, noHorizontalOverflow, onboard } from './helpers';
+import { nav, noHorizontalOverflow, onboard, cancelAndDiscard } from './helpers';
 import { closeWholeMonth, countOn, yearShop } from '../src/insights/yearFixture';
 import { addItem, recordSale } from '../src/domain/actions';
 import { createBackup } from '../src/data/backup';
@@ -132,7 +132,7 @@ test('year-end review: reconcile, count, finalize, summary and exports, locks an
   await expect(sale.getByLabel('Sale date')).toHaveValue('2026-04-02');
   await sale.getByRole('button', { name: /Record sale/ }).click();
   await expect(page.getByText('part of the finalized 2026 year-end review')).toBeVisible();
-  await sale.getByRole('button', { name: 'Cancel' }).click();
+  await cancelAndDiscard(page, sale);
 
   // Reopening a closed month inside the year flags the year; the finalized figures stay.
   await page.goto('./#/sales/close?month=2026-09');

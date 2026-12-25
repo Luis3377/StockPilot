@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { nav, noHorizontalOverflow, onboard, recordSale, reloadWhenSaved, solidPng } from './helpers';
+import { nav, noHorizontalOverflow, onboard, recordSale, reloadWhenSaved, solidPng, cancelAndDiscard } from './helpers';
 
 interface LotLine {
   name: string;
@@ -177,7 +177,7 @@ test('editing costs after a sale: explicit confirmation, history, and completed 
 
   // Going back changes nothing.
   await confirm.getByRole('button', { name: 'Back to editing' }).click();
-  await edit.getByRole('button', { name: 'Cancel' }).click();
+  await cancelAndDiscard(page, edit);
   await expect(page.getByTestId('lot-stat-total')).toContainText('$100.00');
 
   await page.getByTestId('lot-edit-open').click();

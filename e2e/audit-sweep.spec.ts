@@ -132,7 +132,7 @@ async function sweep(page: Page, info: TestInfo, label: string, screens: Screen[
     await page.evaluate(() =>
       Promise.all(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished.catch(() => undefined))),
     );
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     if (overflow > 1) problems.push({ screen: s.name, kind: 'overflow', detail: `${overflow}px sideways scroll` });
     // WCAG 2.2 AA (adds e.g. 24 px minimum tap targets) on top of 2.1 AA.
     const { violations } = await new AxeBuilder({ page }).exclude('.animate-toast-in').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();

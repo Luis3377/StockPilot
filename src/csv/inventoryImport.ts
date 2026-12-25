@@ -1,9 +1,10 @@
 import { addItem, updateItem, type ItemInput } from '../domain/actions';
 import { isDomainError } from '../domain/errors';
-import { parseFlexibleDate } from '../domain/dates';
-import { parseMoneyInput } from '../domain/money';
+import { formatDate, parseFlexibleDate, todayISO } from '../domain/dates';
+import { moneyInputError, parseMoneyInput } from '../domain/money';
 import type { AppData, Item } from '../domain/types';
 import { parseCsv, toCsv } from './csv';
+import { parseNumberInput } from '../domain/numbers';
 
 type Field = keyof Pick<
   ItemInput,
@@ -106,12 +107,12 @@ function matchColumns(header: string[]) {
 }
 
 function parseWhole(raw: string, label: string, errors: string[], required: boolean): number | null {
-  const t = raw.trim().replace(/,/g, '');
+  const t = raw.trim();
   if (t === '') {
     if (required) errors.push(`${label} is required.`);
     return null;
   }
-  const n = Number(t);
+  const n = parseNumberInput(t);
   if (!Number.isFinite(n) || !Number.isInteger(n)) errors.push(`${label} "${raw.trim()}" must be a whole number.`);
   else if (n < 0) errors.push(`${label} can't be negative.`);
   else return n;
@@ -124,7 +125,7 @@ function parseMoney(raw: string, label: string, errors: string[], required: bool
     if (required) errors.push(`${label} is required.`);
     return null;
   }
-  if (Number.isNaN(v)) errors.push(`${label} "${raw.trim()}" isn't a valid amount.`);
+  if (Number.isNaN(v)) errors.push(`${label} "${raw.trim()}" isn't a clear amount. ${moneyInputError(raw) ?? ''}`.trim());
   else if (v < 0) errors.push(`${label} can't be negative.`);
   else return v;
   return null;
@@ -132,7 +133,7 @@ function parseMoney(raw: string, label: string, errors: string[], required: bool
 
 const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
 
-export function previewInventoryImport(text: string, data: AppData): ImportPreview {
+export function previewInventoryImport(text: string, data: AppData, today: string = todayISO()): ImportPreview {
   const table = parseCsv(text);
   const empty: ImportPreview = { fileRows: 0, rows: [], errors: [], warnings: [], missingColumns: [], ignoredColumns: [], matchedColumns: [] };
   if (table.length === 0) {
@@ -168,6 +169,7 @@ export function previewInventoryImport(text: string, data: AppData): ImportPrevi
     const rawDate = cell(row, 'purchaseDate').trim();
     const purchaseDate = parseFlexibleDate(rawDate);
     if (rawDate && !purchaseDate) problems.push(`Purchase date "${rawDate}" isn't a recognised date (use YYYY-MM-DD).`);
+    else if (purchaseDate && purchaseDate > today) problems.push(`Purchase date "${rawDate}" is in the future. Today is ${formatDate(today)}.`);
 
     const sku = cell(row, 'sku').trim();
     if (sku) {

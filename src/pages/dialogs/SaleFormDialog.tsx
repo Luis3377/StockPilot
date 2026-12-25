@@ -4,17 +4,18 @@ import { recordSale, saleBeforePurchase, saleInputErrors, saleUnitCost, setItemP
 import { computeSale, convertSalePrice, knownPlatforms, uniqueSorted } from '../../domain/calc';
 import { isDomainError } from '../../domain/errors';
 import { formatDate, todayISO } from '../../domain/dates';
-import { formatPercent, multiplyMoney, parseMoneyInput, roundMoney } from '../../domain/money';
+import { formatPercent, moneyInputError, multiplyMoney, parseMoneyInput, roundMoney } from '../../domain/money';
 import type { PriceMode, Sale } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
 import { PLATFORM_SUGGESTIONS } from '../../lib/modes';
 import { useMoney } from '../../lib/hooks';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { MoneyField, QuantityField, Segmented, SelectField, TextAreaField, TextField } from '../../ui/Fields';
 import { EmptyState } from '../../ui/EmptyState';
 import { useToast } from '../../ui/Toast';
 import { cn } from '../../ui/cn';
+import { parseNumberInput } from '../../domain/numbers';
 
 /** Values to start a new sale with (e.g. from an eBay order in payout reconciliation). The user still checks and saves it. */
 export interface SalePrefill {
@@ -153,7 +154,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
   const early = item && form.saleDate ? saleBeforePurchase(data, item, form.saleDate) : null;
   const itemDeleted = sale && !data.items.some((i) => i.id === sale.itemId) && form.itemId === sale.itemId;
   const available = (item?.quantity ?? 0) + (sale && sale.itemId === form.itemId ? sale.quantity : 0);
-  const qty = Number(form.quantity) || 0;
+  const qty = parseNumberInput(form.quantity) || 0;
   // Same rule as saving: a sale records the cost leaving inventory (exact to the cent).
   const unitCost = sale && sale.itemId === form.itemId ? sale.unitCost : item ? saleUnitCost(item, qty) : 0;
   const revenueForFees = form.priceMode === 'per_unit' ? num(form.salePrice) * qty : num(form.salePrice);
@@ -194,7 +195,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
         if (required) fieldErrors[key] = 'Enter the sale price';
         return required ? null : 0;
       }
-      if (Number.isNaN(v)) fieldErrors[key] = 'Enter an amount like 12.50';
+      if (Number.isNaN(v)) fieldErrors[key] = moneyInputError(form[key]) ?? 'Enter an amount like 12.50';
       return Number.isNaN(v) ? null : v;
     };
     const salePrice = moneyOrNull('salePrice', true);
@@ -203,7 +204,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
     if (!form.itemId) fieldErrors.itemId = 'Choose the item you sold';
     const input: SaleInput = {
       itemId: form.itemId,
-      quantity: form.quantity.trim() === '' ? null : Number(form.quantity),
+      quantity: form.quantity.trim() === '' ? null : parseNumberInput(form.quantity),
       salePrice,
       priceMode: form.priceMode,
       platform: form.platform,
@@ -273,7 +274,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
           <Button onClick={onClose}>Close</Button>
         ) : (
           <>
-            <Button onClick={onClose}>Cancel</Button>
+            <DialogCancel onClick={onClose} />
             <Button variant="primary" type="submit" form="sale-form-el">
               {sale ? 'Save changes' : 'Record sale'}
             </Button>
@@ -389,7 +390,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
               </div>
               <MoneyField label="Shipping you paid" hint="Leave blank if the buyer paid" currency={currency} value={form.shipping} onChange={(v) => set('shipping', v)} error={errors.shipping} />
               <MoneyField label="Other expenses" hint="Packaging, promotion, etc." currency={currency} value={form.otherExpenses} onChange={(v) => set('otherExpenses', v)} error={errors.otherExpenses} />
-              <TextField label="Sale date" type="date" required value={form.saleDate} onChange={(v) => set('saleDate', v)} error={errors.saleDate} />
+              <TextField label="Sale date" type="date" required value={form.saleDate} onChange={(v) => set('saleDate', v)} error={errors.saleDate} max={todayISO()} />
             </div>
             {early && (
               <div className="rounded-xl border border-warn/40 bg-warn-soft p-3 text-sm text-warn-text" data-testid="sale-before-purchase">

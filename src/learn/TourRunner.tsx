@@ -288,12 +288,18 @@ export function TourRunner({ lesson, active, staticEnv }: { lesson: Lesson; acti
     const timer = window.setInterval(measure, 250);
     window.addEventListener('scroll', onFrame, true);
     window.addEventListener('resize', onFrame);
+    // A dialog sliding in moves its fields without scrolling: measure again when it stops, so the
+    // box doesn't wait for the next interval in the wrong place (on a busy device, then jump).
+    window.addEventListener('animationend', onFrame, true);
+    window.addEventListener('transitionend', onFrame, true);
     return () => {
       mark([]);
       window.clearInterval(timer);
       cancelAnimationFrame(raf);
       window.removeEventListener('scroll', onFrame, true);
       window.removeEventListener('resize', onFrame);
+      window.removeEventListener('animationend', onFrame, true);
+      window.removeEventListener('transitionend', onFrame, true);
     };
   }, [step, steps, stepKey, index, go]);
 
@@ -870,8 +876,8 @@ function Popover(p: PopoverProps) {
                     variant="primary"
                     icon={<GraduationCap className="size-4" />}
                     onClick={p.onNextLesson}
-                    // max-w-full: a long lesson title wraps inside the lesson box instead of running off a phone screen.
-                    className="h-auto min-h-8 max-w-full py-1 text-left whitespace-normal"
+                    // A long lesson title wraps inside the lesson box instead of running off a phone screen.
+                    wrap
                     data-testid="tour-next-lesson"
                   >
                     Next: {p.nextLesson.title}

@@ -100,6 +100,27 @@ export const SUGGESTED_QUESTIONS = [
   'How did my business perform this month?',
 ];
 
+/** Questions about selling or running a business: not offered to collectors (QA, 2026-12-25). */
+const BUSINESS_ONLY_QUESTIONS = new Set(['What is my profit per hour?', 'Which products are running low?', 'How much profit have my bulk lots made?', 'How did my business perform this month?']);
+
+/** For a collector who doesn't track sales: questions about the collection itself. */
+export const COLLECTION_QUESTIONS = ['What’s my inventory worth?', 'How much have I paid for my collection?', 'What does market value mean?', 'How many items do I have?', 'Is anything missing since my last count?'];
+
+/** The suggested questions that fit the mode (a collector without sales isn't asked about profit). */
+export function suggestedQuestions(settings: Pick<Settings, 'mode' | 'collectorSalesEnabled'>): string[] {
+  if (settings.mode !== 'collector') return SUGGESTED_QUESTIONS;
+  if (!settings.collectorSalesEnabled) return COLLECTION_QUESTIONS;
+  return SUGGESTED_QUESTIONS.filter((q) => !BUSINESS_ONLY_QUESTIONS.has(q));
+}
+
+/** Follow-ups from an answer, minus the ones that don't fit the mode (topped up with ones that do). */
+export function followUpsFor(followUps: string[], settings: Pick<Settings, 'mode' | 'collectorSalesEnabled'>, count = 4): string[] {
+  const fit = suggestedQuestions(settings);
+  const known = new Set(SUGGESTED_QUESTIONS);
+  const kept = followUps.filter((q) => fit.includes(q) || !known.has(q));
+  return kept.length ? kept : fit.slice(0, count);
+}
+
 /** Period phrases offered when a question doesn't say which dates it means. */
 const PERIOD_CHOICES = ['this month', 'last month', 'this year', 'in total'];
 

@@ -74,6 +74,8 @@ export function RestoreDialog({ open, onClose, onRestored, checkOnly = false }: 
 
   return (
     <Dialog
+      // Choosing a file isn’t typed work.
+      confirmDiscard={false}
       open={open}
       onClose={onClose}
       title={checkOnly ? 'Check a backup file' : 'Restore from backup'}

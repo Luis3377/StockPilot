@@ -230,3 +230,26 @@ The full map is in [TUTORIAL_QA_1.md](TUTORIAL_QA_1.md#tests): Practice Mode dat
 ## Tutorial beta readiness → tests
 
 The full map is in [TUTORIAL_BETA_READINESS.md](TUTORIAL_BETA_READINESS.md#tests). New: `src/learn/beta.test.ts` (the Predicted vs. actual and Monthly Close text checked against the engines' figures across dates, resume eligibility, the practice write guard, closing text, help-topic steps) and `e2e/beta-readiness.spec.ts` (the same on screen on desktop and iPhone 13, Escape in forms, a stale form in a second tab, highlights, phone sheet, quantity validation, Resume tour, demo figures unchanged). Lesson helpers for browser tests are in `e2e/tourHelpers.ts`.
+
+## Beta release candidate 2 → tests
+
+Fixes from the first beta's QA (`BUG_TRACKER.md` SP-018 to SP-033). Every test below failed on the code before its fix.
+
+| Area | Tests |
+| --- | --- |
+| Money input: decimal commas refused, US grouping kept, CSV preview amounts (SP-018) | `src/domain/money.test.ts`, `src/csv/inventoryImport.test.ts`, `src/marketplace/ebay.test.ts`, `e2e/money-input.spec.ts` |
+| Typed quantities, counts, percentages, settings (SP-028) | `src/domain/numbers.test.ts`, `src/csv/inventoryImport.test.ts`, `e2e/polish.spec.ts` |
+| Local calendar dates in 12 zones, month/year-end, daylight saving (SP-019, SP-020) | `src/domain/timezones.test.ts`, `src/domain/noUtcDates.test.ts`, `e2e/timezones.spec.ts`, `npm run test:tz` |
+| Future dates (SP-021) | `src/domain/futureDates.test.ts`, `e2e/timezones.spec.ts` |
+| Manifest behind the sign-in (SP-022) | `e2e/install.spec.ts` |
+| Discard question, dialog spacing, notifications, narrow phones on the beta build (SP-023, SP-024, SP-027, SP-029) | `e2e/layout.spec.ts`, `src/ui/gridColumns.test.ts` |
+| Net gain/loss label (SP-025), erase sees every record (SP-026) | `src/insights/adjustments.test.ts`, `e2e/betafixes.spec.ts`, `src/data/storedRecords.test.ts`, `e2e/payouts.spec.ts` |
+| Wording, defaults and focus per mode (SP-031, SP-032) | `src/insights/polish.test.ts`, `e2e/polish.spec.ts` |
+| Lesson box timing (SP-030) | `e2e/tutorial.spec.ts` (`settledBox`), `e2e/beta-readiness.spec.ts` |
+| Labels inside their buttons at 320–430 px, header name with wider fonts (SP-033) | `e2e/layout.spec.ts` (narrow-phone sweep), `e2e/tourHelpers.ts` (`buttonsInside`) |
+
+GitHub's runners draw text in DejaVu Sans, about 18% wider than the Inter installed in cloud
+sessions. A layout test that passes in a session but fails in CI: run it again with
+`FONTCONFIG_FILE=$PWD/scripts/ci-fonts/fonts.conf` (it hides Inter). The RC2 narrow-phone, payout,
+lesson and tour specs pass with both fonts.
+

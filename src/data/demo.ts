@@ -101,7 +101,7 @@ function markSample(data: AppData, ids: string[]): AppData {
  * time, and a tax reserve. Monthly Close and eBay payouts are left for you to try: a closed month
  * would lock the demo's older sales, and payout reports have to be your own.
  */
-function addShowcase(input: AppData, today: string): AppData {
+function addShowcase(input: AppData, today: string, currency: string): AppData {
   let data = input;
   const day = (n: number) => addDays(today, -n);
   const named = (prefix: string) => data.items.find((i) => i.name.startsWith(prefix))!;
@@ -184,14 +184,15 @@ function addShowcase(input: AppData, today: string): AppData {
   data = addTimeEntry(data, { date: day(20), minutes: 45, activity: 'listing', links: [], split: 'equal' }, { now: iso(day(20)) }).data;
 
   // Financial Planning: a 25% tax set-aside with one deposit.
-  data = setTaxPercent(data, 25, { now: iso(day(3)) });
+  // The currency goes into the planning history text, like on the Planning page (QA: "150.00").
+  data = setTaxPercent(data, 25, { now: iso(day(3)), currency });
   const tax = data.planning.categories.find((c) => c.kind === 'tax');
-  if (tax) data = addEntry(data, { categoryId: tax.id, date: day(3), kind: 'deposit', amount: 150, note: 'Sample deposit.' }, {}, { now: iso(day(3)) }).data;
+  if (tax) data = addEntry(data, { categoryId: tax.id, date: day(3), kind: 'deposit', amount: 150, note: 'Sample deposit.' }, {}, { now: iso(day(3)), currency }).data;
   return data;
 }
 
 /** Builds the full demo dataset relative to `today` so dates always look recent. */
-export function buildDemoData(today: string = todayISO()): AppData {
+export function buildDemoData(today: string = todayISO(), currency = 'USD'): AppData {
   let data = emptyData();
   const ids: string[] = [];
   for (const def of ITEMS) {
@@ -220,7 +221,7 @@ export function buildDemoData(today: string = todayISO()): AppData {
     }
   }
 
-  data = addShowcase(data, today);
+  data = addShowcase(data, today, currency);
 
   // A completed Count Check from two weeks ago with one approved shortage.
   const countDay = iso(addDays(today, -14));

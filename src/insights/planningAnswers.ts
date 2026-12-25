@@ -6,7 +6,7 @@
 
 import type { AppData, Sale, Settings } from '../domain/types';
 import { computeSale } from '../domain/calc';
-import { formatDate, type DateRange } from '../domain/dates';
+import { formatDate, type DateRange, localDate } from '../domain/dates';
 import { formatMoney, fromCents, toCents } from '../domain/money';
 import { plural } from '../domain/format';
 import { calcContext, saleRecord, type CalcLine, type Calculation, type SourceRecord } from './calculations';
@@ -110,11 +110,11 @@ export function planningAnswer(q: string, data: AppData, settings: Settings, tod
     const before = profitLines(cc, prev.sales, 'before', `Recorded realized profit in ${prev.period.label}`);
     const tax = percentLines[0];
     const p = tax.category.percent!;
-    const changed = data.planning.audit.filter((a) => a.kind === 'percent' && a.at.slice(0, 10) >= prev.period.start);
+    const changed = data.planning.audit.filter((a) => a.kind === 'percent' && localDate(a.at) >= prev.period.start);
     return {
       intent,
       text: `At your ${percentText(p)} setting for ${tax.category.name}, the suggested reserve is ${money(fromCents(reserveCents(now.cents, p)))} for ${L}${toDate} (${percentText(p)} of ${money(fromCents(now.cents))}), against ${money(fromCents(reserveCents(before.cents, p)))} for ${prev.period.label} (${percentText(p)} of ${money(fromCents(before.cents))}). It follows your recorded profit.`,
-      details: [...changed.map((a) => `You changed a percentage on ${formatDate(a.at.slice(0, 10))}: ${a.detail}. Both months are shown at today’s setting.`), caveat],
+      details: [...changed.map((a) => `You changed a percentage on ${formatDate(localDate(a.at))}: ${a.detail}. Both months are shown at today’s setting.`), caveat],
       calculation: {
         metric: 'profit_change_for_reserve',
         title: `Recorded profit behind the reserve: ${prev.period.label} and ${L}`,

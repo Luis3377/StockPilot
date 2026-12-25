@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Calculator, Plus } from 'lucide-react';
 import { calculateBid, KIND_LABELS, STATUS_LABELS } from '../domain/bids';
-import { formatDate } from '../domain/dates';
+import { formatDate, localDate } from '../domain/dates';
 import type { BidPlan, BidPlanStatus } from '../domain/types';
 import { useAppState } from '../data/store';
 import { useMoney } from '../lib/hooks';
@@ -65,7 +65,7 @@ export function BidsPage() {
           {shown.length === 0 ? (
             <p className="text-sm text-ink-2">No plans here.</p>
           ) : (
-            <ul className="grid gap-3 md:grid-cols-2" data-testid="bid-list">
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="bid-list">
               {shown.map((p) => (
                 <li key={p.id}>
                   <PlanCard plan={p} />
@@ -90,7 +90,7 @@ function PlanCard({ plan }: { plan: BidPlan }) {
         <div className="min-w-0">
           <h2 className="font-semibold break-words text-ink">{plan.name}</h2>
           <p className="mt-0.5 text-sm text-muted">
-            {KIND_LABELS[plan.kind]} · {formatDate(plan.updatedAt.slice(0, 10))}
+            {KIND_LABELS[plan.kind]} · {formatDate(localDate(plan.updatedAt))}
           </p>
         </div>
         <Badge tone={STATUS_TONES[plan.status]}>{STATUS_LABELS[plan.status]}</Badge>

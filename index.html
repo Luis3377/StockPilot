@@ -11,7 +11,8 @@
     <meta name="apple-mobile-web-app-title" content="StockPilot" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- Cookies are sent with the manifest so it loads behind the beta's sign-in (Cloudflare Access), SP-022. -->
+    <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
     <title>StockPilot</title>
     <script>
       // Apply the saved theme before first paint to avoid a flash.

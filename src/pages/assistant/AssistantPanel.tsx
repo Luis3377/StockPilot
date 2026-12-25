@@ -6,7 +6,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowUp, Calculator, CheckCircle2, ChevronDown, ShieldCheck, Sparkles, User } from 'lucide-react';
-import { answerQuestion, SUGGESTED_QUESTIONS, type AssistantAnswer } from '../../insights/assistant';
+import { answerQuestion, followUpsFor, suggestedQuestions, type AssistantAnswer } from '../../insights/assistant';
 import { verifyCalculation, type Calculation, type CalcLine } from '../../insights/calculations';
 import { buildExplainFacts, checkExplanation } from '../../insights/explainFacts';
 import { canonicalQuestion } from '../../ai/explainSchema';
@@ -56,7 +56,8 @@ export function AssistantPanel() {
   };
 
   const last = turns[turns.length - 1];
-  const chips = last ? (last.answer.followUps.length ? last.answer.followUps : SUGGESTED_QUESTIONS.slice(0, 4)) : SUGGESTED_QUESTIONS;
+  // Only questions that fit the mode: a collector isn't offered profit-per-hour or payouts (QA).
+  const chips = last ? followUpsFor(last.answer.followUps, settings) : suggestedQuestions(settings);
 
   return (
     <Card className="flex flex-col p-4 sm:p-5 xl:sticky xl:top-6" data-testid="assistant">
@@ -298,7 +299,7 @@ function CalculationSummary({ calc }: { calc: Calculation }) {
 function AnswerTable({ answer }: { answer: AssistantAnswer }) {
   const table = answer.table!;
   return (
-    <div className="mt-2 overflow-x-auto rounded-lg border border-line bg-surface">
+    <div className="mt-2 overflow-x-auto rounded-lg border border-line bg-surface" tabIndex={0} role="region" aria-label="Figures behind this answer">
       <table className="w-full text-xs">
         <thead className="bg-surface-2 text-left text-ink-2">
           <tr>

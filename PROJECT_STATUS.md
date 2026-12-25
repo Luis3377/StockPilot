@@ -1,39 +1,39 @@
 # Project status
 
-_Last updated: 2026-12-25 (first beta deploy live, behind the sign-in)_
+_Last updated: 2026-12-25 (release candidate 2 deployed to the private beta as `f5261ab-my3espgm`; Cowork retest Parts 1–7 next)_
 
 ## Where things stand
 
-- **The private beta is live** at `https://stockpilot-beta.pages.dev`, behind Cloudflare Access,
-  running build **`d91e75b-my2j3v2t`** (commit `d91e75b71e827c4a3cc88fdb811866c1baa4f486`,
-  approved by the owner 2026-12-25). Run 51729293899: build passed; the owner approved; the
-  pre-upload check confirmed `stockpilot-beta.pages.dev` / `main`; 51 files uploaded.
-  Signed out, every address (main, files, the new deployment `6a34bb94.…`, made-up addresses)
-  answers `302` to the sign-in. The deployed files were checked: Beta, no AI, no feedback link yet
-  (`QA_RESULTS.md`, 2026-12-25). Not yet checked: the live site **after signing in** (owner +
-  Cowork, `docs/beta/COWORK_POSTDEPLOY_TEST_HANDOFF.md`). No testers invited.
+- **Release candidate 2 is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
+  Cloudflare Access): build **`f5261ab-my3espgm`**, commit `f5261ab16a393763756829a4297cc1df7a830e8a`
+  (`claude/beta-rc-2`), deployed 2026-12-25 20:24 UTC after the owner's "go" and approval (run
+  51839463873; new deployment `fd8b5dcf.stockpilot-beta.pages.dev`). It fixes everything the first
+  beta's QA found (SP-018 to SP-027, its smaller observations as SP-032) and what turned up looking
+  for the same causes (SP-028 to SP-031, SP-033): `BUG_TRACKER.md`.
+- **Checked by Claude** (`QA_RESULTS.md`, 2026-12-25): every release check on a clean checkout of the
+  approved commit (unit 734/734, and in Chicago, LA, Tokyo; worker 88/88; browser suite 463/0/0;
+  upgrade check; version guard 14/14; beta build; paid-AI refusal 10/10); records saved by the
+  live `d91e75b`, including the defect-affected ones, open in RC2 unchanged; `beta` moved by
+  fast-forward; the deploy waited for the owner's approval; the uploaded files are identical to a
+  local build of the commit (apart from the build label); signed out, every address `302`s to the
+  sign-in; the deployed files show Beta, build `f5261ab-my3espgm`, no AI. Database version 2, the
+  backup format and stored records unchanged; nothing corrected silently.
+- **Not yet checked:** the live site after signing in. Cowork's Part 0 baseline was taken before
+  the deploy; Parts 1 to 7 are next (`docs/beta/COWORK_RC2_RETEST_HANDOFF.md`). No testers invited.
 - **Infrastructure: done 2026-12-24** by Claude Cowork and the owner
   (`docs/beta/COWORK_INFRA_HANDOFF.md`, findings folded into `docs/DEPLOYMENT.md`): production gate
   on `github-pages`; Zero Trust Free (team `stockpilot-beta`, One-time PIN); Pages project
-  `stockpilot-beta` (production branch `main`) holding only the placeholder; Access on the main
-  and every preview address (two applications, one shared policy with only the owner's email),
-  verified signed out; Pages-only API token (expires **2027-03-24**); GitHub `beta` environment
-  with reviewer, `beta`-only branch rule and both secrets. Rechecked by Claude 2026-12-25: signed
-  out, the main address, `/version.json` and a made-up preview address all `302` to the sign-in.
-- **The deployed commit** `d91e75b` contains: the working branch `claude/funny-mccarthy-g5cp6t`
-  @ `9140858` (= PR #16, open, not merged); `claude/beta-rc-prep` (doc corrections, Cowork
-  handoff, placeholder, SP-016 fix, SP-017 test fix); the version guard (`926da14`, merged in
-  `dbbd69c`; the `claude/version-guard` branch on GitHub is still `07a44ec`). Its app code is
-  identical to `6d1e91b`.
-- **Branches on GitHub:** `beta` = `d91e75b` (what's deployed; a push to it deploys only after
-  approval). `claude/beta-rc-1`: `d91e75b` on GitHub; locally it has two more docs-only commits
-  (Cowork's findings, deploy results, the post-deploy test handoff), not pushed yet: the owner is
-  asked first.
+  `stockpilot-beta` (production branch `main`); Access on the main and every preview address (two
+  applications, one shared policy with only the owner's email); Pages-only API token (expires
+  **2027-03-24**); GitHub `beta` environment with reviewer, `beta`-only branch rule and both secrets.
+- **Branches on GitHub:** `beta` = `f5261ab` (what's deployed; a push to it deploys only after
+  approval). `claude/beta-rc-2` = RC2 (`f5261ab` + documentation-only commits; continue from it).
+  `claude/beta-rc-1` @ `4c938a7` (the first beta `d91e75b` + two docs commits). PR #17
+  (`claude/beta-rc-2` → `claude/beta-rc-1`) and PR #16 are open, not merged.
 - **Default branch** `claude/stockpilot-prototype` @ `281d57b` (Oct 28) is what's live on GitHub
   Pages. Untouched (one deployment, Oct 28).
-- **Health on `d91e75b`:** unit 467/467, worker 88/88, browser suite **399 passed, 0 failed,
-  0 flaky**, upgrade check passed, version-guard check 14/14, beta build OK, paid-AI refusal 10/10,
-  GitHub CI 4/4. No open S1/S2.
+- **The first beta** (`d91e75b-my2j3v2t`, deployed 2026-12-25 05:19 UTC) and its QA by Cowork:
+  private, Beta, no AI, arithmetic exact; ten defects and twelve observations, all fixed in RC2.
 - Not done, by the owner's limits: no merges, no production change, no paid AI, scanner Worker
   untouched, no testers invited, no forms published, no expenses.
 
@@ -44,18 +44,22 @@ _Last updated: 2026-12-25 (first beta deploy live, behind the sign-in)_
 | 1–9 | Docs, tutorial verification, audit, fixes, polish, data/perf/privacy, integration plan, beta prep, roadmap | Done (session log below) |
 | 10 | Owner decisions of 2026-12-20: #16, deploy gate, beta tools, version guard, beta package | Done for everything Claude can do |
 | 11 | Owner decisions of 2026-12-24: Cloudflare beta with the version guard, AI off, $0, production and scanner Worker untouched | Release candidate done; infrastructure done (Cowork + owner) |
-| 12 | First beta deploy (owner's "go", 2026-12-25) | **Live** behind the sign-in; signed-in test pass next |
+| 12 | First beta deploy (owner's "go", 2026-12-25) | Done; tested by Cowork (SP-018 to SP-027 found) |
+| 13 | Release candidate 2 (QA fixes) deployed (owner's "go", 2026-12-25) | **Live** as `f5261ab-my3espgm`; Cowork retest Parts 1–7 next |
+| 13 | Release candidate 2 (owner's brief, 2026-12-25): the QA's defects and polish, same root causes elsewhere, expanded tests | **Ready** on `claude/beta-rc-2`; deploy waits for the owner's "go" |
 
 ## Next step
 
-1. **Owner + Cowork:** the independent test pass in `docs/beta/COWORK_POSTDEPLOY_TEST_HANDOFF.md`
-   (signed-in checks: Beta label, build `d91e75b`, no AI, main paths, production unchanged).
-2. **Owner:** checklist part B (own use, iPhone, feedback form), then the "go" to invite.
-3. **Claude:** triage what the test pass finds; fixes go into a new release candidate, deployed
-   only after the owner's "go" for that commit and approval of the run.
+1. **Owner + Cowork:** Parts 1 to 7 of `docs/beta/COWORK_RC2_RETEST_HANDOFF.md` against the Part 0
+   baseline (copied into it). Everything that saves runs in demo mode, so the baseline records stay
+   untouched. Results go to a Claude Code session; a problem means a new release candidate, never
+   a fix in the live beta.
+2. **Owner:** the decisions below (feedback form first), then checklist part B (own use, iPhone,
+   feedback form linked) and the "go" to invite testers.
 
-For later deploys: if a run stops at "Check the beta project", a secret value is probably wrong (or the token expired, 2027-03-24); the owner
-re-enters it in the `beta` environment and re-runs the job. Never print the values.
+For later deploys: if a run stops at "Check the beta project", a secret value is probably wrong (or
+the token expired, 2027-03-24); the owner re-enters it in the `beta` environment and re-runs the
+job. Never print the values.
 
 ## Owner decisions (2026-12-24)
 
@@ -94,16 +98,23 @@ the owner's explicit approval.
 Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
 `docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:
 
-1. **Push the docs-only commits** on `claude/beta-rc-1` (Cowork's findings, post-deploy test
-   handoff). Not pushed until you say so.
-2. **Turn on two-factor sign-in for Cloudflare** (Cowork saw it off on 2026-12-24). Recommended.
-3. **Renew the Cloudflare token before 2027-03-24** (`docs/DEPLOYMENT.md`, section 3 step 4).
-4. **The existing scanner Worker** is live and enabled with its AI key (left untouched by your
+1. **Link the feedback form before inviting testers.** Without it, RC2's welcome note tells testers
+   to reply to their invitation (and Settings can copy diagnostics). Inviting before the form exists
+   is possible but feedback then arrives by email.
+2. **Decimal commas:** RC2 refuses `12,50` with a clear message instead of guessing. Accepting
+   European formats for EUR/GBP users would be a later product change (ROADMAP 1.14).
+3. **Future dates:** RC2 refuses dates after today for sales, purchases, bulk lots, logged time and
+   trips (planning and Max Bid keep future dates). Should a trip or time entry ever be logged ahead?
+4. **Defaults RC2 chose (confirm or change):** Year-End Review opens on the latest past year that
+   has sales and no review, else this year; switching to Small business sets the low-stock default
+   of 5 only when none is set; a collector without sales sees no "Sitting the longest" section;
+   the standard build's Settings → About says "Early version" (the beta says "Private beta").
+5. **Turn on two-factor sign-in for Cloudflare** (Cowork saw it off on 2026-12-24). Recommended.
+6. **Renew the Cloudflare token before 2027-03-24** (`docs/DEPLOYMENT.md`, section 3 step 4).
+7. **The existing scanner Worker** is live and enabled with its AI key (left untouched by your
    decision). The beta never calls it. Do you want it switched off (`SCANNER_ENABLED=false`) for
    the beta period? Only you can change it; it's not needed for the beta.
-5. Optional: a PR for `claude/beta-rc-1` on top of #16, so it's visible in the stack (only if
-   you ask for one).
-6. Later: authorization for the top-down merges and the production deploy
+8. Later: authorization for the top-down merges and the production deploy
    (`docs/INTEGRATION_PLAN.md`, `docs/RELEASE_CHECKLIST.md` part D).
 
 **Important for any release:** never roll back the live site to the Oct 28 version once users
@@ -115,6 +126,38 @@ version guard, it can't open them at all).
 _None._
 
 ## Session log
+
+### Session 1 (RC2 deploy) — 2026-12-25
+- Cowork's Part 0 baseline (read on `d91e75b`, made-up records) and the owner's "go" for
+  `f5261ab16a393763756829a4297cc1df7a830e8a`, private beta only.
+- Reran every release check on a clean checkout of that commit: all passed. Added a scratch check
+  that records saved by `d91e75b`, including the defect-affected ones, open in RC2 unchanged.
+- `beta` fast-forwarded to `f5261ab` (no force); the deploy waited for the owner (reviewer
+  Luis3377); the artifact matched a local build; the owner approved; deployed at 20:24 UTC
+  (`f5261ab-my3espgm`, 51 files). Signed-out checks, the deployed files in a browser, production
+  unchanged: all as expected (`QA_RESULTS.md`).
+- Retest handoff updated for Parts 1–7: the baseline figures, demo mode for every step that saves,
+  the build to expect, and a corrected step (the beta says "Private beta", not "Early version").
+
+### Session 1 (release candidate 2) — 2026-12-25
+- The owner's brief: fix everything the first beta's QA found, prioritizing money, data integrity
+  and dates; the polish list; tests written to fail first; look for the same causes elsewhere;
+  prepare RC2 and a Cowork retest. No deploys, merges, Cloudflare changes, paid AI or testers.
+- Phase 1: SP-018 (money), SP-019/020 (local dates), SP-021 (future dates), SP-022 (manifest),
+  SP-023 (discard question), SP-024 (narrow phones), SP-025, SP-026, SP-027, and notifications
+  moved off dialog buttons. Phase 2: the twelve smaller observations (SP-032).
+- Phase 4 finds: SP-028 (typed quantities and counts changed silently), SP-029 (two phone pages
+  scrolled sideways, hidden by a blind width check), SP-030 (lesson box lag and two load-sensitive
+  tests, already failing on RC1), SP-031 (collector Insights wording).
+- Full regression on `df3f863`: everything passed (`QA_RESULTS.md`). Docs, `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`.
+- GitHub CI was red on mobile from `106bd7e` while every local run passed: its font (DejaVu Sans)
+  is wider. Reproduced with `scripts/ci-fonts/fonts.conf`; looking further found labels running out
+  of their buttons with any font (SP-033, fixed in `0c1de32`). One guided-tour flake on CI traced
+  to the `settledBox` helper (SP-030 follow-up, `ea8ba8e`). Every check rerun on the final code:
+  all passed; GitHub CI 4/4. PR opened.
+- Known limitations kept: unit-test fixtures use noon UTC, so the whole suite is valid from UTC−11
+  to UTC+11 (the dedicated time-zone tests cover +13 and +14); the Sales page shows the inventory
+  losses card only once a sale exists (no period picker there before that).
 
 ### Session 1 (first beta deploy) — 2026-12-25
 - Cowork finished the infrastructure on 2026-12-24 (its report is in `QA_RESULTS.md`). The owner

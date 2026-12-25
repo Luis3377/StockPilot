@@ -21,7 +21,8 @@ export function InsightsPage() {
 
   const sections: ReactNode[] = [
     <Section key="low" section={report.lowStock} />,
-    <Section key="slow" section={report.slowMoving} />,
+    // "Hasn't sold in 60 days" means nothing to a collector who doesn't sell.
+    selling && <Section key="slow" section={report.slowMoving} />,
     selling && <Section key="pricing" section={report.pricingRisks} />,
     selling && (
       <Section
@@ -49,7 +50,7 @@ export function InsightsPage() {
     <>
       <PageHeader
         title="StockPilot Insights"
-        description="Alerts, recommendations and answers calculated from your own inventory and sales records."
+        description={`Alerts, recommendations and answers calculated from your own ${selling ? 'inventory and sales records' : 'collection records'}.`}
         eyebrow={
           <Badge tone="accent" icon={<Lightbulb className="size-3" />}>
             {scannerEnabled ? 'Calculated by rules · AI only explains, when you ask' : 'Rule-based · no AI model'}

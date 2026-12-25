@@ -5,7 +5,7 @@ import { deleteSale } from '../domain/actions';
 import { computeSale, inventoryTotals, nameKey, platformLabel, projectUnsold, salesByPlatform, salesInRange, totalSales } from '../domain/calc';
 import { formatDate, periodRange, PERIOD_OPTIONS, todayISO, type DateRange, type PeriodKey } from '../domain/dates';
 import { formatPercent, fromCents, toCents } from '../domain/money';
-import { adjustmentSummary } from '../insights/adjustments';
+import { adjustmentSummary, netInventoryLabels } from '../insights/adjustments';
 import { store, useAppState } from '../data/store';
 import { profitSummaryCsv, salesCsv } from '../csv/exports';
 import { downloadText, fileStamp } from '../lib/download';
@@ -254,6 +254,7 @@ function InventoryLossCard({ range, netProfit, money }: { range: DateRange; netP
   const a = adjustmentSummary(data, range);
   if (!a.losses.records.length && !a.found.records.length && !a.personal.records.length && !a.returns.records.length) return null;
   const after = fromCents(toCents(netProfit) + toCents(a.netLoss));
+  const labels = netInventoryLabels(a.netLoss);
   const row = (label: string, g: { amount: number; records: unknown[] }, testId: string) =>
     g.records.length ? (
       <div className="flex flex-wrap justify-between gap-x-3 py-1" data-testid={testId}>
@@ -273,11 +274,11 @@ function InventoryLossCard({ range, netProfit, money }: { range: DateRange; netP
         {row('Lost, damaged or missing', a.losses, 'loss-losses')}
         {row('Units found', a.found, 'loss-found')}
         <div className="flex flex-wrap justify-between gap-x-3 py-1 font-medium" data-testid="loss-net">
-          <dt className="text-ink">Net documented inventory loss</dt>
+          <dt className="text-ink">{labels.net}</dt>
           <dd className="tabular text-ink">{money(a.netLoss)}</dd>
         </div>
         <div className="flex flex-wrap justify-between gap-x-3 py-1" data-testid="loss-after">
-          <dt className="text-ink-2">Realized sales profit after documented inventory losses</dt>
+          <dt className="text-ink-2">{labels.after}</dt>
           <dd className={cn('tabular font-medium', after < 0 ? 'text-bad-text' : 'text-ink')}>{money(after)}</dd>
         </div>
         {row('Taken for personal use (not a business loss; shown apart)', a.personal, 'loss-personal')}

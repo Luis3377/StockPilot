@@ -12,7 +12,8 @@ import { installContext } from '../lib/platform';
 import { DataRisks, Disclosure, HomeScreenAdvice, MoveDataSteps } from './DataSafety';
 import { formatPercent } from '../domain/money';
 import type { Settings, ThemePreference } from '../domain/types';
-import { CURRENCIES, MODES, modeInfo } from '../lib/modes';
+import { CURRENCIES, MODES, modeSwitchMessage, settingsForMode } from '../lib/modes';
+import type { UserMode } from '../domain/types';
 import { useRadioGroup } from '../ui/useRadioGroup';
 
 const MODE_IDS = MODES.map((m) => m.id);
@@ -24,13 +25,15 @@ import { CopyDiagnostics } from './CopyDiagnostics';
 import { Segmented, SelectField, Toggle } from '../ui/Fields';
 import { Badge } from '../ui/Badge';
 import { forgetPhotos } from '../ui/Photo';
+import { hasStoredRecords, storedRecords } from '../data/storedRecords';
 import { useConfirm } from '../ui/Confirm';
 import { useToast } from '../ui/Toast';
 import { cn } from '../ui/cn';
 import { useDialogs } from './dialogs/DialogHub';
 import { ScannerSettings } from './ScannerSettings';
 import { scannerEnabled } from '../ai/config';
-import { plural, pluralWord } from '../domain/format';
+import { listText, plural, pluralWord } from '../domain/format';
+import { parseNumberInput } from '../domain/numbers';
 
 function Section({ id, title, description, children }: { id?: string; title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -43,7 +46,7 @@ function Section({ id, title, description, children }: { id?: string; title: str
 }
 
 /** Number input that saves on blur, so typing "1" on the way to "120" doesn't trigger alerts. */
-function NumberSetting({ label, hint, value, onSave, min = 0, max, suffix, allowBlank }: { label: string; hint?: string; value: number | null; onSave: (v: number | null) => void; min?: number; max?: number; suffix?: string; allowBlank?: boolean }) {
+function NumberSetting({ label, hint, value, onSave, min = 0, max, suffix, allowBlank, whole }: { label: string; hint?: string; value: number | null; onSave: (v: number | null) => void; min?: number; max?: number; suffix?: string; allowBlank?: boolean; whole?: boolean }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setText(value === null ? '' : String(value)), [value]);
@@ -57,9 +60,14 @@ function NumberSetting({ label, hint, value, onSave, min = 0, max, suffix, allow
       }
       return;
     }
-    const n = Number(text);
+    const n = parseNumberInput(text);
     if (!Number.isFinite(n) || n < min || (max !== undefined && n > max)) {
       setError(`Enter a number${max !== undefined ? ` from ${min} to ${max}` : ` of at least ${min}`}`);
+      return;
+    }
+    // Days and counts are never rounded behind the person's back ("1.5 days" used to save as 2).
+    if (whole && !Number.isInteger(n)) {
+      setError('Enter a whole number');
       return;
     }
     setError(null);
@@ -117,7 +125,11 @@ export function SettingsPage() {
   const context = installContext();
 
   const withoutThreshold = data.items.filter((i) => i.lowStockThreshold === null).length;
-  const modeRadio = useRadioGroup(MODE_IDS, settings.mode, (m) => save({ mode: m }, `Switched to ${modeInfo(m).name} mode. Your inventory is unchanged.`));
+  const switchMode = (m: UserMode) => {
+    const patch = settingsForMode(settings, m);
+    save(patch, modeSwitchMessage(m, patch));
+  };
+  const modeRadio = useRadioGroup(MODE_IDS, settings.mode, switchMode);
 
   return (
     <>
@@ -132,7 +144,7 @@ export function SettingsPage() {
                 role="radio"
                 aria-checked={settings.mode === m.id}
                 {...modeRadio(m.id)}
-                onClick={() => settings.mode !== m.id && save({ mode: m.id }, `Switched to ${m.name} mode. Your inventory is unchanged.`)}
+                onClick={() => settings.mode !== m.id && switchMode(m.id)}
                 className={cn('rounded-2xl border p-4 text-left transition-colors', settings.mode === m.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-2')}
               >
                 <span className="flex items-center justify-between text-sm font-semibold text-ink">
@@ -182,7 +194,8 @@ export function SettingsPage() {
                 hint="Pre-filled when you add an item. Leave blank for none."
                 value={settings.defaultLowStockThreshold}
                 allowBlank
-                onSave={(v) => save({ defaultLowStockThreshold: v === null ? null : Math.round(v) })}
+                whole
+                onSave={(v) => save({ defaultLowStockThreshold: v })}
                 suffix="units"
               />
               {settings.defaultLowStockThreshold !== null && withoutThreshold > 0 && (
@@ -206,7 +219,7 @@ export function SettingsPage() {
                 </Button>
               )}
             </div>
-            <NumberSetting label="Slow-moving after" hint="Items unsold this long are flagged." value={settings.slowMovingDays} min={1} max={3650} onSave={(v) => save({ slowMovingDays: Math.round(v!) })} suffix="days" />
+            <NumberSetting label="Slow-moving after" hint="Items unsold this long are flagged." value={settings.slowMovingDays} min={1} max={3650} whole onSave={(v) => save({ slowMovingDays: v! })} suffix="days" />
             <NumberSetting label="Low profit margin below" hint="Sales and prices under this margin are flagged." value={settings.lowMarginPercent} min={-100} max={100} onSave={(v) => save({ lowMarginPercent: v! })} suffix="%" />
             <div>
               <span className="text-sm font-medium text-ink">Selling costs for projections</span>
@@ -374,16 +387,18 @@ export function SettingsPage() {
         </Section>
 
         {!demo && (
-          <Section title="Erase all data" description="Permanently delete every item, photo, sale and count stored on this device.">
+          <Section title="Erase all data" description="Permanently delete everything StockPilot has stored on this device: inventory, photos, sales, imported reports, plans, time logs and their history.">
             {practicing && <PracticeLockNotice />}
             <Button
               variant="danger"
               icon={<Trash2 className="size-4" />}
-              disabled={practicing || (data.items.length === 0 && data.sales.length === 0 && data.countHistory.length === 0)}
+              disabled={practicing || !hasStoredRecords(data)}
+              data-testid="erase-all"
               onClick={async () => {
+                const what = storedRecords(data).map((r) => r.text);
                 const ok = await confirm({
                   title: 'Erase all your data?',
-                  message: `This deletes ${plural(data.items.length, 'item')}, ${plural(data.sales.length, 'sale')} and all photos from this device. It can’t be undone unless you have a backup.`,
+                  message: `This deletes ${listText([...what, 'all photos'])} from this device. It can’t be undone unless you have a backup.`,
                   confirmLabel: 'Erase everything',
                   requireText: 'DELETE',
                 });
@@ -401,12 +416,12 @@ export function SettingsPage() {
         <Section title="About StockPilot">
           <div className="space-y-2 text-sm text-ink-2">
             <p data-testid="app-version">
-              Version {APP_VERSION} (build {BUILD_ID}) · {CHANNEL === 'beta' ? 'Private beta' : 'Early prototype'}
+              Version {APP_VERSION} (build {BUILD_ID}) · {CHANNEL === 'beta' ? 'Private beta' : 'Early version'}
             </p>
             <p>
               <strong className="text-ink">Smart Insights are rule-based.</strong> They are calculated from your recorded data using fixed, explainable rules. No AI model is used for insights, and your records never leave this device{scannerEnabled ? ' (except a photo you choose to analyze with the AI scanner, or the question and figures of an answer you choose to have AI explain, as described above)' : ''}.
             </p>
-            <p>This prototype has no accounts or cloud sync. Before a public launch, secure accounts, private per-user cloud storage and automatic backups will be added.</p>
+            <p>StockPilot doesn’t have accounts or cloud sync yet. Before a public launch, secure accounts, private per-user cloud storage and automatic backups will be added.</p>
           </div>
         </Section>
 

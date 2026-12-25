@@ -17,6 +17,7 @@ import type {
   MarketplaceTxn,
 } from '../domain/types';
 import { ebayAdapter } from './ebay';
+import { localDate, formatDate } from '../domain/dates';
 
 export type ParsedTxn = Omit<MarketplaceTxn, 'id' | 'importIds'>;
 export type ParsedPayout = Omit<MarketplacePayout, 'id' | 'importIds'>;
@@ -210,7 +211,7 @@ export function importableCount(p: ImportPreview): number {
 export function applyImport(data: AppData, preview: ImportPreview, clock?: Clock): { data: AppData; record: MarketplaceImport } {
   const { iso } = nowParts(clock);
   if (preview.error || !preview.report) throw new DomainError(preview.error?.problem ?? 'Nothing to import.');
-  if (preview.duplicateOf) throw new DomainError(`This file was already imported on ${preview.duplicateOf.importedAt.slice(0, 10)}.`);
+  if (preview.duplicateOf) throw new DomainError(`This file was already imported on ${formatDate(localDate(preview.duplicateOf.importedAt))}.`);
   if (importableCount(preview) === 0) throw new DomainError('Everything in this file is already imported.');
   const report = preview.report;
   const id = newId();

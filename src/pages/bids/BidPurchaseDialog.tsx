@@ -10,7 +10,7 @@ import { isDomainError } from '../../domain/errors';
 import type { BidPlan } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { MoneyField, SelectField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
@@ -70,9 +70,7 @@ export function BidPurchaseDialog({ plan, open, onClose }: { plan: BidPlan; open
       description="Record what you actually paid. Next you’ll check the items and how the cost is split, using the bulk lot form."
       footer={
         <div className="flex w-full flex-wrap justify-between gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={next} data-testid="bid-purchase-next">
             Next: items and cost split <ArrowRight className="size-4" />
           </Button>
@@ -81,7 +79,7 @@ export function BidPurchaseDialog({ plan, open, onClose }: { plan: BidPlan; open
       testId="bid-purchase-dialog"
     >
       <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <MoneyField
             label="What you paid (winning bid or price)"
             required
@@ -96,7 +94,7 @@ export function BidPurchaseDialog({ plan, open, onClose }: { plan: BidPlan; open
             data-autofocus
             data-testid="bid-purchase-price"
           />
-          <TextField label="Purchase date" type="date" value={date} onChange={setDate} />
+          <TextField label="Purchase date" type="date" value={date} onChange={setDate} max={todayISO()} />
         </div>
         {prefill && (
           <div className="rounded-2xl bg-surface-2 p-3" data-testid="bid-purchase-summary">

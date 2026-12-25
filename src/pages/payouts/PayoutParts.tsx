@@ -5,7 +5,7 @@ import { reconcile, STATUS_LABELS, type ReconStatus } from '../../domain/reconci
 import { useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
 import { Badge, type Tone } from '../../ui/Badge';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { TextAreaField } from '../../ui/Fields';
 import { cn } from '../../ui/cn';
@@ -76,7 +76,7 @@ export function ReasonDialog({
       testId="reason-dialog"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <DialogCancel onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="reason-save">
             {confirmLabel}
           </Button>

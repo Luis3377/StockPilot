@@ -21,7 +21,7 @@
 import type { AppData, BidLotKind, BidPlan, BidScenarioInputs, BidScenarioKey, BidScenarioSnapshot, Lot, Sale, Settings } from '../domain/types';
 import { bidPlanForLot, KIND_LABELS, SCENARIO_KEYS, SCENARIO_LABELS } from '../domain/bids';
 import { sellingCostRate } from '../domain/calc';
-import { formatDate, todayISO } from '../domain/dates';
+import { formatDate, todayISO, localDate } from '../domain/dates';
 import { lotSummary, lotTotal, type LotSummary } from '../domain/lots';
 import { formatMoney, fromCents, toCents } from '../domain/money';
 import { plural } from '../domain/format';
@@ -596,7 +596,7 @@ function historyRow(data: AppData, settings: Settings, lot: Lot): HistoryRow {
   return {
     lot,
     plan,
-    date: lot.purchaseDate ?? lot.createdAt.slice(0, 10),
+    date: lot.purchaseDate ?? localDate(lot.createdAt),
     type: plan ? KIND_LABELS[plan.kind] : 'Not planned',
     kindKey: plan ? plan.kind : 'unplanned',
     stage: perf.stage,
@@ -794,7 +794,7 @@ export function suggestAdjustments(data: AppData, settings: Settings, kind: BidL
   const lots: LearningLot[] = used.map((e) => ({
     lotId: e.lot.id,
     name: e.lot.name,
-    date: e.lot.purchaseDate ?? e.lot.createdAt.slice(0, 10),
+    date: e.lot.purchaseDate ?? localDate(e.lot.createdAt),
     type: KIND_LABELS[e.plan.kind],
     priceRatioPct: ratioPct(toCents(e.a.revenue), e.atActualShare),
     sellThroughPct: ratioPct(e.share.soldEstimate, e.share.lotEstimate) ?? 0,
@@ -890,7 +890,7 @@ export function stageText(perf: Pick<LotPerformance, 'stage' | 'actual' | 'lot'>
       return `Fully sold: all ${plural(a.unitsBought, 'unit')}.`;
     case 'closed':
       return perf.lot.closure
-        ? `Closed on ${formatDate(perf.lot.closure.at.slice(0, 10))}: ${a.unitsSold} of ${plural(a.unitsBought, 'unit')} sold${a.unitsWrittenOff ? `, ${a.unitsWrittenOff} written off` : ''}${perf.lot.closure.unitsOnHand ? `, ${perf.lot.closure.unitsOnHand} kept in stock (unsold)` : ''}.`
+        ? `Closed on ${formatDate(localDate(perf.lot.closure.at))}: ${a.unitsSold} of ${plural(a.unitsBought, 'unit')} sold${a.unitsWrittenOff ? `, ${a.unitsWrittenOff} written off` : ''}${perf.lot.closure.unitsOnHand ? `, ${perf.lot.closure.unitsOnHand} kept in stock (unsold)` : ''}.`
         : `Closed: ${a.unitsSold} of ${plural(a.unitsBought, 'unit')} sold, ${plural(a.unitsWrittenOff, 'unit')} written off.`;
   }
 }

@@ -1,7 +1,7 @@
 import { isDomainError } from '../../domain/errors';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CheckCircle2, FileUp, AlertTriangle, Download } from 'lucide-react';
-import { applyInventoryImport, importTemplateCsv, previewInventoryImport, type DuplicateHandling, type ImportPreview } from '../../csv/inventoryImport';
+import { applyInventoryImport, importTemplateCsv, previewInventoryImport, type DuplicateHandling, type ImportPreview, type ImportRow } from '../../csv/inventoryImport';
 import { PRACTICE_DATA_LOCK, PracticeLockError, store, useAppState } from '../../data/store';
 import { downloadText, readFileText } from '../../lib/download';
 import { Dialog } from '../../ui/Dialog';
@@ -9,10 +9,12 @@ import { Button } from '../../ui/Button';
 import { Segmented } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
 import { plural, pluralWord } from '../../domain/format';
+import { useMoney } from '../../lib/hooks';
 
 export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const data = useAppState((s) => s.data);
   const practicing = useAppState((s) => s.dataset === 'practice');
+  const collector = useAppState((s) => s.settings.mode === 'collector');
   const toast = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState('');
@@ -72,6 +74,8 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   return (
     <Dialog
+      // Choosing a file isn’t typed work.
+      confirmDiscard={false}
       open={open}
       onClose={onClose}
       title="Import inventory from CSV"
@@ -146,6 +150,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 />
               </div>
             )}
+            {preview.rows.length > 0 && <PreviewRows rows={preview.rows} collector={collector} />}
             {preview.ignoredColumns.length > 0 && <p className="text-xs text-muted">Ignored columns: {preview.ignoredColumns.join(', ')}</p>}
             {preview.errors.length > 0 && (
               <IssueList title={`${plural(preview.errors.length, 'row')} will be skipped`} issues={preview.errors} tone="bad" />
@@ -161,6 +166,39 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
         )}
       </div>
     </Dialog>
+  );
+}
+
+const PREVIEW_LIMIT = 50;
+
+/**
+ * The rows that will be imported, with the amounts as they'll be saved, so a misread amount can be
+ * caught before anything changes (SP-018).
+ */
+function PreviewRows({ rows, collector }: { rows: ImportRow[]; collector: boolean }) {
+  const { money } = useMoney();
+  const shown = rows.slice(0, PREVIEW_LIMIT);
+  return (
+    <div className="rounded-xl border border-line">
+      <h3 className="border-b border-line px-3 py-2 text-sm font-medium text-ink">What will be imported</h3>
+      <ul className="max-h-64 divide-y divide-line overflow-y-auto" aria-label="Rows to import">
+        {shown.map((r) => (
+          <li key={r.rowNumber} className="px-3 py-2 text-sm" data-testid="import-preview-row">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="min-w-0 break-words font-medium text-ink">{r.input.name}</span>
+              <span className="shrink-0 text-xs text-muted">Row {r.rowNumber}</span>
+            </div>
+            <div className="tabular text-ink-2">
+              Qty {r.input.quantity ?? 0} · {collector ? 'Paid' : 'Cost'} {money(r.input.unitCost ?? 0)} each
+              {r.input.askingPrice != null && <> · Asking {money(r.input.askingPrice)}</>}
+              {r.input.estimatedValue != null && <> · Est. value {money(r.input.estimatedValue)}</>}
+              {r.duplicateOf && <> · matches an existing item</>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {rows.length > shown.length && <p className="border-t border-line px-3 py-2 text-xs text-muted">…and {plural(rows.length - shown.length, 'more row')}.</p>}
+    </div>
   );
 }
 

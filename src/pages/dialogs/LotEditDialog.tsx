@@ -11,12 +11,13 @@ import { isDomainError } from '../../domain/errors';
 import type { Lot, LotAllocationMethod } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button, IconButton } from '../../ui/Button';
 import { MoneyField, TextAreaField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
 import { EXTRA_COST_SUGGESTIONS, moneyInputText, readMoney, Row } from '../lots/LotParts';
 import { MethodChoice } from './LotFormDialog';
+import { todayISO } from '../../domain/dates';
 
 interface EditDraft {
   name: string;
@@ -215,9 +216,7 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
       testId="lot-edit"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={review} data-testid="lot-edit-save">
             {costChange ? 'Review cost changes' : 'Save changes'}
           </Button>
@@ -290,8 +289,8 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
             />
           ))}
         </fieldset>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} max={todayISO()} />
           <TextField label="Where you bought it" value={draft.source} onChange={(v) => set('source', v)} error={errors.source} maxLength={120} />
         </div>
         <TextAreaField label="Notes" value={draft.notes} onChange={(v) => set('notes', v)} rows={2} error={errors.notes} />

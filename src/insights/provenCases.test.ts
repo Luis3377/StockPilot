@@ -25,7 +25,7 @@ function lot100() {
 
 describe('calculations confirmed by manual testing', () => {
   it('coffee mug: 3 × $8 = $24 inventory cost; sold for $20 − $8 − $2 fees − $3 shipping = $7 profit', () => {
-    const mug = addItem(emptyData(), { name: 'Coffee mug', quantity: 3, unitCost: 8, purchaseDate: '2026-11-01' }, clock());
+    const mug = addItem(emptyData(), { name: 'Coffee mug', quantity: 3, unitCost: 8, purchaseDate: '2026-11-01' }, clock('2026-11-01T12:00:00.000Z'));
     expect(itemCostValue(mug.item)).toBe(24);
     const sold = recordSale(mug.data, sale(mug.item.id, 20, '2026-11-05', 2, 3));
     expect(totalSales(sold.data.sales).netProfit).toBe(7);
@@ -52,14 +52,14 @@ describe('calculations confirmed by manual testing', () => {
     const src = createSource(r.data, { name: 'Saturday Garage Sale', type: 'garage_sale' }, clock());
     let data = assignSource(src.data, 'lot', r.lot.id, src.source.id, clock());
     data = recordSale(data, sale(r.items[0].id, 100, '2026-11-10')).data;
-    data = addTimeEntry(data, { date: '2026-11-10', minutes: 120, activity: 'sourcing', links: [{ kind: 'source', id: src.source.id, sharePct: null }], split: 'equal' }, clock()).data;
+    data = addTimeEntry(data, { date: '2026-11-10', minutes: 120, activity: 'sourcing', links: [{ kind: 'source', id: src.source.id, sharePct: null }], split: 'equal' }, clock('2026-11-10T12:00:00.000Z')).data;
     const s = sourcingReport(data, settings, { range: periodRange('all') }).sources.find((x) => x.ref.sourceId === src.source.id)!;
     expect([s.realizedProfit, s.inventoryCost, s.hours, s.profitPerHour]).toEqual([40, 40, 2, 20]);
   });
 
   it('tax planning: $293.71 × 25% = $73.43; recording $50 set aside leaves $23.43, profit unchanged', () => {
     expect(reserveCents(29371, 25)).toBe(7343);
-    const item = addItem(emptyData(), { name: 'Camera', quantity: 1, unitCost: 100, purchaseDate: '2026-11-01' }, clock());
+    const item = addItem(emptyData(), { name: 'Camera', quantity: 1, unitCost: 100, purchaseDate: '2026-11-01' }, clock('2026-11-01T12:00:00.000Z'));
     let data = recordSale(item.data, sale(item.item.id, 393.71, '2026-11-08')).data; // $293.71 profit
     data = setTaxPercent(data, 25, clock('2026-11-09T12:00:00.000Z'));
     data = addEntry(data, { categoryId: data.planning.categories[0].id, date: '2026-11-09', kind: 'deposit', amount: 50, note: '' }, {}, clock('2026-11-09T12:00:00.000Z')).data;
@@ -68,7 +68,7 @@ describe('calculations confirmed by manual testing', () => {
   });
 
   it('Count Check: one coffee mug missing records an $8 inventory loss; backup and restore keep everything', () => {
-    let data = addItem(emptyData(), { name: 'Coffee mug', quantity: 2, unitCost: 8, purchaseDate: '2026-11-01' }, clock()).data;
+    let data = addItem(emptyData(), { name: 'Coffee mug', quantity: 2, unitCost: 8, purchaseDate: '2026-11-01' }, clock('2026-11-01T12:00:00.000Z')).data;
     data = startCount(data, { category: null, location: null });
     data = setCount(data, data.items[0].id, 1);
     data = completeCount(data, [{ itemId: data.items[0].id, apply: true, reason: 'Lost' }]).data;

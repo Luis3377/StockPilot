@@ -1,6 +1,6 @@
 import type { Adjustment, AppData, Item, PriceMode, Sale, Settings } from './types';
 import { multiplyMoney, percent, roundMoney, sumMoney, toCents, fromCents } from './money';
-import { daysBetween, inRange, monthKey, todayISO, type DateRange } from './dates';
+import { daysBetween, inRange, monthKey, todayISO, type DateRange, localDate } from './dates';
 
 // ---------------------------------------------------------------------------
 // Single sale
@@ -210,7 +210,7 @@ export function stockStatus(item: Item): StockStatus {
 
 /** Date the item's clock started: purchase date, else the day it was added. */
 export function acquiredDate(item: Item): string {
-  return item.purchaseDate ?? item.createdAt.slice(0, 10);
+  return item.purchaseDate ?? localDate(item.createdAt);
 }
 
 export function lastSaleDate(itemId: string, sales: Sale[]): string | null {

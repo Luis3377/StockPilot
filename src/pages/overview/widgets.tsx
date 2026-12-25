@@ -14,6 +14,7 @@ import { ItemThumb } from '../../ui/Photo';
 import { useDialogs } from '../dialogs/DialogHub';
 import { useToast } from '../../ui/Toast';
 import { scannerEnabled } from '../../ai/config';
+import { salesEnabled } from '../../lib/modes';
 import { plural, pluralWord } from '../../domain/format';
 
 export function MonthlyTrend({ sales, months = 6 }: { sales: Sale[]; months?: number }) {
@@ -178,6 +179,19 @@ export function AlertStrip({ period }: { period: PeriodKey }) {
 export function GetStarted() {
   const dialogs = useDialogs();
   const toast = useToast();
+  // A collector who doesn't track sales has no Sales screen: don't promote recording sales (QA).
+  const tracksSales = useAppState((s) => salesEnabled(s.settings));
+  const steps: [string, string, React.ReactNode][] = tracksSales
+    ? [
+        ['Add items', 'Name, quantity and cost — that’s it.', <PackagePlus key="a" className="size-4" />],
+        ['Record sales', 'Stock updates and profit is calculated after fees and shipping.', <Receipt key="b" className="size-4" />],
+        ['Get insights', 'See what’s selling, what’s sitting and what you’re really making.', <TrendingDown key="c" className="size-4 rotate-180" />],
+      ]
+    : [
+        ['Add items', 'Name, quantity and cost — that’s it. Photos are optional.', <PackagePlus key="a" className="size-4" />],
+        ['Add what it’s worth', 'Your own estimate of each piece’s value, updated when you like.', <Receipt key="b" className="size-4" />],
+        ['See your collection', 'What it cost vs. what it’s worth, and how values change over time.', <TrendingDown key="c" className="size-4 rotate-180" />],
+      ];
   return (
     <Card className="overflow-hidden" data-testid="get-started">
       <div className="grid grid-cols-1 gap-6 p-6 sm:p-8 md:grid-cols-[1.2fr_1fr] md:items-center">
@@ -212,11 +226,7 @@ export function GetStarted() {
           </button>
         </div>
         <ol className="space-y-3 rounded-2xl bg-surface-2 p-5 text-sm">
-          {[
-            ['Add items', 'Name, quantity and cost — that’s it.', <PackagePlus key="a" className="size-4" />],
-            ['Record sales', 'Stock updates and profit is calculated after fees and shipping.', <Receipt key="b" className="size-4" />],
-            ['Get insights', 'See what’s selling, what’s sitting and what you’re really making.', <TrendingDown key="c" className="size-4 rotate-180" />],
-          ].map(([title, body, icon], i) => (
+          {steps.map(([title, body, icon], i) => (
             <li key={i} className="flex gap-3">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-accent-text shadow-card">{icon}</span>
               <span>

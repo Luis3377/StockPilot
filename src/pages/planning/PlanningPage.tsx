@@ -8,9 +8,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Archive, ArrowLeft, Bell, CheckCircle2, Info, Pencil, Plus } from 'lucide-react';
 import type { Obligation, ObligationCategory, ReserveCategory, ReserveKind } from '../../domain/types';
 import { addCategory, addEntry, addObligation, archiveCategory, cancelObligation, OBLIGATION_LABELS, RESERVE_KIND_LABELS, setOccurrenceDone, setTaxPercent, updateCategory, updateObligation, voidEntry } from '../../domain/planning';
-import { isDomainError } from '../../domain/errors';
+import { DomainError, isDomainError } from '../../domain/errors';
 import { formatDate, formatDateTime, todayISO } from '../../domain/dates';
-import { toCents } from '../../domain/money';
+import { moneyInputError, parseMoneyInput, toCents } from '../../domain/money';
 import { plural } from '../../domain/format';
 import { obligationOccurrences, PERIOD_TYPE_LABELS, percentText, periodOptions, planningPeriod, planningSummary, PLANNING_DISCLAIMER, scenarioRows, type PeriodType, type PlanningSummary } from '../../insights/planning';
 import { store, useAppState } from '../../data/store';
@@ -20,16 +20,25 @@ import { useToast } from '../../ui/Toast';
 import { Card, PageHeader, SectionHeader } from '../../ui/Card';
 import { Badge, type Tone } from '../../ui/Badge';
 import { Button, IconButton } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { MoneyField, Segmented, SelectField, TextAreaField, TextField } from '../../ui/Fields';
 import { useConfirm } from '../../ui/Confirm';
 import { cn } from '../../ui/cn';
 import { HelpTip } from '../../learn/HelpTip';
+import { parseNumberInput } from '../../domain/numbers';
 
 /** The time and currency for history text and messages. */
 const clk = () => ({ now: new Date(), currency: store.getState().settings.currency });
 
 const TAG: Record<'recorded' | 'estimated' | 'entered', [string, Tone]> = { recorded: ['Recorded', 'good'], estimated: ['Estimated', 'accent'], entered: ['User-entered', 'neutral'] };
+
+
+/** A typed amount, parsed like every other money field; an unclear one is refused with the reason (SP-018). */
+function typedAmount(text: string, field: string): number | null {
+  const v = parseMoneyInput(text);
+  if (v !== null && Number.isNaN(v)) throw new DomainError(moneyInputError(text) ?? 'Enter an amount like 12.50', field);
+  return v;
+}
 
 export function PlanningPage() {
   const data = useAppState((s) => s.data);
@@ -96,7 +105,7 @@ function SummaryCard({ s }: { s: PlanningSummary }) {
   return (
     <Card className="mb-4 p-4 sm:p-5" data-testid="planning-summary">
       <SectionHeader title={s.period.label} description={s.periodStatus} />
-      <div className="mt-3 grid gap-x-8 md:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-x-8 md:grid-cols-2">
         <dl className="divide-y divide-line">
           <Row label="Recorded realized profit" value={<span className={s.profit.netProfit < 0 ? 'text-bad-text' : undefined}>{money(s.profit.netProfit)}</span>} tag="recorded" note={`${plural(s.profit.salesCount, 'sale')}; same figure as Sales & Profit`} testId="pl-profit" />
           <Row label="Suggested tax reserve" value={s.tax ? money(s.tax.target ?? 0) : 'Choose a percentage'} tag={s.tax ? 'estimated' : undefined} note={s.tax ? `At the ${percentText(s.tax.category.percent ?? 0)} you chose` : undefined} testId="pl-tax" />
@@ -124,7 +133,7 @@ function TaxCard({ s }: { s: PlanningSummary }) {
     setShown(current);
     setValue(current === null ? '' : String(current));
   }
-  const save = () => run(() => store.update((d) => setTaxPercent(d, value.trim() === '' ? null : Number(value), clk())), 'Reserve percentage saved.');
+  const save = () => run(() => store.update((d) => setTaxPercent(d, value.trim() === '' ? null : parseNumberInput(value), clk())), 'Reserve percentage saved.');
   return (
     <Card className="mb-4 p-4 sm:p-5" data-testid="tax-card">
       <SectionHeader
@@ -175,7 +184,8 @@ function ScenarioCard({ s }: { s: PlanningSummary }) {
   const settings = useAppState((x) => x.settings);
   const [custom, setCustom] = useState('');
   const base = [20, 25, 30];
-  const extra = [s.tax?.category.percent ?? null, custom.trim() !== '' && Number.isFinite(Number(custom)) && Number(custom) >= 0 && Number(custom) <= 100 ? Number(custom) : null].filter((p): p is number => p !== null);
+  const customPct = parseNumberInput(custom);
+  const extra = [s.tax?.category.percent ?? null, customPct >= 0 && customPct <= 100 ? customPct : null].filter((p): p is number => p !== null);
   const percents = [...new Set([...base, ...extra])].sort((a, b) => a - b);
   const rows = scenarioRows(toCents(s.profit.netProfit), percents, settings.currency);
   const { money } = useMoney();
@@ -375,9 +385,7 @@ function useFormErrors() {
 function Footer({ onClose, onSave, label, testId }: { onClose: () => void; onSave: () => void; label: string; testId: string }) {
   return (
     <div className="flex w-full justify-end gap-2">
-      <Button variant="ghost" onClick={onClose}>
-        Cancel
-      </Button>
+      <DialogCancel variant="ghost" onClick={onClose} />
       <Button variant="primary" onClick={onSave} data-testid={testId}>
         {label}
       </Button>
@@ -395,7 +403,7 @@ function CategoryDialog({ category, onClose }: { category: ReserveCategory | nul
   const [goal, setGoal] = useState(category?.goal == null ? '' : String(category.goal));
   const save = () => {
     try {
-      const input = { name, kind, mode, percent: percent.trim() === '' ? null : Number(percent), goal: goal.trim() === '' ? null : Number(goal) };
+      const input = { name, kind, mode, percent: percent.trim() === '' ? null : parseNumberInput(percent), goal: typedAmount(goal, 'goal') };
       store.update((d) => (category ? updateCategory(d, category.id, input, clk()) : addCategory(d, input, clk()).data));
       toast.success(category ? 'Reserve saved.' : `Added “${name.trim()}”.`);
       onClose();
@@ -442,7 +450,7 @@ function EntryDialog({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState('');
   const save = (allowDuplicate = false) => {
     try {
-      store.update((d) => addEntry(d, { categoryId, date, kind, amount: amount.trim() === '' ? null : Number(amount), note }, { allowDuplicate }, clk()).data);
+      store.update((d) => addEntry(d, { categoryId, date, kind, amount: typedAmount(amount, 'amount'), note }, { allowDuplicate }, clk()).data);
       toast.success('Recorded. Profit isn’t changed: this is an allocation of your money.');
       onClose();
     } catch (e) {
@@ -515,7 +523,7 @@ function ObligationDialog({ obligation, onClose }: { obligation: Obligation | nu
   const [reserve, setReserve] = useState(obligation?.reserveCategoryId ?? '');
   const save = () => {
     try {
-      const input = { description, category, dueDate, amount: amount.trim() === '' ? null : Number(amount), recurrence, endDate: endDate || null, reserveCategoryId: reserve || null };
+      const input = { description, category, dueDate, amount: typedAmount(amount, 'amount'), recurrence, endDate: endDate || null, reserveCategoryId: reserve || null };
       store.update((d) => (obligation ? updateObligation(d, obligation.id, input, clk()) : addObligation(d, input, clk()).data));
       toast.success('Planned. No expense was recorded.');
       onClose();
@@ -552,7 +560,7 @@ function ObligationDialog({ obligation, onClose }: { obligation: Obligation | nu
             </option>
           ))}
         </SelectField>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField label="Expected date" type="date" required value={dueDate} onChange={setDueDate} error={errors.dueDate} />
           <MoneyField label="Estimated amount" currency={settings.currency} value={amount} onChange={setAmount} error={errors.amount} />
         </div>

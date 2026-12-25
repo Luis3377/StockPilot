@@ -2,6 +2,7 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 import { Minus, Plus } from 'lucide-react';
 import { cn } from './cn';
 import { useRadioGroup } from './useRadioGroup';
+import { parseNumberInput } from '../domain/numbers';
 
 // Text is 16px on phones: iOS Safari zooms the whole page when a smaller field is tapped, and
 // stays zoomed (which looks like sideways scrolling). 15px from the sm breakpoint up.
@@ -189,10 +190,10 @@ interface QuantityFieldProps extends Omit<BaseInput, 'min' | 'max'> {
 
 /** Whole-number input with large −/+ buttons for thumbs. */
 export function QuantityField({ label, hint, error, required, min = 0, max, className, value, onChange, ...rest }: QuantityFieldProps) {
-  const n = Number(value);
-  const valid = value.trim() !== '' && Number.isInteger(n);
-  // What was typed is kept as typed (a minus sign or decimal point is never silently dropped, which
-  // used to turn -3 into 3 or 1.5 into 15), and the problem is said straight away.
+  const n = parseNumberInput(value);
+  const valid = Number.isInteger(n);
+  // What was typed is kept as typed (no character is ever silently dropped: that turned -3 into 3,
+  // 1.5 into 15 and 1e3 into 13), and the problem is said straight away.
   const typed = value.trim();
   const problem =
     typed === '' || typed === '-'
@@ -233,7 +234,7 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
             inputMode="numeric"
             autoComplete="off"
             value={value}
-            onChange={(e) => onChange(e.target.value.replace(/[^0-9.\-]/g, '').replace(/(?!^)-/g, ''))}
+            onChange={(e) => onChange(e.target.value)}
             aria-invalid={Boolean(error ?? problem)}
             aria-describedby={describedBy}
             className={cn(inputBase, borderFor(error ?? problem ?? undefined), 'tabular text-center')}
@@ -358,7 +359,7 @@ interface SegmentedProps<T extends string> {
 export function Segmented<T extends string>({ value, onChange, options, label, size = 'md', className }: SegmentedProps<T>) {
   const radio = useRadioGroup(options.map((o) => o.value), value, onChange);
   return (
-    <div role="radiogroup" aria-label={label} className={cn('inline-flex rounded-xl bg-surface-2 p-1', className)}>
+    <div role="radiogroup" aria-label={label} className={cn('inline-flex flex-wrap rounded-xl bg-surface-2 p-1', className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -368,8 +369,11 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
           {...radio(o.value)}
           onClick={() => onChange(o.value)}
           className={cn(
-            'flex-1 rounded-lg font-medium whitespace-nowrap transition-colors',
-            size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-sm',
+            // When space runs out (e.g. Count Check at 320 px) a label wraps between its words, but a
+            // choice never gets narrower than its longest word (it used to spill into its neighbour);
+            // if the words still don't fit, the choices wrap onto a second row. Never sideways (SP-024).
+            'min-w-min flex-1 rounded-lg text-center leading-tight font-medium text-balance transition-colors',
+            size === 'sm' ? 'px-2.5 py-1 text-xs max-[399px]:px-2' : 'px-3 py-1.5 text-sm max-[399px]:px-2',
             value === o.value ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
           )}
         >

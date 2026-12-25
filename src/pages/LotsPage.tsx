@@ -56,7 +56,7 @@ export function LotsPage() {
           </EmptyState>
         </Card>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2" data-testid="lot-list">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="lot-list">
           {lots.map((lot) => {
             const s = lotSummary(data, lot);
             return (

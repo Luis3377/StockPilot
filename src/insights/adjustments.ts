@@ -51,3 +51,14 @@ export function adjustmentSummary(data: AppData, range: DateRange): AdjustmentSu
   const found = group('found');
   return { losses, found, personal: group('personal'), returns: group('return'), netLoss: fromCents(toCents(losses.amount) + toCents(found.amount)) };
 }
+
+/**
+ * Labels for the net of documented losses and found units. The figure is signed (negative is a
+ * loss), so the label follows its sign: "$6.50 lost, $24.70 found" is a net gain of $18.20 (SP-025).
+ */
+export function netInventoryLabels(net: number): { net: string; after: string } {
+  const c = toCents(net);
+  const word = c < 0 ? 'loss' : c > 0 ? 'gain' : 'change';
+  const plural = { loss: 'losses', gain: 'gains', change: 'changes' }[word];
+  return { net: `Net documented inventory ${word}`, after: `Realized sales profit after documented inventory ${plural}` };
+}

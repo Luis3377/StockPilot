@@ -15,7 +15,7 @@ import { useMoney } from '../../lib/hooks';
 import { Card, SectionHeader } from '../../ui/Card';
 import { Badge } from '../../ui/Badge';
 import { Button, IconButton } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { MoneyField, SelectField, TextAreaField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
 import { readMoney } from '../lots/LotParts';
@@ -56,7 +56,7 @@ export function TripsTab() {
       {stats.length === 0 ? (
         <Card className="p-5 text-sm text-ink-2">No trips yet.</Card>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2" data-testid="trip-list">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="trip-list">
           {stats.map((s) => (
             <li key={s.session.id}>
               <Card className="p-4" data-testid="trip-card">
@@ -145,9 +145,7 @@ export function TripDialog({ session, open, onClose }: { session: SourcingSessio
       dismissOnBackdrop={false}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="trip-save">
             Save trip
           </Button>
@@ -162,13 +160,13 @@ export function TripDialog({ session, open, onClose }: { session: SourcingSessio
           </p>
         )}
         <TextField label="Trip name" required value={name} onChange={setName} error={errors.name} placeholder="e.g. Saturday garage sales" maxLength={120} />
-        <TextField label="Date" type="date" value={date} onChange={setDate} error={errors.date} />
+        <TextField label="Date" type="date" value={date} onChange={setDate} error={errors.date} max={todayISO()} />
         <fieldset>
           <legend className="text-sm font-medium text-ink">Sources visited</legend>
           {data.sourcing.sources.length === 0 ? (
             <p className="mt-1 text-xs text-muted">Add sources on the Sources tab (or when adding an item) to pick them here.</p>
           ) : (
-            <div className="mt-1 grid gap-1 sm:grid-cols-2">
+            <div className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
               {data.sourcing.sources.map((s) => (
                 <label key={s.id} className="flex items-center gap-2 text-sm text-ink">
                   <input type="checkbox" className="size-4 accent-accent" checked={sourceIds.includes(s.id)} onChange={(e) => setSourceIds(e.target.checked ? [...sourceIds, s.id] : sourceIds.filter((x) => x !== s.id))} />

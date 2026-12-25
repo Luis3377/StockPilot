@@ -1,23 +1,24 @@
 // Small pieces shared by the bulk lot dialogs and pages.
 
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { parseMoneyInput, unitCentSplit } from '../../domain/money';
+import { moneyInputError, parseMoneyInput, unitCentSplit } from '../../domain/money';
 import { useMoney } from '../../lib/hooks';
 import { cn } from '../../ui/cn';
+import { parseNumberInput } from '../../domain/numbers';
 
 export const EXTRA_COST_SUGGESTIONS = ['Shipping / freight', 'Buyer’s premium', 'Auction fees', 'Sales tax', 'Travel', 'Other'];
 
 /** Parses a typed amount: null when empty, and an error message when it isn't a number. */
 export function readMoney(text: string): { value: number | null; error?: string } {
   const v = parseMoneyInput(text);
-  if (v !== null && Number.isNaN(v)) return { value: null, error: 'Enter an amount like 12.50' };
+  if (v !== null && Number.isNaN(v)) return { value: null, error: moneyInputError(text) ?? 'Enter an amount like 12.50' };
   return { value: v };
 }
 
 /** Parses a typed whole number: null when empty. */
 export function readWhole(text: string): { value: number | null; error?: string } {
   if (text.trim() === '') return { value: null };
-  const n = Number(text);
+  const n = parseNumberInput(text);
   if (!Number.isInteger(n)) return { value: n, error: 'Enter a whole number' };
   return { value: n };
 }

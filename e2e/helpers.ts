@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export type Mode = 'Reseller' | 'Collector' | 'Small business';
 
@@ -123,8 +123,12 @@ export async function openItem(page: Page, name: string) {
   await expect(page.getByTestId('item-title')).toHaveText(name);
 }
 
+/**
+ * The page fits the screen. Measured against the layout width (clientWidth), not innerWidth: on a
+ * phone, Chrome zooms out to fit a too-wide page, so innerWidth grows with it and hid SP-024.
+ */
 export async function noHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, 'page should not scroll sideways').toBeLessThanOrEqual(1);
 }
 
@@ -137,4 +141,16 @@ export async function saved(page: Page) {
 export async function reloadWhenSaved(page: Page) {
   await saved(page);
   await page.reload();
+}
+
+/**
+ * Cancels a form that has typing in it. Since SP-023 the dialog asks "Discard what you’ve typed?"
+ * first; this checks that it does, discards, and checks the form closed.
+ */
+export async function cancelAndDiscard(page: Page, dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  const ask = page.getByRole('alertdialog', { name: 'Discard what you’ve typed?' });
+  await expect(ask).toBeVisible();
+  await ask.getByRole('button', { name: 'Discard' }).click();
+  await expect(dialog).toBeHidden();
 }

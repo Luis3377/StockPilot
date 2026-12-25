@@ -112,6 +112,9 @@ export async function buttonsInside(page: Page) {
     expect(r!.x + r!.width).toBeLessThanOrEqual(vw.width + 0.5);
     expect(r!.y).toBeGreaterThanOrEqual(0);
     expect(r!.y + r!.height).toBeLessThanOrEqual(vw.height + 0.5);
+    // Its words fit inside it too: a box kept on screen can still let its text run out of it
+    // (a long "Next: …" title didn't wrap, SP-033).
+    expect(await b.evaluate((e) => e.scrollWidth - e.clientWidth), `text fits in "${await b.textContent()}"`).toBeLessThanOrEqual(1);
   }
 }
 
@@ -153,4 +156,32 @@ export async function walk(page: Page, id: string) {
     await expect(p).not.toHaveAttribute('data-step', before);
   }
   throw new Error(`lesson ${id} didn't finish`);
+}
+
+/**
+ * The element's box once it has stopped moving. A lesson box follows its target, so it glides while
+ * a dialog slides in; on a busy machine a single read can catch it mid-way. Waits for the page's
+ * animations to end, then for the box to stay put across reads longer apart than the lesson's own
+ * re-measure interval (250 ms).
+ */
+export async function settledBox(locator: Locator) {
+  await locator.page().evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  // The first reading never counts: expect.poll checks once straight away, and two readings taken
+  // milliseconds apart can both catch the box in the frame or two it takes to follow a dialog that
+  // has just stopped sliding (CI, 2026-12-25: 622 then 598). Still for 300 ms means settled.
+  let last: string | null = null;
+  let box: Awaited<ReturnType<Locator['boundingBox']>> = null;
+  await expect
+    .poll(
+      async () => {
+        box = await locator.boundingBox();
+        const now = JSON.stringify(box);
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  return box;
 }

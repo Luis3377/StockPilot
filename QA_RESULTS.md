@@ -5,6 +5,114 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-25 — Release candidate 2 deployed to the private beta (`f5261ab`)
+
+Luis gave the "go" for `f5261ab16a393763756829a4297cc1df7a830e8a` (`claude/beta-rc-2`), private
+beta only, after Cowork's Part 0 baseline (records read on `d91e75b-my2j3v2t` at 1:24 PM Central).
+
+**Before the deploy (a clean, detached checkout of the approved commit):**
+
+| Check | Result |
+| --- | --- |
+| Commit and branches | `origin/claude/beta-rc-2` = the approved commit; `beta` = `d91e75b`, an ancestor (20 commits, fast-forward); production `281d57b` an ancestor and unchanged |
+| What changed since `d91e75b` in deploy and data code | Deploy workflow, Worker, beta AI-guard scripts, `types.ts`, `sanitize.ts`, `storage.ts`, `backup.ts`: **unchanged**. `store.ts`: demo data's currency only. `ci.yml`: adds `test:tz`. `index.html`: manifest with credentials (SP-022) |
+| `npm run check` / `npm run test:tz` (Chicago, LA, Tokyo) / `npm run test:worker` | **734/734** / **734/734** ×3 / **88/88** |
+| Full browser suite (`CI=1`, desktop + iPhone 13) | **463 passed, 0 failed, 0 flaky**, 17 skipped (19.8 min) |
+| `scripts/upgrade-check/run.sh` (Oct 28 records) / `scripts/version-guard-check/run.sh` | **No differences** / **14/14** |
+| `npm run build:beta` with `VITE_FEEDBACK_URL` empty / `scripts/beta-ai-guard-check/run.sh` | OK, 51 files, no AI or Worker address / **10/10** |
+| The live beta's records in RC2 (scratch variant of the upgrade check, old = `d91e75b`): RC1's own data plus Part 0's defect-affected records (two purchase dates May 1, 2027; two costs of $1,250.00 from `12,50`; a time entry dated Dec 25 by the evening defect) | Opening RC2 **rewrote nothing**; after a change in RC2 every old record in every group (items, sales, adjustments, counts, lots, Max Bid, sources, trips, time, planning…) identical, the three kinds of affected records as saved; an old backup restored the same. Only difference: an inventory ledger that had never started begins at the first save, which RC1 does too (`startLedger` unchanged); the beta's ledger had already started |
+| Protections | The deploy workflow is unchanged (push to `beta` only, `environment: beta`, pre-upload check of the project's address and production branch). This session can't read environment settings (the proxy refuses the API path), so the evidence is the run: the deploy job waited on `beta` with **Luis3377** as required reviewer (`pending_deployments`), as on the first deploy. Signed out, all addresses `302` to the sign-in before the deploy |
+
+**The deploy:** `beta` fast-forwarded `d91e75b..f5261ab` (no force). Run 51839463873: build
+passed (734 tests, AI-off check, `version.json` `"build":"f5261ab-my3espgm"`); the artifact
+(`dist-beta`, `sha256:4722fdd3…be75c`) was downloaded and compared with a local `build:beta` of the
+same commit: **51 files, identical apart from the build label, build time and file-name hashes**;
+no AI, Worker or form address; no test hook. Luis approved; the deploy job verified the artifact's
+digest, the pre-upload check printed `address: stockpilot-beta.pages.dev, production branch: main`,
+and wrangler uploaded 51 files (47 new, 4 unchanged) to `main` at 20:24 UTC; new deployment
+`https://fd8b5dcf.stockpilot-beta.pages.dev`. Wrangler noted the scanner Worker's
+`worker/wrangler.toml` and ignored it (as on the first deploy); the Worker was not touched.
+
+**After the deploy:**
+
+| Check | Result |
+| --- | --- |
+| Signed out (`curl -A stockpilot-check`): main, `/index.html`, `/version.json`, `/manifest.webmanifest`, an `/assets/` file, `fd8b5dcf.` (page and `/version.json`), the first deployment `6a34bb94.`, `main.`, a made-up address | All **`302`** to `stockpilot-beta.cloudflareaccess.com/cdn-cgi/access/login/…`; no app content |
+| GitHub records | `beta` deployment `f5261ab` success (`https://stockpilot-beta.pages.dev`); `d91e75b` now inactive. CI on `beta` passed |
+| The deployed files served locally, in Chromium (desktop 1366×900 and iPhone 13) | Beta note on the welcome screen; Beta badge; Settings "Version 0.1.0 (build f5261ab-my3espgm) · Private beta"; no "prototype"; no "Scan with AI", no AI settings; no "Send feedback"; "Copy diagnostics" present; manifest read without errors (name StockPilot, link with credentials); no sideways scroll; no page or console errors; no requests to other hosts |
+| Production | Default branch still `281d57b`; `github-pages` still one deployment (Oct 28); no Pages workflow run |
+
+Found while checking: the retest handoff expected "Early version" in the beta's Settings, but that
+wording belongs to the standard build (the beta says "Private beta", as `e2e/beta-tools.spec.ts`
+expects). Handoff corrected; no code change.
+
+Not checkable from this session: the live site after signing in. That's the Cowork retest,
+Parts 1 to 7 (`docs/beta/COWORK_RC2_RETEST_HANDOFF.md`).
+
+## 2026-12-25 — Beta release candidate 2 `claude/beta-rc-2` (app code final at `0c1de32`)
+
+From `claude/beta-rc-1` @ `4c938a7`. Fixes the first beta's QA findings (SP-018 to SP-027, and its
+smaller observations as SP-032) and what turned up looking for the same causes (SP-028 to SP-031,
+and SP-033 from GitHub CI). The checks ran first on `df3f863`, then again on the final app code
+`0c1de32` (the full browser suite) and `ea8ba8e` (the rest; it changes only a test helper and
+Markdown), with the same results. GitHub CI on `0c1de32`: 4/4 jobs passed.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` (typecheck, unit tests, build) | **734/734** (was 467), build OK |
+| `npm run test:tz`: the whole unit suite in America/Chicago, America/Los_Angeles, Asia/Tokyo | **734/734** in each |
+| `npm run test:worker` | **88/88** |
+| Full browser suite (`CI=1 npx playwright test --trace off`), desktop 1366×900 + iPhone 13 | **463 passed, 0 failed, 0 flaky**, 17 skipped (20.7 min on `0c1de32`; 19.6 on `df3f863`). Was 399 |
+| `scripts/upgrade-check/run.sh` (records saved by the Oct 28 live version) | **Passed: no differences** (items, sales, adjustments, counts, photos, settings) |
+| `scripts/version-guard-check/run.sh` | **Passed, 14/14** |
+| `npm run build:beta` | OK (272.7 kB gzip main bundle) |
+| `scripts/beta-ai-guard-check/run.sh` | **Passed, 10/10** refusals |
+| Stress, 4 workers: `tutorial.spec.ts:42` (desktop) and `beta-readiness.spec.ts:378` | **16/16** each after SP-030 (the guided tour failed 6 of 8 on the RC1 baseline `4c938a7`) |
+| GitHub CI (`ci.yml`: unit, worker, e2e desktop, e2e mobile) | Mobile e2e red from `106bd7e` to `0e5f298`, every local run green: CI's DejaVu Sans is ~18% wider than Inter (SP-033). Reproduced with `scripts/ci-fonts/fonts.conf`; fixed in `0c1de32`: **4/4 green**. One guided-tour flake on desktop (passed on retry) traced to the `settledBox` test helper and fixed in `ea8ba8e` (SP-030 follow-up) |
+| With CI's font (DejaVu Sans), mobile: `layout`, `audit-sweep`, `verify-lessons`, `tutorial`, `payouts` | **58/58** (4 failed before the fix: three narrow-phone sweeps and the 320 px payout page) |
+| Guided tour after the helper fix, 4 workers | **16/16** desktop (Inter), **24/24** desktop + mobile (DejaVu Sans) |
+
+**Written to fail first.** Each new regression test was run against the code before its fix and
+failed: money input and the CSV preview (SP-018); 12-zone unit tests and Chicago/LA/Tokyo browser
+tests (SP-019/020); future dates (SP-021); the manifest behind a stand-in for Access (SP-022:
+refused `["/manifest.webmanifest"]`); Esc/✕/Cancel (SP-023); the beta build on narrow phones
+(SP-024, with QA's numbers: Count Check 342 px at 320); net gain label (SP-025); erase with only
+other records (SP-026); dialog footer gap 0 px (SP-027); typed numbers (SP-028); collector Insights
+(SP-031); and the 13 polish tests (SP-032), including "notifications never cover dialog buttons".
+
+**Coverage asked for in the RC2 brief:**
+
+| Area | Where |
+| --- | --- |
+| Time zones | Unit: UTC, Chicago, Los Angeles, New York, Honolulu, Pago Pago (UTC−11), London, Kolkata (+5:30), Tokyo, Sydney, Auckland (+13), Kiritimati (+14). Browser: Chicago, Los Angeles, Tokyo. Whole unit suite: Chicago, LA, Tokyo (CI too) |
+| Month-end, year-end, daylight saving | `timezones.test.ts`: every hour of New Year's Eve/Day per zone, month-end periods, US/EU/AU/NZ changeover days, Chicago's repeated and skipped hours |
+| Money formats and malformed input | `money.test.ts`, `numbers.test.ts`, `inventoryImport.test.ts`, `ebay.test.ts`, `e2e/money-input.spec.ts`, `e2e/polish.spec.ts` |
+| Actual beta builds, all three modes | `e2e/layout.spec.ts` (beta build on port 4176), the dialog exploration below |
+| Widths 320, 340, 360, 375, 390, 430 | `e2e/layout.spec.ts`: 14 screens × 6 widths × 3 modes; page width, labels inside their buttons, header overlap, Beta label, full name from 360. Passes with Inter and DejaVu Sans |
+| Install behind the sign-in | `e2e/install.spec.ts` (stand-in for Cloudflare Access; the browser's own manifest reader) |
+| Financial integrity | Every existing finance suite unchanged and passing (profit, lots, close, year-end, planning, reconcile, proven cases); SP-025 label |
+| Backup compatibility and restore | Backup round-trip tests (unchanged), the browser backup/restore tests, the upgrade check |
+| Existing customer data | Upgrade check with real Oct 28 data; database version 2 and the backup format unchanged; no migration; future-dated records saved earlier still open and edit (`futureDates.test.ts`) |
+
+**Exploration (not kept as tests):** on the beta build at 320 px, every dialog reachable with one
+click from 13 screens, in all three modes with demo data: no content outside the panel and no
+overlapping controls (a first pass flagged fields scrolled under the footer; clipped to the
+scroll area, none). A wording sweep as a collector without sales led to SP-031. The same crawl,
+repeated with a check that each button's text fits it, with both fonts, found Count Check's
+"Everything" spilling into "A category" at 320–360 px and, with DejaVu Sans only, the Planning
+"Adjustment" choice (SP-033); after the fix, clean in all three modes with both fonts.
+
+**Existing tests changed (none weakened):** `count.spec` and `beta-tools.spec` expect the new
+wording ("No count yet", "Early version"; beta-tools also checks "prototype" is gone); seven tests
+that cancel a form after typing now answer "Discard what you’ve typed?" (`cancelAndDiscard`); the
+phone width checks compare `scrollWidth` with `clientWidth`, which is stricter (it found SP-029);
+the guided tour measures the lesson box once settled (still for 300 ms), with the same assertion;
+the demo-records test waits for the Sales page; six unit tests' clocks match their records
+(SP-021); the narrow-phone sweep and `buttonsInside` also check that button text fits (stricter).
+
+**Not checked here:** the live beta after signing in, a real iPhone, a real install behind the
+real Access. Those are the Cowork retest (`docs/beta/COWORK_RC2_RETEST_HANDOFF.md`) after a deploy.
+
 ## 2026-12-25 — First beta deploy: checks on the approved commit `d91e75b`
 
 Luis gave the "go" for `d91e75b71e827c4a3cc88fdb811866c1baa4f486` (`claude/beta-rc-1`), private

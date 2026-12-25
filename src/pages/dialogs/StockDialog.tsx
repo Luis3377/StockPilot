@@ -1,13 +1,14 @@
 import { useLayoutEffect, useState, type FormEvent } from 'react';
 import { adjustQuantity, restockItem } from '../../domain/actions';
 import { isDomainError } from '../../domain/errors';
-import { fromCents, multiplyMoney, parseMoneyInput, toCents } from '../../domain/money';
+import { fromCents, moneyInputError, multiplyMoney, parseMoneyInput, toCents } from '../../domain/money';
 import { store, useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { MoneyField, QuantityField, SelectField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
+import { parseNumberInput } from '../../domain/numbers';
 
 export type StockMode = 'restock' | 'adjust';
 
@@ -45,7 +46,7 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
 
   if (!item) return null;
 
-  const n = Number(qty);
+  const n = parseNumberInput(qty);
   const c = parseMoneyInput(cost);
   const newAvg =
     mode === 'restock' && Number.isInteger(n) && n > 0 && c !== null && !Number.isNaN(c)
@@ -57,7 +58,7 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
     try {
       if (mode === 'restock') {
         if (c !== null && Number.isNaN(c)) {
-          setErrors({ restockCost: 'Enter an amount like 12.50' });
+          setErrors({ restockCost: moneyInputError(cost) ?? 'Enter an amount like 12.50' });
           return;
         }
         store.commit((d) => restockItem(d, item.id, qty.trim() === '' ? Number.NaN : n, c));
@@ -84,7 +85,7 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
       testId="stock-dialog"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <DialogCancel onClick={onClose} />
           <Button variant="primary" type="submit" form="stock-form">
             {mode === 'restock' ? 'Add stock' : 'Save quantity'}
           </Button>

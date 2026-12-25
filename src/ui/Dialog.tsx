@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from './cn';
-import { IconButton } from './Button';
+import { Button, IconButton, type ButtonVariant } from './Button';
 
 let openCount = 0;
 
@@ -18,7 +18,28 @@ interface DialogProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Set false for forms where an accidental outside tap would lose typing. */
   dismissOnBackdrop?: boolean;
+  /**
+   * Once something has been typed or changed in the dialog, closing it (Esc, ✕, the backdrop or a
+   * <DialogCancel> button) first asks "Discard what you’ve typed?" (SP-023). An untouched dialog
+   * closes at once. On by default; off for dialogs whose fields aren't work to lose (Confirm).
+   */
+  confirmDiscard?: boolean;
   testId?: string;
+}
+
+const DialogContext = createContext<{ requestClose: () => void } | null>(null);
+
+/**
+ * The dialog's Cancel button: asks before discarding typing, like Esc and ✕. Use it in a footer in
+ * place of a Button that calls onClose.
+ */
+export function DialogCancel({ children = 'Cancel', variant, onClick, ...rest }: { children?: ReactNode; variant?: ButtonVariant; onClick?: () => void; disabled?: boolean; 'data-testid'?: string; className?: string }) {
+  const ctx = useContext(DialogContext);
+  return (
+    <Button variant={variant} onClick={ctx?.requestClose ?? onClick} {...rest}>
+      {children}
+    </Button>
+  );
 }
 
 const widths = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' };
@@ -26,12 +47,57 @@ const widths = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: '
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /** Accessible modal: a centered dialog on larger screens, a bottom sheet on phones. */
-export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, testId }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, testId }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
+  const askId = useId();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // Typed or changed since it opened (input and change events from any field in the panel).
+  const dirtyRef = useRef(false);
+  const [asking, setAsking] = useState(false);
+  const askingRef = useRef(false);
+  askingRef.current = asking;
+  const resumeFocusRef = useRef<HTMLElement | null>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
+
+  const requestClose = useCallback(() => {
+    if (confirmDiscard && dirtyRef.current) {
+      resumeFocusRef.current = document.activeElement as HTMLElement | null;
+      setAsking(true);
+    } else onCloseRef.current();
+  }, [confirmDiscard]);
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+
+  const keepEditing = useCallback(() => {
+    setAsking(false);
+    const back = resumeFocusRef.current;
+    // After React has made the form interactive again.
+    requestAnimationFrame(() => (back && back.isConnected ? back : panelRef.current)?.focus());
+  }, []);
+  const keepEditingRef = useRef(keepEditing);
+  keepEditingRef.current = keepEditing;
+
+  // Each opening starts untouched, without the question (reset on close, so the form is never
+  // inert when it next opens and takes focus).
+  useEffect(() => {
+    if (!open) return;
+    dirtyRef.current = false;
+    return () => {
+      dirtyRef.current = false;
+      setAsking(false);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (asking) keepRef.current?.focus();
+  }, [asking]);
+
+  const markDirty = () => {
+    dirtyRef.current = true;
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -39,7 +105,13 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
     openCount++;
     document.body.style.overflow = 'hidden';
     const panel = panelRef.current;
-    const first = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
+    // The first field or control in the dialog's content, then its buttons; ✕ only when there's
+    // nothing else (QA: Record sale and Review differences started on ✕).
+    const first =
+      panel?.querySelector<HTMLElement>('[data-autofocus]') ??
+      panel?.querySelector<HTMLElement>(`[data-dialog-body] :is(${FOCUSABLE})`) ??
+      panel?.querySelector<HTMLElement>(`[data-dialog-footer] :is(${FOCUSABLE})`) ??
+      panel?.querySelector<HTMLElement>(FOCUSABLE);
     // Don't pop the keyboard open on phones just because a sheet opened.
     if (first && !(window.matchMedia('(pointer: coarse)').matches && first.matches('input,textarea,select'))) first.focus();
     else panel?.focus();
@@ -47,11 +119,13 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onCloseRef.current();
+        // Esc on the "Discard?" question means keep editing.
+        if (askingRef.current) keepEditingRef.current();
+        else requestCloseRef.current();
       } else if (e.key === 'Tab' && panel) {
         // A running Learning Center lesson's controls stay reachable from the keyboard while a dialog is open.
-        const tour = document.querySelector<HTMLElement>('[data-tour-popover]');
-        const els = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE), ...(tour ? tour.querySelectorAll<HTMLElement>(FOCUSABLE) : [])].filter((el) => el.offsetParent !== null);
+        const tour = askingRef.current ? null : document.querySelector<HTMLElement>('[data-tour-popover]');
+        const els = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE), ...(tour ? tour.querySelectorAll<HTMLElement>(FOCUSABLE) : [])].filter((el) => el.offsetParent !== null && !el.closest('[inert]'));
         if (!els.length) return;
         const firstEl = els[0];
         const lastEl = els[els.length - 1];
@@ -79,7 +153,7 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       <div
         className="animate-fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]"
-        onClick={dismissOnBackdrop ? onClose : undefined}
+        onClick={dismissOnBackdrop ? requestClose : undefined}
         aria-hidden
       />
       <div
@@ -90,31 +164,62 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         data-testid={testId}
+        onInputCapture={markDirty}
+        onChangeCapture={markDirty}
         className={cn(
           'animate-sheet-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop outline-none sm:max-h-[86vh] sm:rounded-3xl',
           widths[size],
         )}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line px-5 pt-4 pb-3 sm:px-6">
-          <div className="min-w-0 pt-1">
-            <h2 id={titleId} className="text-lg font-semibold text-ink">
-              {title}
-            </h2>
-            {description && (
-              <p id={descId} className="mt-0.5 text-sm text-ink-2">
-                {description}
-              </p>
+        <DialogContext.Provider value={{ requestClose }}>
+          {/* While the "Discard?" question is shown, the form behind it can't be reached. */}
+          <div inert={asking} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex items-start justify-between gap-3 border-b border-line px-5 pt-4 pb-3 sm:px-6">
+              <div className="min-w-0 pt-1">
+                <h2 id={titleId} className="text-lg font-semibold text-ink">
+                  {title}
+                </h2>
+                {description && (
+                  <p id={descId} className="mt-0.5 text-sm text-ink-2">
+                    {description}
+                  </p>
+                )}
+              </div>
+              <IconButton label="Close" onClick={requestClose} className="-mr-2">
+                <X className="size-5" />
+              </IconButton>
+            </div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6" data-dialog-body>
+              {children}
+            </div>
+            {footer && (
+              // At least the normal padding below the buttons, more above a phone's home indicator. The
+              // shared .pb-safe class set it to 0 on computers, so the buttons touched the edge (SP-027).
+              <div className="border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6" data-dialog-footer>
+                {footerTop}
+                <div className="flex flex-col-reverse gap-2 pb-1 sm:flex-row sm:justify-end sm:pb-0">{footer}</div>
+              </div>
             )}
           </div>
-          <IconButton label="Close" onClick={onClose} className="-mr-2">
-            <X className="size-5" />
-          </IconButton>
-        </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">{children}</div>
-        {footer && (
-          <div className="pb-safe border-t border-line bg-surface px-5 py-3 sm:px-6">
-            {footerTop}
-            <div className="flex flex-col-reverse gap-2 pb-1 sm:flex-row sm:justify-end sm:pb-0">{footer}</div>
+        </DialogContext.Provider>
+        {asking && (
+          <div className="animate-fade-in absolute inset-0 z-10 flex items-end justify-center bg-black/30 p-4 sm:items-center">
+            <div role="alertdialog" aria-modal="true" aria-labelledby={askId} aria-describedby={`${askId}-d`} className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-pop" data-testid="discard-confirm">
+              <h3 id={askId} className="text-base font-semibold text-ink">
+                Discard what you’ve typed?
+              </h3>
+              <p id={`${askId}-d`} className="mt-1 text-sm text-ink-2">
+                Nothing in this form has been saved yet.
+              </p>
+              <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button variant="danger" onClick={() => onCloseRef.current()} data-testid="discard-yes">
+                  Discard
+                </Button>
+                <Button ref={keepRef} variant="primary" onClick={keepEditing} data-testid="discard-no">
+                  Keep editing
+                </Button>
+              </div>
+            </div>
           </div>
         )}
       </div>

@@ -6,8 +6,7 @@ import { cn } from './cn';
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'soft';
 type Size = 'sm' | 'md' | 'lg';
 
-const base =
-  'inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors select-none whitespace-nowrap disabled:opacity-50 disabled:pointer-events-none';
+const base = 'inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors select-none disabled:opacity-50 disabled:pointer-events-none';
 
 const variants: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-ink hover:bg-accent-hover shadow-card',
@@ -23,8 +22,21 @@ const sizes: Record<Size, string> = {
   lg: 'h-12 px-5 text-base',
 };
 
-export function buttonClass(variant: ButtonVariant = 'secondary', size: Size = 'md', extra?: string): string {
-  return cn(base, variants[variant], sizes[size], extra);
+/** The same sizes for a label that may wrap: at least that tall, and taller when it needs two lines. */
+const wrapSizes: Record<Size, string> = {
+  sm: 'min-h-8 py-1 px-3 text-sm',
+  md: 'min-h-10 py-2 px-4 text-sm',
+  lg: 'min-h-12 py-2 px-5 text-base',
+};
+
+/**
+ * Classes for a button. `wrap` is for a long label that can meet a narrow screen: the button never
+ * gets wider than its container and the words wrap inside it. (Overriding `whitespace-nowrap` or the
+ * height with className doesn't work: these classes aren't merged, and the stylesheet's own order
+ * decides, SP-033.)
+ */
+export function buttonClass(variant: ButtonVariant = 'secondary', size: Size = 'md', extra?: string, wrap = false): string {
+  return cn(base, wrap ? 'max-w-full text-left' : 'whitespace-nowrap', variants[variant], wrap ? wrapSizes[size] : sizes[size], extra);
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -32,14 +44,16 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: Size;
   icon?: ReactNode;
   loading?: boolean;
+  /** A long label: wraps inside the button instead of running past a narrow screen. */
+  wrap?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', icon, loading, className, children, type = 'button', disabled, ...rest },
+  { variant = 'secondary', size = 'md', icon, loading, wrap, className, children, type = 'button', disabled, ...rest },
   ref,
 ) {
   return (
-    <button ref={ref} type={type} className={buttonClass(variant, size, className)} disabled={disabled || loading} {...rest}>
+    <button ref={ref} type={type} className={buttonClass(variant, size, className, wrap)} disabled={disabled || loading} {...rest}>
       {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : icon}
       {children}
     </button>

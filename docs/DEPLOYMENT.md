@@ -3,7 +3,8 @@
 _For the owner. Status (2026-12-25): the one-time setup (sections 1 and 3) was **done on
 2026-12-24** by Claude Cowork and you (`docs/beta/COWORK_INFRA_HANDOFF.md`; findings below are
 folded in). The first beta deploy (`d91e75b`, your "go" and approval) went live on 2026-12-25
-(section 4). Production is untouched. Claude never deploys, merges, spends money, creates credentials or
+(section 4); release candidate 2 (`f5261ab`, build `f5261ab-my3espgm`) replaced it the same day,
+again after your "go" and approval. Production is untouched. Claude never deploys, merges, spends money, creates credentials or
 contacts testers without your explicit go-ahead._
 
 ## Decisions (2026-12-24)

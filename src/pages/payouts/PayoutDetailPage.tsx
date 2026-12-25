@@ -7,7 +7,7 @@ import { ArrowLeft, CheckCircle2, FileText, History, Landmark, Link2, Receipt, U
 import { explainPayout, reviewTarget, suggestItemForTransaction, TIMING_KINDS, type Finding, type PayoutRecon, type RowRecon } from '../../domain/reconcile';
 import { addReview, confirmMatch, removeMatch, undoReview } from '../../domain/reconcileActions';
 import { MARKETPLACE_LABELS } from '../../marketplace/reports';
-import { formatDate, formatDateTime } from '../../domain/dates';
+import { formatDate, formatDateTime, localDate } from '../../domain/dates';
 import { plural } from '../../domain/format';
 import { fromCents, toCents } from '../../domain/money';
 import type { ReconciliationReview } from '../../domain/types';
@@ -95,7 +95,7 @@ export function PayoutDetailPage() {
         <span>{p.statusReason}</span>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="p-4 sm:p-5" data-testid="payout-calculation">
           <SectionHeader title="The calculation" description="Every line comes from your recorded sales or from eBay’s report." />
           <div className="mt-3">
@@ -133,13 +133,13 @@ export function PayoutDetailPage() {
           )}
           <div className="mt-3 flex flex-wrap gap-2">
             {p.difference !== null && toCents(p.difference) !== 0 && !p.acceptedDifference && (
-              <Button size="sm" onClick={() => setPending({ kind: 'payout' })} data-testid="accept-difference">
+              <Button size="sm" wrap onClick={() => setPending({ kind: 'payout' })} data-testid="accept-difference">
                 Accept the difference with a reason…
               </Button>
             )}
             {p.acceptedDifference && (
               <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
-                You accepted this difference on {formatDate(p.acceptedDifference.createdAt.slice(0, 10))}: “{p.acceptedDifference.reason}”
+                You accepted this difference on {formatDate(localDate(p.acceptedDifference.createdAt))}: “{p.acceptedDifference.reason}”
                 <Button size="sm" variant="ghost" icon={<Undo2 className="size-3.5" />} onClick={() => undo(p.acceptedDifference!)}>
                   Withdraw
                 </Button>

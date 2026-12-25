@@ -168,7 +168,7 @@ async function checkStep(page: Page, lesson: string): Promise<Visit> {
   const highlighted = await page.locator(`[data-tour-active="${id}"]`).count();
   if ((await p.getAttribute('data-target-found')) === 'true') await expectReachable(page);
   await buttonsInside(page);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `${lesson}/${id}: no sideways scrolling`).toBeLessThanOrEqual(1);
   return { lesson, step: id, title, body, highlighted };
 }

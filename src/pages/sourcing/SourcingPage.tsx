@@ -76,7 +76,7 @@ function Filters({ f, categories, withType = true }: { f: ReturnType<typeof useF
   return (
     <Card className="mb-4 space-y-3 p-4" data-testid="sourcing-filters">
       <PeriodPicker value={f.period} onChange={f.setPeriod} />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField label="Category" value={f.category} onChange={f.setCategory}>
           <option value="">All categories</option>
           {categories.map((c) => (
@@ -148,7 +148,7 @@ function Overview() {
       </div>
       <Notes report={report} />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="p-4 sm:p-5" data-testid="chart-profit">
           <SectionHeader title="Realized profit by source" description="Completed sales only. Unsold stock and estimates aren’t profit." />
           <div className="mt-3">
@@ -169,7 +169,7 @@ function Overview() {
         <h2 id="by-source" className="mb-2 text-base font-semibold text-ink">
           By source
         </h2>
-        <ul className="grid gap-3 md:grid-cols-2" data-testid="source-cards">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="source-cards">
           {sources.map((s) => (
             <li key={s.ref.key}>
               <SourceCard s={s} />
