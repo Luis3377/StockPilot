@@ -1,6 +1,6 @@
 import { addItem, updateItem, type ItemInput } from '../domain/actions';
 import { isDomainError } from '../domain/errors';
-import { parseFlexibleDate } from '../domain/dates';
+import { formatDate, parseFlexibleDate, todayISO } from '../domain/dates';
 import { moneyInputError, parseMoneyInput } from '../domain/money';
 import type { AppData, Item } from '../domain/types';
 import { parseCsv, toCsv } from './csv';
@@ -132,7 +132,7 @@ function parseMoney(raw: string, label: string, errors: string[], required: bool
 
 const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
 
-export function previewInventoryImport(text: string, data: AppData): ImportPreview {
+export function previewInventoryImport(text: string, data: AppData, today: string = todayISO()): ImportPreview {
   const table = parseCsv(text);
   const empty: ImportPreview = { fileRows: 0, rows: [], errors: [], warnings: [], missingColumns: [], ignoredColumns: [], matchedColumns: [] };
   if (table.length === 0) {
@@ -168,6 +168,7 @@ export function previewInventoryImport(text: string, data: AppData): ImportPrevi
     const rawDate = cell(row, 'purchaseDate').trim();
     const purchaseDate = parseFlexibleDate(rawDate);
     if (rawDate && !purchaseDate) problems.push(`Purchase date "${rawDate}" isn't a recognised date (use YYYY-MM-DD).`);
+    else if (purchaseDate && purchaseDate > today) problems.push(`Purchase date "${rawDate}" is in the future. Today is ${formatDate(today)}.`);
 
     const sku = cell(row, 'sku').trim();
     if (sku) {

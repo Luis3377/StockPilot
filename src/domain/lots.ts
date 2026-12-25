@@ -23,6 +23,7 @@ import { itemCostValue, totalSales, type SalesTotals } from './calc';
 import {
   addItem,
   nowParts,
+  futureDateError,
   optionalDate,
   optionalMoney,
   optionalText,
@@ -213,12 +214,15 @@ interface CheckedLot {
   allocation: Allocation;
 }
 
-function checkLot(input: LotInput): CheckedLot {
+/** `today`: refuse a purchase date after it (SP-021). */
+function checkLot(input: LotInput, today?: string): CheckedLot {
   const v = new FieldErrors();
   const name = v.check(() => requireText(input.name, 'name', 'Lot name', 120));
   const purchasePrice = v.check(() => requireMoney(input.purchasePrice, 'purchasePrice', 'Total purchase price'));
   const extraCosts = checkExtraCosts(input.extraCosts, v);
   const purchaseDate = v.check(() => optionalDate(input.purchaseDate, 'purchaseDate', 'Purchase date'));
+  const future = today ? futureDateError(purchaseDate, today, 'The purchase date') : null;
+  if (future) v.add('purchaseDate', future);
   const source = v.check(() => optionalText(input.source, 'source', 'Where you bought it', 120));
   const notes = v.check(() => optionalText(input.notes, 'notes', 'Notes', 5000));
   if (input.lines.length === 0) v.add('lines', 'Add at least one item to the lot.');
@@ -246,14 +250,14 @@ function checkLot(input: LotInput): CheckedLot {
 }
 
 /** The split a lot would get, for the review step. Throws a DomainError if it can't be saved. */
-export function previewLot(input: LotInput): Allocation {
-  return checkLot(input).allocation;
+export function previewLot(input: LotInput, today?: string): Allocation {
+  return checkLot(input, today).allocation;
 }
 
 /** Every problem with a lot's fields at once ({} when it would save). */
-export function lotInputErrors(input: LotInput): Record<string, string> {
+export function lotInputErrors(input: LotInput, today?: string): Record<string, string> {
   try {
-    checkLot(input);
+    checkLot(input, today);
     return {};
   } catch (e) {
     if (isDomainError(e)) return e.fields;
@@ -266,8 +270,8 @@ export function lotInputErrors(input: LotInput): Record<string, string> {
  * not a loss or an adjustment: the items simply start with their share as their cost.
  */
 export function createLot(data: AppData, input: LotInput, clock?: Clock): { data: AppData; lot: Lot; items: Item[] } {
-  const { iso } = nowParts(clock);
-  const checked = checkLot(input);
+  const { iso, today } = nowParts(clock);
+  const checked = checkLot(input, today);
   let next = data;
   const items: Item[] = [];
   const lines: LotLine[] = checked.lines.map((l, i) => {
@@ -385,13 +389,15 @@ const sameEstimate = (a: number | null, b: number | null) => (a === null ? b ===
  * to the units still on hand.
  */
 export function planLotEdit(data: AppData, lotId: string, input: LotEditInput, clock?: Clock): LotEditPlan {
-  const { iso } = nowParts(clock);
+  const { iso, today } = nowParts(clock);
   const lot = findLot(data, lotId);
   const v = new FieldErrors();
   const name = v.check(() => requireText(input.name, 'name', 'Lot name', 120));
   const purchasePrice = v.check(() => requireMoney(input.purchasePrice, 'purchasePrice', 'Total purchase price'));
   const extraCosts = checkExtraCosts(input.extraCosts, v);
   const purchaseDate = v.check(() => optionalDate(input.purchaseDate, 'purchaseDate', 'Purchase date'));
+  const future = futureDateError(purchaseDate, today, 'The purchase date', lot.purchaseDate);
+  if (future) v.add('purchaseDate', future);
   const source = v.check(() => optionalText(input.source, 'source', 'Where you bought it', 120));
   const notes = v.check(() => optionalText(input.notes, 'notes', 'Notes', 5000));
   const estimates = lot.lines.map((line, i) =>

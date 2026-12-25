@@ -96,7 +96,7 @@ export function BidPurchaseDialog({ plan, open, onClose }: { plan: BidPlan; open
             data-autofocus
             data-testid="bid-purchase-price"
           />
-          <TextField label="Purchase date" type="date" value={date} onChange={setDate} />
+          <TextField label="Purchase date" type="date" value={date} onChange={setDate} max={todayISO()} />
         </div>
         {prefill && (
           <div className="rounded-2xl bg-surface-2 p-3" data-testid="bid-purchase-summary">

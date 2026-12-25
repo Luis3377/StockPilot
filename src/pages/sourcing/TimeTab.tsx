@@ -226,7 +226,7 @@ function EntryDialog({ entry, open, onClose }: { entry: TimeEntry | null; open: 
           </p>
         )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <TextField className="col-span-2" label="Date" type="date" value={date} onChange={setDate} error={errors.date} />
+          <TextField className="col-span-2" label="Date" type="date" value={date} onChange={setDate} error={errors.date} max={todayISO()} />
           <TextField label="Hours" inputMode="numeric" value={hours} onChange={setHours} data-testid="time-hours" />
           <TextField label="Minutes" inputMode="numeric" value={mins} onChange={setMins} data-testid="time-minutes" />
         </div>

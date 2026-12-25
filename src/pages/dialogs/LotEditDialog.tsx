@@ -17,6 +17,7 @@ import { MoneyField, TextAreaField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
 import { EXTRA_COST_SUGGESTIONS, moneyInputText, readMoney, Row } from '../lots/LotParts';
 import { MethodChoice } from './LotFormDialog';
+import { todayISO } from '../../domain/dates';
 
 interface EditDraft {
   name: string;
@@ -291,7 +292,7 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
           ))}
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} />
+          <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} max={todayISO()} />
           <TextField label="Where you bought it" value={draft.source} onChange={(v) => set('source', v)} error={errors.source} maxLength={120} />
         </div>
         <TextAreaField label="Notes" value={draft.notes} onChange={(v) => set('notes', v)} rows={2} error={errors.notes} />

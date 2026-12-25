@@ -72,3 +72,41 @@ for (const c of CASES) {
     });
   });
 }
+
+// SP-021: a sale or purchase dated after today is refused with a message, instead of being saved
+// and silently left out of "This month" and "This year".
+test.describe('future dates', () => {
+  test.use({ timezoneId: 'America/Chicago', locale: 'en-US' });
+
+  test('a future sale date and a future purchase date are refused with today’s date', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-26T03:30:00Z') }); // 9:30 PM Dec 25 in Chicago
+    await onboard(page, 'Reseller');
+    await nav(page, 'Inventory');
+    await page.getByRole('button', { name: /^Add (item|your first item)$/ }).first().click();
+    const item = page.getByTestId('item-form');
+    await item.getByLabel('Item name').fill('Brass lamp');
+    await item.getByLabel('Cost per item').fill('10');
+    const date = item.getByLabel('Purchase date');
+    if (!(await date.isVisible())) await item.getByRole('button', { name: /More details/ }).click();
+    await item.getByLabel('Purchase date').fill('2026-12-26');
+    await item.getByRole('button', { name: 'Add item' }).click();
+    await expect(item.getByText('The purchase date can’t be in the future. Today is Dec 25, 2026.')).toBeVisible();
+    await item.getByLabel('Purchase date').fill('2026-12-25');
+    await item.getByRole('button', { name: 'Add item' }).click();
+    await expect(item).toBeHidden();
+
+    await nav(page, 'Sales & Profit');
+    await page.getByRole('button', { name: /^Record (sale|your first sale)$/ }).first().click();
+    const sale = page.getByTestId('sale-form');
+    const select = sale.getByLabel('Item sold');
+    await select.selectOption((await select.locator('option', { hasText: 'Brass lamp' }).first().getAttribute('value'))!);
+    await sale.getByLabel('Sale price').fill('30');
+    await sale.getByLabel('Sale date').fill('2027-03-01');
+    await sale.getByRole('button', { name: 'Record sale' }).click();
+    await expect(sale.getByText('The sale date can’t be in the future. Today is Dec 25, 2026.')).toBeVisible();
+    await expect(sale.getByLabel('Sale date')).toHaveAttribute('max', '2026-12-25');
+    await sale.getByLabel('Sale date').fill('2026-12-25');
+    await sale.getByRole('button', { name: 'Record sale' }).click();
+    await expect(sale).toBeHidden();
+  });
+});

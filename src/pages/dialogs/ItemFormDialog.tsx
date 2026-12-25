@@ -251,7 +251,7 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
     if (form.quantity.trim() === '') fieldErrors.quantity = 'Enter how many you have';
     // Show every problem after one submit: this form's own messages, plus the inventory's
     // rules (negative amounts, duplicate SKUs…) for the other fields.
-    const allErrors = { ...itemInputErrors(data, input, item?.id ?? null), ...fieldErrors };
+    const allErrors = { ...itemInputErrors(data, input, item?.id ?? null, todayISO()), ...fieldErrors };
     if (Object.keys(allErrors).length) {
       showErrors(allErrors);
       return;

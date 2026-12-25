@@ -389,7 +389,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
               </div>
               <MoneyField label="Shipping you paid" hint="Leave blank if the buyer paid" currency={currency} value={form.shipping} onChange={(v) => set('shipping', v)} error={errors.shipping} />
               <MoneyField label="Other expenses" hint="Packaging, promotion, etc." currency={currency} value={form.otherExpenses} onChange={(v) => set('otherExpenses', v)} error={errors.otherExpenses} />
-              <TextField label="Sale date" type="date" required value={form.saleDate} onChange={(v) => set('saleDate', v)} error={errors.saleDate} />
+              <TextField label="Sale date" type="date" required value={form.saleDate} onChange={(v) => set('saleDate', v)} error={errors.saleDate} max={todayISO()} />
             </div>
             {early && (
               <div className="rounded-xl border border-warn/40 bg-warn-soft p-3 text-sm text-warn-text" data-testid="sale-before-purchase">

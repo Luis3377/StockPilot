@@ -272,13 +272,13 @@ describe('profit per hour uses matched records and shows time-tracking coverage'
     let data = emptyData();
     const r = createSource(data, { name: 'Saturday Garage Sale', type: 'garage_sale', location: 'Elm St' }, clock());
     data = r.data;
-    const mug = addItem(data, { name: 'Coffee mug', category: 'Home', quantity: 3, unitCost: 8, purchaseDate: '2026-11-01' }, clock());
+    const mug = addItem(data, { name: 'Coffee mug', category: 'Home', quantity: 3, unitCost: 8, purchaseDate: '2026-11-01' }, clock('2026-11-10T12:00:00.000Z'));
     data = assignSource(mug.data, 'item', mug.item.id, r.source.id, clock());
     const other = addItem(data, { name: 'Sony headphones', category: 'Electronics', quantity: 1, unitCost: 120, purchaseDate: '2026-06-17' }, clock());
     data = other.data;
     data = sell(data, mug.item.id, 2, 56, 0, 0, '2026-11-05'); // $56 − $16 = $40 profit
     data = sell(data, other.item.id, 1, 1898.59, 0, 0, '2026-11-06'); // $1,778.59 profit, no source, no time
-    data = addTimeEntry(data, { date: '2026-11-05', minutes: 120, activity: 'sourcing', links: [{ kind: 'source', id: r.source.id, sharePct: null }], split: 'equal' }, clock()).data;
+    data = addTimeEntry(data, { date: '2026-11-05', minutes: 120, activity: 'sourcing', links: [{ kind: 'source', id: r.source.id, sharePct: null }], split: 'equal' }, clock('2026-11-10T12:00:00.000Z')).data;
     return { data, garage: r.source };
   }
 
@@ -308,8 +308,8 @@ describe('profit per hour uses matched records and shows time-tracking coverage'
     let { data, garage } = beta();
     const r2 = createSource(data, { name: 'Midwest Liquidation', type: 'liquidation' }, clock());
     data = r2.data;
-    data = addTimeEntry(data, { date: '2026-11-07', minutes: 60, activity: 'listing', links: [{ kind: 'source', id: garage.id, sharePct: null }, { kind: 'source', id: r2.source.id, sharePct: null }], split: 'equal' }, clock()).data;
-    data = addTimeEntry(data, { date: '2026-11-07', minutes: 30, activity: 'other', links: [], split: 'equal' }, clock()).data;
+    data = addTimeEntry(data, { date: '2026-11-07', minutes: 60, activity: 'listing', links: [{ kind: 'source', id: garage.id, sharePct: null }, { kind: 'source', id: r2.source.id, sharePct: null }], split: 'equal' }, clock('2026-11-10T12:00:00.000Z')).data;
+    data = addTimeEntry(data, { date: '2026-11-07', minutes: 30, activity: 'other', links: [], split: 'equal' }, clock('2026-11-10T12:00:00.000Z')).data;
     const tc = sourcingReport(data, settings, { range: periodRange('all') }).timeCoverage;
     // Garage: 2 h + half of the shared hour. Liquidation's half hour has no sales; the general half hour isn't linked.
     expect(tc.matchedHours).toBe(3);

@@ -162,7 +162,7 @@ export function TripDialog({ session, open, onClose }: { session: SourcingSessio
           </p>
         )}
         <TextField label="Trip name" required value={name} onChange={setName} error={errors.name} placeholder="e.g. Saturday garage sales" maxLength={120} />
-        <TextField label="Date" type="date" value={date} onChange={setDate} error={errors.date} />
+        <TextField label="Date" type="date" value={date} onChange={setDate} error={errors.date} max={todayISO()} />
         <fieldset>
           <legend className="text-sm font-medium text-ink">Sources visited</legend>
           {data.sourcing.sources.length === 0 ? (

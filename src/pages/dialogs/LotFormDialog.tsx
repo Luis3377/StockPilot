@@ -199,7 +199,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
   if (step === 2) {
     try {
       if (Object.keys(typing).length) live = typing;
-      else preview = previewLot(input);
+      else preview = previewLot(input, todayISO());
     } catch (e) {
       if (!isDomainError(e)) throw e;
       live = Object.keys(e.fields).length ? e.fields : { form: e.message };
@@ -281,15 +281,15 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
 
   const errorsFor = (which: number): Record<string, string> => {
     if (which === 0) {
-      const all = { ...lotInputErrors(input), ...typing };
+      const all = { ...lotInputErrors(input, todayISO()), ...typing };
       return Object.fromEntries(Object.entries(all).filter(([k]) => STEP1_FIELDS.test(k)));
     }
     if (which === 1) {
       // Estimates are optional until the split method is chosen on the next step.
-      const all = { ...lotInputErrors({ ...input, method: 'equal' }), ...typing };
+      const all = { ...lotInputErrors({ ...input, method: 'equal' }, todayISO()), ...typing };
       return Object.fromEntries(Object.entries(all).filter(([k]) => k === 'lines' || k.startsWith('line.')));
     }
-    return { ...lotInputErrors(input), ...typing };
+    return { ...lotInputErrors(input, todayISO()), ...typing };
   };
 
   const goTo = (next: number) => {
@@ -459,7 +459,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
             <Row label="Total cost to split across the items" value={money(fromCents(totalCents))} strong className="border-t border-line pt-2" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} />
+            <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} max={todayISO()} />
             <TripField value={draft.sessionId} onChange={(id) => set('sessionId', id)} />
           </div>
           <SourceField

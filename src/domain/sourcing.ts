@@ -24,7 +24,7 @@ import type {
 } from './types';
 import { DomainError, FieldErrors } from './errors';
 import { newId } from './ids';
-import { nowParts, optionalDate, optionalMoney, optionalText, requireText, type Clock } from './actions';
+import { futureDateError, nowParts, optionalDate, optionalMoney, optionalText, requireText, type Clock } from './actions';
 import { lotForItem } from './lots';
 import { localDate } from './dates';
 
@@ -332,10 +332,18 @@ export interface SessionInput {
   split: SharedSplit | null;
 }
 
-function checkSession(data: AppData, input: SessionInput): Omit<SourcingSession, 'id' | 'createdAt' | 'updatedAt'> {
+/** A trip or a time entry records work done: a date after today is refused unless it's the saved one (SP-021). */
+interface DateRule {
+  today: string;
+  keep?: string;
+}
+
+function checkSession(data: AppData, input: SessionInput, dates: DateRule): Omit<SourcingSession, 'id' | 'createdAt' | 'updatedAt'> {
   const v = new FieldErrors();
   const name = v.check(() => requireText(input.name, 'name', 'Trip name', 120));
   const date = v.check(() => requireDate(input.date, 'date', 'Date'));
+  const future = futureDateError(date, dates.today, 'The trip date', dates.keep);
+  if (future) v.add('date', future);
   const notes = v.check(() => optionalText(input.notes, 'notes', 'Notes', 2000));
   const sourceIds = [...new Set(input.sourceIds)];
   if (sourceIds.some((id) => !data.sourcing.sources.some((s) => s.id === id))) v.add('sourceIds', 'One of the sources no longer exists.');
@@ -352,16 +360,16 @@ function checkSession(data: AppData, input: SessionInput): Omit<SourcingSession,
 }
 
 export function createSession(data: AppData, input: SessionInput, clock?: Clock): { data: AppData; session: SourcingSession } {
-  const { iso } = nowParts(clock);
-  const session: SourcingSession = { id: newId(), ...checkSession(data, input), createdAt: iso, updatedAt: iso };
+  const { iso, today } = nowParts(clock);
+  const session: SourcingSession = { id: newId(), ...checkSession(data, input, { today }), createdAt: iso, updatedAt: iso };
   return { data: withSourcing(data, { sessions: [session, ...data.sourcing.sessions] }), session };
 }
 
 export function updateSession(data: AppData, id: string, input: SessionInput, clock?: Clock): { data: AppData; session: SourcingSession } {
-  const { iso } = nowParts(clock);
+  const { iso, today } = nowParts(clock);
   const current = data.sourcing.sessions.find((s) => s.id === id);
   if (!current) throw new DomainError('That trip no longer exists.');
-  const session: SourcingSession = { ...current, ...checkSession(data, input), updatedAt: iso };
+  const session: SourcingSession = { ...current, ...checkSession(data, input, { today, keep: current.date }), updatedAt: iso };
   return { data: withSourcing(data, { sessions: data.sourcing.sessions.map((s) => (s.id === id ? session : s)) }), session };
 }
 
@@ -428,9 +436,11 @@ function checkLinks(data: AppData, links: TimeLink[], split: 'equal' | 'custom',
   return out.map((l) => ({ kind: l.kind, id: l.id, sharePct: split === 'custom' && out.length > 1 ? l.sharePct : null }));
 }
 
-function checkEntry(data: AppData, input: TimeEntryInput) {
+function checkEntry(data: AppData, input: TimeEntryInput, dates: DateRule) {
   const v = new FieldErrors();
   const date = v.check(() => requireDate(input.date, 'date', 'Date'));
+  const future = futureDateError(date, dates.today, 'The date', dates.keep);
+  if (future) v.add('date', future);
   const minutes = input.minutes;
   if (minutes === null || !Number.isFinite(minutes)) v.add('minutes', 'Enter how long you worked.');
   else if (!Number.isInteger(minutes) || minutes < 1) v.add('minutes', 'Time must be at least 1 minute, in whole minutes.');
@@ -443,16 +453,16 @@ function checkEntry(data: AppData, input: TimeEntryInput) {
 }
 
 export function addTimeEntry(data: AppData, input: TimeEntryInput, clock?: Clock): { data: AppData; entry: TimeEntry } {
-  const { iso } = nowParts(clock);
-  const entry: TimeEntry = { id: newId(), ...checkEntry(data, input), createdAt: iso, updatedAt: iso };
+  const { iso, today } = nowParts(clock);
+  const entry: TimeEntry = { id: newId(), ...checkEntry(data, input, { today }), createdAt: iso, updatedAt: iso };
   return { data: withSourcing(data, { timeEntries: [entry, ...data.sourcing.timeEntries] }), entry };
 }
 
 export function updateTimeEntry(data: AppData, id: string, input: TimeEntryInput, clock?: Clock): { data: AppData; entry: TimeEntry } {
-  const { iso } = nowParts(clock);
+  const { iso, today } = nowParts(clock);
   const current = data.sourcing.timeEntries.find((e) => e.id === id);
   if (!current) throw new DomainError('That time entry no longer exists.');
-  const entry: TimeEntry = { ...current, ...checkEntry(data, input), updatedAt: iso };
+  const entry: TimeEntry = { ...current, ...checkEntry(data, input, { today, keep: current.date }), updatedAt: iso };
   return { data: withSourcing(data, { timeEntries: data.sourcing.timeEntries.map((e) => (e.id === id ? entry : e)) }), entry };
 }
 

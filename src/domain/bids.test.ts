@@ -402,7 +402,7 @@ describe('buying the lot', () => {
   it('can’t create the same purchase twice, or change the estimate afterwards', () => {
     const { data, plan: p } = plannedShop();
     const { input, lineBidItemIds } = lotPrefillFromPlan(p, 80, '2026-10-30');
-    const once = recordBidPurchase(data, p.id, input, lineBidItemIds, clock()).data;
+    const once = recordBidPurchase(data, p.id, input, lineBidItemIds, clock('2026-10-30T18:00:00.000Z')).data;
     expect(() => recordBidPurchase(once, p.id, input, lineBidItemIds, clock())).toThrow('This plan is already recorded as purchased: lot “Storage unit #14”. Nothing new was created.');
     expect(once.lots).toHaveLength(1);
     expect(once.items).toHaveLength(3);
@@ -426,7 +426,7 @@ describe('buying the lot', () => {
 
   it('a lot that was already entered can be linked instead of creating a duplicate', () => {
     let { data, plan: p } = plannedShop();
-    data = createLot(data, { name: 'storage unit #14', purchasePrice: 75, extraCosts: [{ label: 'Premium', amount: 7.5 }], purchaseDate: '2026-10-30', source: '', notes: '', method: 'equal', lines: [{ name: 'Box of kitchenware', quantity: 1, estimatedUnitValue: null }] }, clock()).data;
+    data = createLot(data, { name: 'storage unit #14', purchasePrice: 75, extraCosts: [{ label: 'Premium', amount: 7.5 }], purchaseDate: '2026-10-30', source: '', notes: '', method: 'equal', lines: [{ name: 'Box of kitchenware', quantity: 1, estimatedUnitValue: null }] }, clock('2026-10-30T18:00:00.000Z')).data;
     expect(similarLots(data, p).map((l) => l.name)).toEqual(['storage unit #14']);
     const lotId = data.lots[0].id;
     const r = linkBidToLot(data, p.id, lotId, clock());
@@ -441,7 +441,7 @@ describe('buying the lot', () => {
     const { data, plan: p } = plannedShop();
     const { input, lineBidItemIds } = lotPrefillFromPlan(p, 80, '2026-10-30');
     input.lines.push({ name: 'Surprise lamp', quantity: 1, estimatedUnitValue: 20 });
-    const r = recordBidPurchase(data, p.id, input, [...lineBidItemIds, null], clock());
+    const r = recordBidPurchase(data, p.id, input, [...lineBidItemIds, null], clock('2026-10-30T18:00:00.000Z'));
     expect(r.items).toHaveLength(4);
     expect(r.plan.purchase!.itemLinks).toHaveLength(3);
   });
@@ -460,7 +460,7 @@ describe('backup and restore', () => {
   it('plans, snapshots and purchases survive a round trip; older backups load with none', () => {
     const p = createBidPlan(emptyData(), plan(base({ valueMode: 'items', items: [item('Pan', 2, 20)] })), clock());
     const { input, lineBidItemIds } = lotPrefillFromPlan(p.plan, 10, '2026-10-30');
-    let data = recordBidPurchase(p.data, p.plan.id, input, lineBidItemIds, clock()).data;
+    let data = recordBidPurchase(p.data, p.plan.id, input, lineBidItemIds, clock('2026-10-30T18:00:00.000Z')).data;
     data = createBidPlan(data, plan(defaultAssumptions(), 'Pallet draft'), clock()).data;
     const back = parseBackup(JSON.stringify(createBackup('real', defaultSettings(), data, []))).data;
     expect(back.bidPlans).toEqual(data.bidPlans);
