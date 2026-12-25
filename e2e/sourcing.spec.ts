@@ -182,6 +182,10 @@ test('time, trips and source changes: timer survives reloads, shared time is spl
   await page.getByTestId('sourcing-tabs').getByRole('tab', { name: 'Time log' }).click();
   await page.getByTestId('timer-activity').selectOption('listing');
   await page.getByTestId('timer-start').click();
+  // The start time is written like other dates in the app ("Mar 12, 2026, 10:00 AM"), not
+  // "3/12/2026, 10:00:00 AM" (RC2 retest).
+  await expect(page.getByTestId('timer')).toContainText(/started [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}\s?[AP]M ·/);
+  await expect(page.getByTestId('timer')).not.toContainText(/\d{1,2}\/\d{1,2}\/\d{4}/);
   await page.clock.fastForward('25:00');
   await expect(page.getByTestId('timer-elapsed')).toHaveText(/^0:25:0\d$/);
   await page.getByTestId('timer-pause').click();
