@@ -41,6 +41,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       <Dialog
+        // A confirmation (its "type DELETE" box included) is answered, not typed work.
+        confirmDiscard={false}
         open={options !== null}
         onClose={() => finish(false)}
         title={options?.title ?? ''}

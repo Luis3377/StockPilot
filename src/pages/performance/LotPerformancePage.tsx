@@ -18,7 +18,7 @@ import { useAction } from '../../lib/useAction';
 import { Card, PageHeader, SectionHeader } from '../../ui/Card';
 import { Badge } from '../../ui/Badge';
 import { Button, buttonClass } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { EmptyState } from '../../ui/EmptyState';
 import { TextAreaField } from '../../ui/Fields';
 import { useRadioGroup } from '../../ui/useRadioGroup';
@@ -453,9 +453,7 @@ function CloseDialog({ perf, open, onClose }: { perf: LotPerformance; open: bool
       description="Closing says you’re done selling it, so its result becomes final. You can reopen it."
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={close} disabled={a.unitsOnHand > 0 && !keep} data-testid="perf-close-confirm">
             Close lot
           </Button>

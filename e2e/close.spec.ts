@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { nav, noHorizontalOverflow, onboard } from './helpers';
+import { nav, noHorizontalOverflow, onboard, cancelAndDiscard } from './helpers';
 import { closeShop } from '../src/insights/closeFixture';
 import { addItem, recordSale as recordSaleData } from '../src/domain/actions';
 import { createBackup } from '../src/data/backup';
@@ -127,7 +127,7 @@ test('close a month: checklist, verified roll-forward, report, protection, reope
   // A closed month is protected: a sale dated in October is refused.
   await backdatedSale(page);
   await expect(page.getByText('That would change October 2026, which is closed.')).toBeVisible();
-  await page.getByTestId('sale-form').getByRole('button', { name: 'Cancel' }).click();
+  await cancelAndDiscard(page, page.getByTestId('sale-form'));
 
   // Reopen with a reason: the close is kept as superseded and the checks start again.
   await page.goto('./#/sales/close?month=2026-10');

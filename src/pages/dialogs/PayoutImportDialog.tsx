@@ -88,6 +88,8 @@ export function PayoutImportDialog({ open, onClose }: { open: boolean; onClose: 
 
   return (
     <Dialog
+      // Choosing a file isn’t typed work.
+      confirmDiscard={false}
       open={open}
       onClose={onClose}
       title="Import eBay report"

@@ -15,7 +15,7 @@ import { useMoney } from '../../lib/hooks';
 import { useToast } from '../../ui/Toast';
 import { Badge, type Tone } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Checkbox, SelectField, TextAreaField } from '../../ui/Fields';
 
 export const STATE_LABEL: Record<StepState, [string, Tone]> = {
@@ -105,9 +105,7 @@ export function DecisionDialog({ month, step, kind, onClose, onSave }: { month: 
       testId="decision-dialog"
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="decision-save">
             {kind === 'na' ? 'Mark not applicable' : 'Acknowledge'}
           </Button>
@@ -162,9 +160,7 @@ export function FinalizeDialog({ list, open, onClose }: { list: Checklist; open:
       testId="finalize-dialog"
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} disabled={list.unresolved.length > 0 && !ack} data-testid="close-confirm">
             Finalize month
           </Button>
@@ -232,9 +228,7 @@ export function ReopenDialog({ month, open, onClose }: { month: string; open: bo
       testId="reopen-dialog"
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="reopen-confirm">
             Reopen month
           </Button>

@@ -15,7 +15,7 @@ import { useMoney } from '../../lib/hooks';
 import { Card, SectionHeader } from '../../ui/Card';
 import { Badge } from '../../ui/Badge';
 import { Button, IconButton } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { MoneyField, SelectField, TextAreaField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
 import { readMoney } from '../lots/LotParts';
@@ -145,9 +145,7 @@ export function TripDialog({ session, open, onClose }: { session: SourcingSessio
       dismissOnBackdrop={false}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="trip-save">
             Save trip
           </Button>

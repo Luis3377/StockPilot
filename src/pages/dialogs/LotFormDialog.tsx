@@ -22,7 +22,7 @@ import { CONDITION_SUGGESTIONS } from '../../lib/modes';
 import { scannerEnabled } from '../../ai/config';
 import { suggestionToFields, type ScanFillableField } from '../../ai/applySuggestion';
 import type { ScanResult } from '../../ai/scanSchema';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button, IconButton } from '../../ui/Button';
 import { MoneyField, QuantityField, TextAreaField, TextField } from '../../ui/Fields';
 import { ItemThumb, forgetPhotos } from '../../ui/Photo';
@@ -348,9 +348,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
           Back
         </Button>
       ) : (
-        <Button variant="ghost" onClick={close}>
-          Cancel
-        </Button>
+        <DialogCancel variant="ghost" onClick={close} />
       )}
       {step < 2 ? (
         <Button variant="primary" onClick={next} data-testid="lot-next">

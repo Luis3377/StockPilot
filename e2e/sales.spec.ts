@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addItem, isMobile, nav, onboard, openItem, recordSale } from './helpers';
+import { addItem, isMobile, nav, onboard, openItem, recordSale, cancelAndDiscard } from './helpers';
 
 async function setup(page: Page) {
   await onboard(page, 'Reseller');
@@ -93,7 +93,7 @@ test('a sale can never take stock below zero', async ({ page }) => {
   await expect(dialog.getByText('Only 5 of "Retro console" are available — you entered 6.')).toBeVisible();
   await expect(dialog.getByText("Shipping can't be negative.")).toBeVisible();
   await expect(dialog.getByText('Enter an amount like 12.50')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await cancelAndDiscard(page, dialog);
   await expect(page.getByTestId('item-quantity')).toHaveText('5');
 });
 

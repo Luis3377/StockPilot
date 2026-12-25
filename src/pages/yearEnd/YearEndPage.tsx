@@ -21,7 +21,7 @@ import { useToast } from '../../ui/Toast';
 import { Card, PageHeader, SectionHeader } from '../../ui/Card';
 import { Badge, type Tone } from '../../ui/Badge';
 import { Button, buttonClass } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Checkbox, SelectField, TextAreaField } from '../../ui/Fields';
 import { DecisionDialog, StateBadge, type StepView } from '../close/parts';
 import { RollForwardCard, StepItem } from '../close/MonthlyClosePage';
@@ -507,9 +507,7 @@ function FinalizeYearDialog({ list, open, onClose }: { list: YearChecklist; open
       testId="year-finalize-dialog"
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} disabled={list.unresolved.length > 0 && !ack} data-testid="year-finalize-confirm">
             Finalize year
           </Button>
@@ -568,9 +566,7 @@ function ReopenYearDialog({ keyName, open, onClose }: { keyName: string; open: b
       testId="year-reopen-dialog"
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="year-reopen-confirm">
             Reopen year
           </Button>

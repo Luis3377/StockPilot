@@ -20,7 +20,7 @@ import { useToast } from '../../ui/Toast';
 import { Card, PageHeader, SectionHeader } from '../../ui/Card';
 import { Badge, type Tone } from '../../ui/Badge';
 import { Button, IconButton } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { MoneyField, Segmented, SelectField, TextAreaField, TextField } from '../../ui/Fields';
 import { useConfirm } from '../../ui/Confirm';
 import { cn } from '../../ui/cn';
@@ -383,9 +383,7 @@ function useFormErrors() {
 function Footer({ onClose, onSave, label, testId }: { onClose: () => void; onSave: () => void; label: string; testId: string }) {
   return (
     <div className="flex w-full justify-end gap-2">
-      <Button variant="ghost" onClick={onClose}>
-        Cancel
-      </Button>
+      <DialogCancel variant="ghost" onClick={onClose} />
       <Button variant="primary" onClick={onSave} data-testid={testId}>
         {label}
       </Button>

@@ -28,7 +28,7 @@ import { useAction } from '../lib/useAction';
 import { Card, PageHeader, SectionHeader } from '../ui/Card';
 import { Badge, type Tone } from '../ui/Badge';
 import { Button, buttonClass } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { Dialog, DialogCancel } from '../ui/Dialog';
 import { EmptyState } from '../ui/EmptyState';
 import { TextAreaField } from '../ui/Fields';
 import { useConfirm } from '../ui/Confirm';
@@ -356,9 +356,7 @@ function DecisionDialog({ plan, to, onClose }: { plan: BidPlan; to: 'passed' | '
       size="sm"
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="bid-decision-save">
             Mark as {label.toLowerCase()}
           </Button>

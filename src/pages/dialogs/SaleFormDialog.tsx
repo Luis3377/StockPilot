@@ -9,7 +9,7 @@ import type { PriceMode, Sale } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
 import { PLATFORM_SUGGESTIONS } from '../../lib/modes';
 import { useMoney } from '../../lib/hooks';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { MoneyField, QuantityField, Segmented, SelectField, TextAreaField, TextField } from '../../ui/Fields';
 import { EmptyState } from '../../ui/EmptyState';
@@ -273,7 +273,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
           <Button onClick={onClose}>Close</Button>
         ) : (
           <>
-            <Button onClick={onClose}>Cancel</Button>
+            <DialogCancel onClick={onClose} />
             <Button variant="primary" type="submit" form="sale-form-el">
               {sale ? 'Save changes' : 'Record sale'}
             </Button>

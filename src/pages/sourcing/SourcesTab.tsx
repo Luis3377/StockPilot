@@ -14,7 +14,7 @@ import { store, useAppState } from '../../data/store';
 import { useAction } from '../../lib/useAction';
 import { Card, SectionHeader } from '../../ui/Card';
 import { Button, IconButton } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { SelectField, TextAreaField, TextField } from '../../ui/Fields';
 import { useConfirm } from '../../ui/Confirm';
 import { useToast } from '../../ui/Toast';
@@ -189,9 +189,7 @@ function SourceDialog({ source, prefill, open, onClose }: { source: Source | nul
       title={source ? `Edit “${source.name}”` : 'Add a source'}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="source-save">
             Save
           </Button>
@@ -234,9 +232,7 @@ function MergeDialog({ from, onClose }: { from: Source | null; onClose: () => vo
       description="For two sources that are the same place. Everything recorded with this one moves to the other, which keeps this name as an alias. Logged."
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={merge} disabled={!into} data-testid="merge-confirm">
             Merge
           </Button>

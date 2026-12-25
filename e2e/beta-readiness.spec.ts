@@ -3,7 +3,7 @@
 // second tab (N1), and the remaining polish (M2, M3, M4, M10, M11, N5, L7, L11, L3).
 
 import { expect, test, type Page } from '@playwright/test';
-import { isMobile, nav, onboard } from './helpers';
+import { isMobile, nav, onboard, cancelAndDiscard } from './helpers';
 import { answer, at, axe, clickStep, expectReachable, fieldOf, itemForm, lessonRow, openLearn, pop, startLesson, step, tap, walk } from './tourHelpers';
 
 const moneyIn = (s: string) => s.match(/[+−-]?\$[\d,]+\.\d{2}/g) ?? [];
@@ -336,7 +336,7 @@ test('L7: quantities keep a minus sign or decimal point and say what’s wrong',
   await expect(itemForm(page)).toContainText('Use a whole number, like 3.');
   await qty.fill('3');
   await expect(itemForm(page)).not.toContainText('Can’t be negative.');
-  await itemForm(page).getByRole('button', { name: 'Cancel' }).click();
+  await cancelAndDiscard(page, itemForm(page));
 
   // In the lesson too.
   await startLesson(page, 'practice-add-item');

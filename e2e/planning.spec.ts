@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { nav, noHorizontalOverflow, onboard } from './helpers';
+import { nav, noHorizontalOverflow, onboard, cancelAndDiscard } from './helpers';
 import { closeShop } from '../src/insights/closeFixture';
 import { createBackup } from '../src/data/backup';
 import { defaultSettings, type AppData } from '../src/domain/types';
@@ -100,7 +100,7 @@ test('financial planning: reserve percentage, scenarios, set-aside, obligations,
   // The same transfer twice is caught; cancel it.
   d = await recordSetAside(page, 'Taxes', '50', '2026-10-31');
   await expect(d.getByTestId('entry-duplicate')).toContainText('You already recorded a deposit of $50.00');
-  await d.getByRole('button', { name: 'Cancel' }).click();
+  await cancelAndDiscard(page, d);
   await expect(page.getByTestId('reserve-entry')).toHaveCount(1);
 
   // A mistaken entry is voided with a reason, and stays in the history.
@@ -135,7 +135,7 @@ test('financial planning: reserve percentage, scenarios, set-aside, obligations,
   await od.getByLabel('Estimated amount').fill('420');
   await od.getByTestId('obligation-save').click();
   await expect(od.getByRole('alert')).toContainText('is already planned for Nov 20, 2026');
-  await od.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await cancelAndDiscard(page, od);
   await expect(page.getByTestId('obligation-row')).toHaveCount(1);
   await expect(page.getByTestId('pl-upcoming')).toContainText('$420.00');
   await ob.getByTestId('occurrence-done').click();

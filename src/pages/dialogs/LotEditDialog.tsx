@@ -11,7 +11,7 @@ import { isDomainError } from '../../domain/errors';
 import type { Lot, LotAllocationMethod } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button, IconButton } from '../../ui/Button';
 import { MoneyField, TextAreaField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
@@ -216,9 +216,7 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
       testId="lot-edit"
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={review} data-testid="lot-edit-save">
             {costChange ? 'Review cost changes' : 'Save changes'}
           </Button>

@@ -4,7 +4,7 @@ import { isDomainError } from '../../domain/errors';
 import { fromCents, moneyInputError, multiplyMoney, parseMoneyInput, toCents } from '../../domain/money';
 import { store, useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { MoneyField, QuantityField, SelectField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
@@ -84,7 +84,7 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
       testId="stock-dialog"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <DialogCancel onClick={onClose} />
           <Button variant="primary" type="submit" form="stock-form">
             {mode === 'restock' ? 'Add stock' : 'Save quantity'}
           </Button>

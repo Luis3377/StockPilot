@@ -31,3 +31,63 @@ test('the phone tab bar still pads for the home indicator only', async ({ page }
   // No home indicator in the emulator: the safe-area inset is 0, so is the padding (unchanged).
   expect(await nav.evaluate((el) => getComputedStyle(el).paddingBottom)).toBe('0px');
 });
+
+// SP-023: Esc, ✕ and Cancel closed a filled-in form at once and the typing was lost.
+test.describe('unfinished forms ask before closing (SP-023)', () => {
+  test('Add item: Esc asks; Keep editing keeps the typing; Discard closes', async ({ page }) => {
+    await onboard(page, 'Reseller');
+    await nav(page, 'Inventory');
+    const open = () => page.getByRole('button', { name: /^Add (item|your first item)$/ }).first().click();
+    await open();
+    const dialog = page.getByTestId('item-form');
+    await dialog.getByLabel('Item name').fill('Brass lamp');
+    await page.keyboard.press('Escape');
+    const ask = page.getByRole('alertdialog', { name: 'Discard what you’ve typed?' });
+    await expect(ask).toBeVisible();
+    await expect(ask.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+    // Esc on the question means "keep editing".
+    await page.keyboard.press('Escape');
+    await expect(ask).toBeHidden();
+    await expect(dialog.getByLabel('Item name')).toHaveValue('Brass lamp');
+    await expect(dialog.getByLabel('Item name')).toBeFocused();
+    // The close button asks too.
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await ask.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(dialog.getByLabel('Item name')).toHaveValue('Brass lamp');
+    // And Cancel.
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await ask.getByRole('button', { name: 'Discard' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId('inventory-item')).toHaveCount(0);
+    // Opened again, the form is empty and closes at once while untouched.
+    await open();
+    await expect(dialog.getByLabel('Item name')).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(ask).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Add (item|your first item)$/ }).first()).toBeFocused();
+  });
+
+  test('Add bulk lot and Record sale ask before losing typing', async ({ page }) => {
+    await onboard(page, 'Reseller');
+    await addItem(page, { name: 'Lamp', quantity: 2, cost: '10' });
+    await nav(page, 'Inventory');
+    await page.getByRole('button', { name: 'Add bulk lot' }).first().click();
+    const lot = page.getByTestId('lot-dialog');
+    await lot.getByLabel('Lot name').fill('Estate box');
+    await page.keyboard.press('Escape');
+    const ask = page.getByRole('alertdialog', { name: 'Discard what you’ve typed?' });
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Discard' }).click();
+    await expect(lot).toBeHidden();
+
+    await nav(page, 'Sales & Profit');
+    await page.getByRole('button', { name: /^Record (sale|your first sale)$/ }).first().click();
+    const sale = page.getByTestId('sale-form');
+    await sale.getByLabel('Sale price').fill('25');
+    await sale.getByRole('button', { name: 'Cancel' }).click();
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(sale.getByLabel('Sale price')).toHaveValue('25');
+  });
+});

@@ -10,7 +10,7 @@ import type { Item } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
 import { CONDITION_SUGGESTIONS, salesEnabled } from '../../lib/modes';
 import { useMoney } from '../../lib/hooks';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { Checkbox, MoneyField, QuantityField, TextAreaField, TextField } from '../../ui/Fields';
 import { PhotoPicker, forgetPhotos } from '../../ui/Photo';
@@ -353,7 +353,7 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
       testId="item-form"
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
+          <DialogCancel onClick={close} />
           <Button variant="primary" type="submit" form="item-form-el">
             {item ? 'Save changes' : 'Add item'}
           </Button>

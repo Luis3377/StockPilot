@@ -25,7 +25,7 @@ import { store, useAppState } from '../../data/store';
 import { useAction } from '../../lib/useAction';
 import { Card, SectionHeader } from '../../ui/Card';
 import { Button, IconButton } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
+import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { SelectField, TextField } from '../../ui/Fields';
 import { useConfirm } from '../../ui/Confirm';
 import { useToast } from '../../ui/Toast';
@@ -209,9 +209,7 @@ function EntryDialog({ entry, open, onClose }: { entry: TimeEntry | null; open: 
       dismissOnBackdrop={false}
       footer={
         <div className="flex w-full justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancel variant="ghost" onClick={onClose} />
           <Button variant="primary" onClick={save} data-testid="time-save">
             Save
           </Button>
