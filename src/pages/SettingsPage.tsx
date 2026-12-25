@@ -24,13 +24,14 @@ import { CopyDiagnostics } from './CopyDiagnostics';
 import { Segmented, SelectField, Toggle } from '../ui/Fields';
 import { Badge } from '../ui/Badge';
 import { forgetPhotos } from '../ui/Photo';
+import { hasStoredRecords, storedRecords } from '../data/storedRecords';
 import { useConfirm } from '../ui/Confirm';
 import { useToast } from '../ui/Toast';
 import { cn } from '../ui/cn';
 import { useDialogs } from './dialogs/DialogHub';
 import { ScannerSettings } from './ScannerSettings';
 import { scannerEnabled } from '../ai/config';
-import { plural, pluralWord } from '../domain/format';
+import { listText, plural, pluralWord } from '../domain/format';
 
 function Section({ id, title, description, children }: { id?: string; title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -374,16 +375,18 @@ export function SettingsPage() {
         </Section>
 
         {!demo && (
-          <Section title="Erase all data" description="Permanently delete every item, photo, sale and count stored on this device.">
+          <Section title="Erase all data" description="Permanently delete everything StockPilot has stored on this device: inventory, photos, sales, imported reports, plans, time logs and their history.">
             {practicing && <PracticeLockNotice />}
             <Button
               variant="danger"
               icon={<Trash2 className="size-4" />}
-              disabled={practicing || (data.items.length === 0 && data.sales.length === 0 && data.countHistory.length === 0)}
+              disabled={practicing || !hasStoredRecords(data)}
+              data-testid="erase-all"
               onClick={async () => {
+                const what = storedRecords(data).map((r) => r.text);
                 const ok = await confirm({
                   title: 'Erase all your data?',
-                  message: `This deletes ${plural(data.items.length, 'item')}, ${plural(data.sales.length, 'sale')} and all photos from this device. It can’t be undone unless you have a backup.`,
+                  message: `This deletes ${listText([...what, 'all photos'])} from this device. It can’t be undone unless you have a backup.`,
                   confirmLabel: 'Erase everything',
                   requireText: 'DELETE',
                 });

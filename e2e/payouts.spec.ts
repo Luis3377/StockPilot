@@ -182,6 +182,25 @@ test('duplicate, unsupported and broken files are explained and nothing is impor
   await expect(d.getByTestId('payout-import-run')).toBeDisabled();
 });
 
+// SP-026 (QA, 2026-12-25): with only an imported payout report, "Erase all data" was disabled.
+test('Erase all data works when only imported payouts are stored, and says what it deletes', async ({ page }) => {
+  await onboard(page, 'Reseller');
+  await importReport(page, PAYOUTS);
+  await nav(page, 'Settings');
+  const erase = page.getByRole('button', { name: 'Erase all data' });
+  await expect(erase).toBeEnabled();
+  await erase.click();
+  const confirm = page.getByTestId('confirm-dialog');
+  await expect(confirm).toContainText('This deletes 1 imported report, 4 payouts');
+  await expect(confirm).toContainText('and all photos from this device');
+  await confirm.getByRole('textbox').fill('DELETE');
+  await confirm.getByRole('button', { name: 'Erase everything' }).click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'All data erased.' })).toBeVisible();
+  await expect(erase).toBeDisabled();
+  await page.goto('./#/sales/payouts');
+  await expect(page.getByRole('main')).not.toContainText('Feb 2, 2026');
+});
+
 test('reconciliation data survives backup and restore', async ({ page }) => {
   await setUpSeller(page, RECORDED.slice(0, 2));
   await importReport(page, FEB);
