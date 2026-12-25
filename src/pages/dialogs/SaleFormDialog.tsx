@@ -15,6 +15,7 @@ import { MoneyField, QuantityField, Segmented, SelectField, TextAreaField, TextF
 import { EmptyState } from '../../ui/EmptyState';
 import { useToast } from '../../ui/Toast';
 import { cn } from '../../ui/cn';
+import { parseNumberInput } from '../../domain/numbers';
 
 /** Values to start a new sale with (e.g. from an eBay order in payout reconciliation). The user still checks and saves it. */
 export interface SalePrefill {
@@ -153,7 +154,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
   const early = item && form.saleDate ? saleBeforePurchase(data, item, form.saleDate) : null;
   const itemDeleted = sale && !data.items.some((i) => i.id === sale.itemId) && form.itemId === sale.itemId;
   const available = (item?.quantity ?? 0) + (sale && sale.itemId === form.itemId ? sale.quantity : 0);
-  const qty = Number(form.quantity) || 0;
+  const qty = parseNumberInput(form.quantity) || 0;
   // Same rule as saving: a sale records the cost leaving inventory (exact to the cent).
   const unitCost = sale && sale.itemId === form.itemId ? sale.unitCost : item ? saleUnitCost(item, qty) : 0;
   const revenueForFees = form.priceMode === 'per_unit' ? num(form.salePrice) * qty : num(form.salePrice);
@@ -203,7 +204,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
     if (!form.itemId) fieldErrors.itemId = 'Choose the item you sold';
     const input: SaleInput = {
       itemId: form.itemId,
-      quantity: form.quantity.trim() === '' ? null : Number(form.quantity),
+      quantity: form.quantity.trim() === '' ? null : parseNumberInput(form.quantity),
       salePrice,
       priceMode: form.priceMode,
       platform: form.platform,

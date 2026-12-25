@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { moneyInputError, parseMoneyInput, unitCentSplit } from '../../domain/money';
 import { useMoney } from '../../lib/hooks';
 import { cn } from '../../ui/cn';
+import { parseNumberInput } from '../../domain/numbers';
 
 export const EXTRA_COST_SUGGESTIONS = ['Shipping / freight', 'Buyer’s premium', 'Auction fees', 'Sales tax', 'Travel', 'Other'];
 
@@ -17,7 +18,7 @@ export function readMoney(text: string): { value: number | null; error?: string 
 /** Parses a typed whole number: null when empty. */
 export function readWhole(text: string): { value: number | null; error?: string } {
   if (text.trim() === '') return { value: null };
-  const n = Number(text);
+  const n = parseNumberInput(text);
   if (!Number.isInteger(n)) return { value: n, error: 'Enter a whole number' };
   return { value: n };
 }

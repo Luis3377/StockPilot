@@ -41,6 +41,21 @@ describe('inventory CSV import', () => {
     expect(p.errors[2].messages[0]).toMatch(/^Unit cost "1\.234,56" isn't a clear amount/);
   });
 
+  // Same root cause: Number() read the quantity "1e3" as 1,000 and "1,00" (commas dropped) as 100.
+  it('reads quantities strictly: grouped thousands and "3.0" work, exponents and stray commas are refused', () => {
+    const csv = ['name,quantity,unit_cost', 'A,"1,000",1', 'B,3.0,1', 'C,1e3,1', 'D,"1,00",1', 'E,0x10,1'].join('\n');
+    const p = previewInventoryImport(csv, emptyData());
+    expect(p.rows.map((r) => [r.input.name, r.input.quantity])).toEqual([
+      ['A', 1000],
+      ['B', 3],
+    ]);
+    expect(p.errors.map((e) => [e.rowNumber, e.messages[0]])).toEqual([
+      [4, 'Quantity "1e3" must be a whole number.'],
+      [5, 'Quantity "1,00" must be a whole number.'],
+      [6, 'Quantity "0x10" must be a whole number.'],
+    ]);
+  });
+
   it('flags duplicate SKUs within the file', () => {
     const p = previewInventoryImport('name,sku,quantity,unit_cost\nA,X1,1,1\nB,x1,1,1', emptyData());
     expect(p.rows).toHaveLength(1);

@@ -30,6 +30,7 @@ import { SelectField, TextField } from '../../ui/Fields';
 import { useConfirm } from '../../ui/Confirm';
 import { useToast } from '../../ui/Toast';
 import { LinkText, minutesText } from './parts';
+import { parseNumberInput } from '../../domain/numbers';
 
 const KIND_LABELS: Record<TimeLinkKind, string> = { session: 'Trip', source: 'Source', lot: 'Bulk lot', item: 'Item' };
 
@@ -75,7 +76,7 @@ function LinkEditor({ links, onChange, custom }: { links: TimeLink[]; onChange: 
               label={<span className="sr-only">Link {i + 1} share (%)</span>}
               inputMode="decimal"
               value={l.sharePct === null ? '' : String(l.sharePct)}
-              onChange={(v) => onChange(links.map((x, n) => (n === i ? { ...x, sharePct: v.trim() === '' ? null : Number(v) } : x)))}
+              onChange={(v) => onChange(links.map((x, n) => (n === i ? { ...x, sharePct: v.trim() === '' ? null : parseNumberInput(v) } : x)))}
               placeholder="%"
             />
           )}
@@ -188,8 +189,8 @@ function EntryDialog({ entry, open, onClose }: { entry: TimeEntry | null; open: 
     setErrors({});
   }, [open, entry]);
   const save = () => {
-    const h = hours.trim() === '' ? 0 : Number(hours);
-    const m = mins.trim() === '' ? 0 : Number(mins);
+    const h = hours.trim() === '' ? 0 : parseNumberInput(hours);
+    const m = mins.trim() === '' ? 0 : parseNumberInput(mins);
     if (!Number.isInteger(h) || !Number.isInteger(m) || h < 0 || m < 0) return setErrors({ minutes: 'Enter whole hours and minutes.' });
     const input = { date, minutes: h * 60 + m || null, activity, note, links, split };
     try {

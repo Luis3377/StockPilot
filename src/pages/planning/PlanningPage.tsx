@@ -25,6 +25,7 @@ import { MoneyField, Segmented, SelectField, TextAreaField, TextField } from '..
 import { useConfirm } from '../../ui/Confirm';
 import { cn } from '../../ui/cn';
 import { HelpTip } from '../../learn/HelpTip';
+import { parseNumberInput } from '../../domain/numbers';
 
 /** The time and currency for history text and messages. */
 const clk = () => ({ now: new Date(), currency: store.getState().settings.currency });
@@ -132,7 +133,7 @@ function TaxCard({ s }: { s: PlanningSummary }) {
     setShown(current);
     setValue(current === null ? '' : String(current));
   }
-  const save = () => run(() => store.update((d) => setTaxPercent(d, value.trim() === '' ? null : Number(value), clk())), 'Reserve percentage saved.');
+  const save = () => run(() => store.update((d) => setTaxPercent(d, value.trim() === '' ? null : parseNumberInput(value), clk())), 'Reserve percentage saved.');
   return (
     <Card className="mb-4 p-4 sm:p-5" data-testid="tax-card">
       <SectionHeader
@@ -183,7 +184,8 @@ function ScenarioCard({ s }: { s: PlanningSummary }) {
   const settings = useAppState((x) => x.settings);
   const [custom, setCustom] = useState('');
   const base = [20, 25, 30];
-  const extra = [s.tax?.category.percent ?? null, custom.trim() !== '' && Number.isFinite(Number(custom)) && Number(custom) >= 0 && Number(custom) <= 100 ? Number(custom) : null].filter((p): p is number => p !== null);
+  const customPct = parseNumberInput(custom);
+  const extra = [s.tax?.category.percent ?? null, customPct >= 0 && customPct <= 100 ? customPct : null].filter((p): p is number => p !== null);
   const percents = [...new Set([...base, ...extra])].sort((a, b) => a - b);
   const rows = scenarioRows(toCents(s.profit.netProfit), percents, settings.currency);
   const { money } = useMoney();
@@ -401,7 +403,7 @@ function CategoryDialog({ category, onClose }: { category: ReserveCategory | nul
   const [goal, setGoal] = useState(category?.goal == null ? '' : String(category.goal));
   const save = () => {
     try {
-      const input = { name, kind, mode, percent: percent.trim() === '' ? null : Number(percent), goal: typedAmount(goal, 'goal') };
+      const input = { name, kind, mode, percent: percent.trim() === '' ? null : parseNumberInput(percent), goal: typedAmount(goal, 'goal') };
       store.update((d) => (category ? updateCategory(d, category.id, input, clk()) : addCategory(d, input, clk()).data));
       toast.success(category ? 'Reserve saved.' : `Added “${name.trim()}”.`);
       onClose();

@@ -139,3 +139,51 @@ test('Year-End Review opens on this year for a new customer with last year’s s
   // Last year's review is still a choice.
   await expect(page.getByTestId('year-select').locator('option', { hasText: String(new Date().getFullYear() - 1) })).toHaveCount(1);
 });
+
+// Same root cause as SP-018: whole numbers were read with Number(), so "1e3" became 1000.
+test('quantities and counts refuse unclear numbers and say why, instead of changing them', async ({ page }) => {
+  await onboard(page, 'Small business');
+  await page.getByRole('button', { name: /^Add (item|your first item)$/ }).first().click();
+  const form = page.getByTestId('item-form');
+  await form.getByLabel('Item name').fill('Hoodie');
+  const qty = form.getByRole('textbox', { name: 'Quantity', exact: true });
+  await qty.fill('1e3');
+  await expect(form).toContainText('Enter a number, like 3.');
+  await form.getByRole('button', { name: 'Add item' }).click();
+  await expect(form).toBeVisible();
+  await qty.fill('4');
+  await form.getByLabel('Cost per item').fill('18');
+  await form.getByRole('button', { name: 'Add item' }).click();
+  await expect(form).toBeHidden();
+
+  await nav(page, 'Count Check');
+  await page.getByRole('button', { name: 'Start counting 1 item' }).click();
+  const count = page.getByLabel('Counted quantity for Hoodie');
+  await count.fill('1e3');
+  await count.press('Enter');
+  await expect(page.getByTestId('count-row')).toContainText('Enter a whole number, like 3.');
+  await expect(count).toHaveValue('1e3');
+  await count.fill('1.5');
+  await count.press('Enter');
+  await expect(page.getByTestId('count-row')).toContainText('Enter a whole number, like 3.');
+  await count.fill('3');
+  await count.press('Enter');
+  await expect(page.getByTestId('count-row')).not.toContainText('Enter a whole number');
+  await expect(count).toHaveValue('3');
+});
+
+test('whole-number settings refuse fractions instead of rounding them', async ({ page }) => {
+  await onboard(page, 'Small business');
+  await nav(page, 'Settings');
+  const days = page.getByLabel('Slow-moving after');
+  await days.fill('1.5');
+  await days.blur();
+  await expect(page.locator('#alerts')).toContainText('Enter a whole number');
+  const low = page.getByLabel('Default low-stock alert for new items');
+  await low.fill('2.5');
+  await low.blur();
+  await expect(page.locator('#alerts').getByText('Enter a whole number')).toHaveCount(2);
+  await page.reload();
+  await expect(page.getByLabel('Slow-moving after')).toHaveValue('60');
+  await expect(page.getByLabel('Default low-stock alert for new items')).toHaveValue('5');
+});

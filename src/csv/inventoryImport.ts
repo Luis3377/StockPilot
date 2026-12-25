@@ -4,6 +4,7 @@ import { formatDate, parseFlexibleDate, todayISO } from '../domain/dates';
 import { moneyInputError, parseMoneyInput } from '../domain/money';
 import type { AppData, Item } from '../domain/types';
 import { parseCsv, toCsv } from './csv';
+import { parseNumberInput } from '../domain/numbers';
 
 type Field = keyof Pick<
   ItemInput,
@@ -106,12 +107,12 @@ function matchColumns(header: string[]) {
 }
 
 function parseWhole(raw: string, label: string, errors: string[], required: boolean): number | null {
-  const t = raw.trim().replace(/,/g, '');
+  const t = raw.trim();
   if (t === '') {
     if (required) errors.push(`${label} is required.`);
     return null;
   }
-  const n = Number(t);
+  const n = parseNumberInput(t);
   if (!Number.isFinite(n) || !Number.isInteger(n)) errors.push(`${label} "${raw.trim()}" must be a whole number.`);
   else if (n < 0) errors.push(`${label} can't be negative.`);
   else return n;

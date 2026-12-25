@@ -33,6 +33,7 @@ import { useDialogs } from './dialogs/DialogHub';
 import { ScannerSettings } from './ScannerSettings';
 import { scannerEnabled } from '../ai/config';
 import { listText, plural, pluralWord } from '../domain/format';
+import { parseNumberInput } from '../domain/numbers';
 
 function Section({ id, title, description, children }: { id?: string; title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -45,7 +46,7 @@ function Section({ id, title, description, children }: { id?: string; title: str
 }
 
 /** Number input that saves on blur, so typing "1" on the way to "120" doesn't trigger alerts. */
-function NumberSetting({ label, hint, value, onSave, min = 0, max, suffix, allowBlank }: { label: string; hint?: string; value: number | null; onSave: (v: number | null) => void; min?: number; max?: number; suffix?: string; allowBlank?: boolean }) {
+function NumberSetting({ label, hint, value, onSave, min = 0, max, suffix, allowBlank, whole }: { label: string; hint?: string; value: number | null; onSave: (v: number | null) => void; min?: number; max?: number; suffix?: string; allowBlank?: boolean; whole?: boolean }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setText(value === null ? '' : String(value)), [value]);
@@ -59,9 +60,14 @@ function NumberSetting({ label, hint, value, onSave, min = 0, max, suffix, allow
       }
       return;
     }
-    const n = Number(text);
+    const n = parseNumberInput(text);
     if (!Number.isFinite(n) || n < min || (max !== undefined && n > max)) {
       setError(`Enter a number${max !== undefined ? ` from ${min} to ${max}` : ` of at least ${min}`}`);
+      return;
+    }
+    // Days and counts are never rounded behind the person's back ("1.5 days" used to save as 2).
+    if (whole && !Number.isInteger(n)) {
+      setError('Enter a whole number');
       return;
     }
     setError(null);
@@ -188,7 +194,8 @@ export function SettingsPage() {
                 hint="Pre-filled when you add an item. Leave blank for none."
                 value={settings.defaultLowStockThreshold}
                 allowBlank
-                onSave={(v) => save({ defaultLowStockThreshold: v === null ? null : Math.round(v) })}
+                whole
+                onSave={(v) => save({ defaultLowStockThreshold: v })}
                 suffix="units"
               />
               {settings.defaultLowStockThreshold !== null && withoutThreshold > 0 && (
@@ -212,7 +219,7 @@ export function SettingsPage() {
                 </Button>
               )}
             </div>
-            <NumberSetting label="Slow-moving after" hint="Items unsold this long are flagged." value={settings.slowMovingDays} min={1} max={3650} onSave={(v) => save({ slowMovingDays: Math.round(v!) })} suffix="days" />
+            <NumberSetting label="Slow-moving after" hint="Items unsold this long are flagged." value={settings.slowMovingDays} min={1} max={3650} whole onSave={(v) => save({ slowMovingDays: v! })} suffix="days" />
             <NumberSetting label="Low profit margin below" hint="Sales and prices under this margin are flagged." value={settings.lowMarginPercent} min={-100} max={100} onSave={(v) => save({ lowMarginPercent: v! })} suffix="%" />
             <div>
               <span className="text-sm font-medium text-ink">Selling costs for projections</span>

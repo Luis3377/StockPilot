@@ -8,6 +8,7 @@ import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { Button } from '../../ui/Button';
 import { MoneyField, QuantityField, SelectField, TextField } from '../../ui/Fields';
 import { useToast } from '../../ui/Toast';
+import { parseNumberInput } from '../../domain/numbers';
 
 export type StockMode = 'restock' | 'adjust';
 
@@ -45,7 +46,7 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
 
   if (!item) return null;
 
-  const n = Number(qty);
+  const n = parseNumberInput(qty);
   const c = parseMoneyInput(cost);
   const newAvg =
     mode === 'restock' && Number.isInteger(n) && n > 0 && c !== null && !Number.isNaN(c)

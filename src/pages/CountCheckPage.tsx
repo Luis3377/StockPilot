@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCheck, ClipboardCheck, Download, Minus, Plus, Search, X } from 'lucide-react';
 import { compareCount, completeCount, discardCount, itemsInScope, keepCount, setCount, startCount, type CountDecision } from '../domain/actions';
 import { knownCategories, knownLocations } from '../domain/calc';
@@ -20,6 +20,7 @@ import { useConfirm } from '../ui/Confirm';
 import { useToast } from '../ui/Toast';
 import { cn } from '../ui/cn';
 import { plural, pluralWord } from '../domain/format';
+import { parseNumberInput } from '../domain/numbers';
 
 const REASONS = ['Miscounted before', 'Damaged', 'Lost', 'Stolen', 'Sold but not recorded', 'Found extra', 'Received but not recorded', 'Other'];
 
@@ -382,13 +383,22 @@ interface CountRowProps {
 
 function CountRow({ item, counted, changedFrom, line, onChange, onKeep, money }: CountRowProps) {
   const [text, setText] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const problemId = useId();
   const shown = text ?? (counted === undefined ? '' : String(counted));
-  const commit = (raw: string) => {
+  // A count is kept exactly as typed until it's a whole number: characters used to be stripped as
+  // you typed, so "1.5" counted 15 and "1e3" counted 13, without a word.
+  const set = (n: number | null) => {
     setText(null);
-    if (raw.trim() === '') return onChange(null);
-    const n = Number(raw);
-    if (Number.isInteger(n) && n >= 0) onChange(n);
+    setProblem(null);
+    onChange(n);
+  };
+  const commit = (raw: string) => {
+    if (raw.trim() === '') return set(null);
+    const n = parseNumberInput(raw);
+    if (Number.isInteger(n) && n >= 0) set(n);
+    else setProblem('Enter a whole number, like 3.');
   };
   return (
     <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5" data-testid="count-row">
@@ -414,7 +424,7 @@ function CountRow({ item, counted, changedFrom, line, onChange, onKeep, money }:
                   type="button"
                   className="font-semibold underline"
                   onClick={() => {
-                    onChange(null);
+                    set(null);
                     inputRef.current?.focus();
                   }}
                 >
@@ -428,36 +438,48 @@ function CountRow({ item, counted, changedFrom, line, onChange, onKeep, money }:
           )}
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        {line ? (
-          <span className={cn('w-28 text-right text-xs font-medium', line.status === 'missing' ? 'text-bad-text' : line.status === 'excess' ? 'text-warn-text' : 'text-good-text')}>
-            {line.status === 'match' ? '✓ Matches' : `${line.difference > 0 ? '+' : ''}${line.difference} (${money(line.valueDifference)})`}
-          </span>
-        ) : (
-          <button type="button" onClick={() => onChange(item.quantity)} className="w-28 rounded-lg px-2 py-1 text-right text-xs font-medium text-accent-text hover:bg-accent-soft">
-            Matches ({item.quantity})
-          </button>
-        )}
-        <div className="flex items-stretch">
-          <button type="button" aria-label={`One fewer ${item.name}`} onClick={() => onChange(Math.max(0, (counted ?? item.quantity) - 1))} className="flex w-10 items-center justify-center rounded-l-xl border border-r-0 border-line-strong bg-surface-2 text-ink-2">
-            <Minus className="size-4" />
-          </button>
-          <input
-            ref={inputRef}
-            inputMode="numeric"
-            pattern="[0-9]*"
-            aria-label={`Counted quantity for ${item.name}`}
-            placeholder="—"
-            value={shown}
-            onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, ''))}
-            onBlur={(e) => commit(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            className={cn(inputClass, 'tabular w-16 rounded-none! border-line-strong px-1 text-center')}
-          />
-          <button type="button" aria-label={`One more ${item.name}`} onClick={() => onChange((counted ?? item.quantity) + 1)} className="flex w-10 items-center justify-center rounded-r-xl border border-l-0 border-line-strong bg-surface-2 text-ink-2">
-            <Plus className="size-4" />
-          </button>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          {line ? (
+            <span className={cn('w-28 text-right text-xs font-medium', line.status === 'missing' ? 'text-bad-text' : line.status === 'excess' ? 'text-warn-text' : 'text-good-text')}>
+              {line.status === 'match' ? '✓ Matches' : `${line.difference > 0 ? '+' : ''}${line.difference} (${money(line.valueDifference)})`}
+            </span>
+          ) : (
+            <button type="button" onClick={() => set(item.quantity)} className="w-28 rounded-lg px-2 py-1 text-right text-xs font-medium text-accent-text hover:bg-accent-soft">
+              Matches ({item.quantity})
+            </button>
+          )}
+          <div className="flex items-stretch">
+            <button type="button" aria-label={`One fewer ${item.name}`} onClick={() => set(Math.max(0, (counted ?? item.quantity) - 1))} className="flex w-10 items-center justify-center rounded-l-xl border border-r-0 border-line-strong bg-surface-2 text-ink-2">
+              <Minus className="size-4" />
+            </button>
+            <input
+              ref={inputRef}
+              inputMode="numeric"
+              pattern="[0-9]*"
+              aria-label={`Counted quantity for ${item.name}`}
+              placeholder="—"
+              value={shown}
+              aria-invalid={problem ? true : undefined}
+              aria-describedby={problem ? problemId : undefined}
+              onChange={(e) => {
+                setText(e.target.value);
+                setProblem(null);
+              }}
+              onBlur={(e) => commit(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+              className={cn(inputClass, 'tabular w-16 rounded-none! border-line-strong px-1 text-center')}
+            />
+            <button type="button" aria-label={`One more ${item.name}`} onClick={() => set((counted ?? item.quantity) + 1)} className="flex w-10 items-center justify-center rounded-r-xl border border-l-0 border-line-strong bg-surface-2 text-ink-2">
+              <Plus className="size-4" />
+            </button>
+          </div>
         </div>
+        {problem && (
+          <p id={problemId} role="alert" className="text-xs font-medium text-bad-text sm:text-right">
+            {problem}
+          </p>
+        )}
       </div>
     </li>
   );

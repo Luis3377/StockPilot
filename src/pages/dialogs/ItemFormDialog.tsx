@@ -22,6 +22,7 @@ import type { ScanResult } from '../../ai/scanSchema';
 import { ScanPanel } from './ScanPanel';
 import { assignSource, guessSourceType, linkToSession, recordedSourceId, resolveSource } from '../../domain/sourcing';
 import { SourceField, TripField, type SourceDraft } from '../sourcing/SourceField';
+import { parseNumberInput } from '../../domain/numbers';
 
 interface Props {
   open: boolean;
@@ -118,7 +119,7 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
   // New items: the default low-stock alert applies only to items with more than one unit (a
   // one-of-a-kind item isn't "low on stock"), unless the user sets the alert themselves.
   const [thresholdTouched, setThresholdTouched] = useState(false);
-  const qtyNow = Number(form.quantity);
+  const qtyNow = parseNumberInput(form.quantity);
   // Practice products get no default alert, so a practice sale doesn't raise a low-stock warning.
   const practicing = useAppState((st) => st.dataset === 'practice');
   const thresholdValue =
@@ -202,7 +203,7 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
   const salesCount = item ? data.sales.filter((s) => s.itemId === item.id).length : 0;
   const fromLot = item ? lotForItem(data, item.id) : null;
 
-  const qty = Number(form.quantity);
+  const qty = parseNumberInput(form.quantity);
   const cost = parseMoneyInput(form.unitCost);
   const asking = parseMoneyInput(form.askingPrice);
   const costChanged = item && cost !== null && !Number.isNaN(cost) && cost !== item.unitCost;
@@ -227,7 +228,7 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
     const wholeOrNull = (key: 'quantity' | 'lowStockThreshold') => {
       const raw = key === 'lowStockThreshold' ? thresholdValue : form[key];
       if (raw.trim() === '') return null;
-      const n = Number(raw);
+      const n = parseNumberInput(raw);
       if (!Number.isInteger(n)) fieldErrors[key] = 'Enter a whole number';
       return n;
     };

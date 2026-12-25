@@ -2,6 +2,7 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 import { Minus, Plus } from 'lucide-react';
 import { cn } from './cn';
 import { useRadioGroup } from './useRadioGroup';
+import { parseNumberInput } from '../domain/numbers';
 
 // Text is 16px on phones: iOS Safari zooms the whole page when a smaller field is tapped, and
 // stays zoomed (which looks like sideways scrolling). 15px from the sm breakpoint up.
@@ -189,10 +190,10 @@ interface QuantityFieldProps extends Omit<BaseInput, 'min' | 'max'> {
 
 /** Whole-number input with large −/+ buttons for thumbs. */
 export function QuantityField({ label, hint, error, required, min = 0, max, className, value, onChange, ...rest }: QuantityFieldProps) {
-  const n = Number(value);
-  const valid = value.trim() !== '' && Number.isInteger(n);
-  // What was typed is kept as typed (a minus sign or decimal point is never silently dropped, which
-  // used to turn -3 into 3 or 1.5 into 15), and the problem is said straight away.
+  const n = parseNumberInput(value);
+  const valid = Number.isInteger(n);
+  // What was typed is kept as typed (no character is ever silently dropped: that turned -3 into 3,
+  // 1.5 into 15 and 1e3 into 13), and the problem is said straight away.
   const typed = value.trim();
   const problem =
     typed === '' || typed === '-'
@@ -233,7 +234,7 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
             inputMode="numeric"
             autoComplete="off"
             value={value}
-            onChange={(e) => onChange(e.target.value.replace(/[^0-9.\-]/g, '').replace(/(?!^)-/g, ''))}
+            onChange={(e) => onChange(e.target.value)}
             aria-invalid={Boolean(error ?? problem)}
             aria-describedby={describedBy}
             className={cn(inputBase, borderFor(error ?? problem ?? undefined), 'tabular text-center')}
