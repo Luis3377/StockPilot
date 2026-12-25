@@ -302,7 +302,8 @@ function ActiveCount() {
         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${cmp.totalInScope ? (counted / cmp.totalInScope) * 100 : 0}%` }} />
       </div>
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+      {/* Centred: when the switch is taller than the search box, the box (and its icon) stays its own height (SP-035). */}
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an item…" aria-label="Find an item to count" className={cn(inputClass, 'border-line-strong pl-9')} />

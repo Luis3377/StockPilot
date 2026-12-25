@@ -359,7 +359,7 @@ interface SegmentedProps<T extends string> {
 export function Segmented<T extends string>({ value, onChange, options, label, size = 'md', className }: SegmentedProps<T>) {
   const radio = useRadioGroup(options.map((o) => o.value), value, onChange);
   return (
-    <div role="radiogroup" aria-label={label} className={cn('inline-flex flex-wrap rounded-xl bg-surface-2 p-1', className)}>
+    <div role="radiogroup" aria-label={label} data-segmented className={cn('inline-flex flex-wrap rounded-xl bg-surface-2 p-1', className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -369,10 +369,12 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
           {...radio(o.value)}
           onClick={() => onChange(o.value)}
           className={cn(
-            // When space runs out (e.g. Count Check at 320 px) a label wraps between its words, but a
-            // choice never gets narrower than its longest word (it used to spill into its neighbour);
-            // if the words still don't fit, the choices wrap onto a second row. Never sideways (SP-024).
-            'min-w-min flex-1 rounded-lg text-center leading-tight font-medium text-balance transition-colors',
+            // Each choice starts at its label's width and shares any extra space (flex-auto). With equal
+            // shares (flex-1) the switch sized itself to its narrowest layout, so beside Count Check's
+            // search box "Not counted (35)" broke onto two lines on a computer (SP-035). When space runs
+            // out, the choices wrap onto a second row, and a choice alone on a row wraps between its
+            // words but never gets narrower than its longest word (SP-024). Never sideways.
+            'min-w-min flex-auto rounded-lg text-center leading-tight font-medium text-balance transition-colors',
             size === 'sm' ? 'px-2.5 py-1 text-xs max-[399px]:px-2' : 'px-3 py-1.5 text-sm max-[399px]:px-2',
             value === o.value ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
           )}
