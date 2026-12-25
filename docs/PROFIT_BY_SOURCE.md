@@ -99,7 +99,7 @@ Sources and groups with fewer than 5 units sold are marked **Small sample**. The
 
 ## Sourcing trips
 
-A trip (a sourcing session) is one outing: a name, date, the sources visited, expenses, notes, and what was bought.
+A trip (a sourcing session) is one outing: a name, date (not after today), the sources visited, expenses, notes, and what was bought.
 
 - **Linking never adds a purchase.** Items and lots are added once, as usual. On a trip's page you link existing records to it, or choose the trip in the item or lot form. A record belongs to at most one trip. Lot items follow their lot.
 - **Expenses** are one of two kinds:
@@ -121,9 +121,9 @@ Activities: **sourcing**, **listing & photos**, **packing & shipping**, and **ot
 
 - **Timer**: start, pause, resume, stop and save, or discard.
   - The timer is **saved with your data** (and in backups), not held in memory. It keeps counting while the app is closed or you switch screens.
-  - Stopping saves an entry dated the day it started, rounded to the nearest minute (at least 1).
+  - Stopping saves an entry dated the day it started, on your own calendar (in the evening in the Americas it used to save tomorrow's date, SP-019), rounded to the nearest minute (at least 1).
   - Only one timer runs at a time.
-- **Manual entries**: date, hours and minutes (1 minute to 24 hours per entry), activity and a note.
+- **Manual entries**: date (not after today), whole hours and minutes (1 minute to 24 hours per entry), activity and a note.
 - **History**: every entry with edit and delete.
 - **What it was for**: link an entry to one or more trips, sources, lots or items, or to nothing (general work).
 - **Shared time is counted once.** An entry linked to several things is divided **equally**, or by **custom shares** that must add up to 100% (refused otherwise). Each second is counted once.

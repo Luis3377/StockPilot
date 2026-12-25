@@ -35,7 +35,19 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
 | A14 | Your **"go"**. Claude reruns the checks on the approved commit, confirms (with you or Cowork, in the browser) the environment, reviewer and secret names, then creates and pushes `beta`; you approve the run in GitHub Actions | Owner → Claude | Done 2026-12-25: "go" for `d91e75b`; every check rerun and passed; `beta` pushed at `d91e75b`; you approved run 51729293899; deployed (51 files, pre-upload check passed) |
-| A15 | After the deploy: in a private window the main and a preview address still show the sign-in; after signing in, the main address shows StockPilot (not the placeholder) with the **Beta** badge and no AI scanner | Owner | Signed-out part done by Claude 2026-12-25 (every address `302` to the sign-in; the deployed files checked: build `d91e75b`, Beta, no AI). Signed-in part: open (`docs/beta/COWORK_POSTDEPLOY_TEST_HANDOFF.md`) |
+| A15 | After the deploy: in a private window the main and a preview address still show the sign-in; after signing in, the main address shows StockPilot (not the placeholder) with the **Beta** badge and no AI scanner | Owner | Done 2026-12-25: signed out by Claude (`302` everywhere); signed in by Cowork (build `d91e75b-my2j3v2t`, Beta, no AI; check 3.8 failed and ten defects reported, SP-018 to SP-027) |
+
+**Release candidate 2** (fixes from the first QA pass; `BUG_TRACKER.md` SP-018 to SP-032)
+
+| # | Item | Who | Status |
+| --- | --- | --- | --- |
+| R1 | `claude/beta-rc-2` = `claude/beta-rc-1` @ `4c938a7` + the fixes, each with a test that failed first | Claude | Done: app code final at `df3f863`; pushed; PR opened |
+| R2 | `npm run check`, `npm run test:tz` (Chicago, Los Angeles, Tokyo), `npm run test:worker` | Claude | Done: 734/734 (×3 zones), worker 88/88 |
+| R3 | Full browser suite, desktop + iPhone 13 (includes the beta build at 320–430 px in all modes, install behind a stand-in for Access) | Claude | Done: 463 passed, 0 failed, 0 flaky |
+| R4 | Upgrade check, version-guard check, `build:beta`, paid-AI refusal | Claude | Done: no differences; 14/14; OK; 10/10 |
+| R5 | Part 0 of `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`: note the first beta's figures **before** the deploy | Cowork + Owner | Open |
+| R6 | Your **"go" for the named RC2 commit**; Claude reruns the checks on it and moves `beta`; you approve the run | Owner → Claude | Open |
+| R7 | The RC2 retest (old records unchanged, every defect, narrow screens, production unchanged) | Cowork + Owner | Open |
 
 ## B. Go / no-go before inviting testers
 
@@ -44,9 +56,9 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | B1 | You've used the beta for real (`docs/BETA_TESTER_GUIDE.md`, "What we'd like you to try"), including backup → Restore from backup | Owner | Open |
 | B2 | Manual pass on a real iPhone, Safari and Home Screen app (`docs/MANUAL_TESTS_IOS.md`) | Owner | Open |
 | B3 | Feedback form created with the script, reviewed, **opened** for responses; its tester link given to Claude (`docs/beta/FEEDBACK_FORM.md`) | Owner | Open |
-| B4 | Claude sets `BETA_FEEDBACK_URL` (repo variable, with your OK) and redeploys; **Settings → Feedback & problems → Send feedback** opens the form | Owner → Claude | Open |
+| B4 | Claude sets `BETA_FEEDBACK_URL` (repo variable, with your OK) and redeploys; **Settings → Feedback & problems → Send feedback** opens the form, and the welcome note points to it (without it, RC2 says to reply to the invitation) | Owner → Claude | Open |
 | B5 | Placeholders filled in the tester guide and invitation (`docs/beta/INVITE_EMAIL.md`): beta address, your reply email | Owner | Open |
-| B6 | No open S1 or S2 in `BUG_TRACKER.md` | Claude | Done (none open) |
+| B6 | No open S1 or S2 in `BUG_TRACKER.md`, **in the deployed build** | Claude | Open until RC2 is deployed: SP-018 (S1), SP-019 and SP-028 (S2) are fixed in RC2 but still in the live beta |
 | B7 | Testers' emails added **once** to the reusable Access policy "Cloudflare Pages Preview URLs" (Zero Trust → Access controls → Policies), which both applications (main address and previews) use; nothing broader; stay under the 50-user free limit | Owner (or Cowork, with the list you give it) | Open |
 | B8 | **Your "go" to invite.** You send the invitations yourself; Claude never contacts testers | Owner | Open |
 

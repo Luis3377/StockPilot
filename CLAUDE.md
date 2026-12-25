@@ -45,11 +45,14 @@ approval; never create or push `beta` without the owner's explicit "go".
   working branch, not from the default branch.
 - **Version guard:** `claude/version-guard` (database version 2, `docs/VERSION_GUARD.md`).
   Irreversible per browser. The owner decided (2026-12-24) that it ships in the beta.
-- **Beta release candidate (newest line):** `claude/beta-rc-1` = working branch +
-  `claude/beta-rc-prep` (doc corrections, SP-016) + `claude/version-guard`. Continue from it.
+- **Beta release candidate 1 (deployed line):** `claude/beta-rc-1` = working branch +
+  `claude/beta-rc-prep` (doc corrections, SP-016) + `claude/version-guard`.
   Both were pushed on 2026-12-24 with the owner's OK. The owner approved `d91e75b` for the first
   beta deploy (2026-12-25); the branch `beta` points at it. Later beta deploys also need the
   owner's "go" for a named commit, then their approval of the run.
+- **Beta release candidate 2 (newest line):** `claude/beta-rc-2` = `claude/beta-rc-1` @ `4c938a7`
+  + the fixes from the first beta's QA (SP-018 to SP-032). Continue from it. Not deployed: it needs
+  the owner's "go" for a named commit; the retest is `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`.
 - **Never run `npm run deploy:preview` in `worker/`:** it overwrites the live scanner Worker.
 - The 15 open PRs (#1–#15) are a **linear stack**: each PR's base is the previous PR's branch,
   and #1's base is the default branch. See `docs/INTEGRATION_PLAN.md` for how they'll be merged.
@@ -61,7 +64,8 @@ approval; never create or push `beta` without the owner's explicit "go".
 npm ci                    # install (also: cd worker && npm ci, for worker tests)
 npm run dev               # http://localhost:5173
 npm run check             # typecheck + unit tests + build
-npm test                  # unit tests (Vitest, ~5 s, 455+ tests)
+npm test                  # unit tests (Vitest, ~5 s, 730+ tests)
+npm run test:tz           # the unit suite in Chicago, Los Angeles and Tokyo (also in CI)
 npm run test:worker       # AI backend unit tests
 CI=1 npx playwright test --trace off            # full browser suite, desktop + iPhone 13 (~12 min, 4 CPUs)
 npx playwright test e2e/tutorial.spec.ts --project=mobile --trace off   # one file/project
@@ -139,6 +143,20 @@ worker/        Cloudflare Worker for the AI scanner (invite codes, limits, budge
   (`onboard`, `nav`, `addItem`) and `e2e/tourHelpers.ts` for lessons. Prefer role/testid
   locators and web-first assertions; never fixed sleeps.
 - A fixed defect gets a regression test and a `BUG_TRACKER.md` entry with the commit.
+- Typed text: money through `parseMoneyInput`, other numbers through `parseNumberInput`
+  (`src/domain/numbers.ts`); never `Number()`/`parseFloat` on what a person typed, and never strip
+  characters as they type (SP-018, SP-028). Say what's wrong instead of guessing.
+- Dates: a timestamp becomes a calendar date only through `localDate()`; never `.slice(0, 10)` or
+  `toISOString()` on it (`src/domain/noUtcDates.test.ts` fails if you do). Dates after today are
+  refused through `futureDateError` (planning and Max Bid excepted).
+- Dialog forms: Cancel buttons are `DialogCancel`, so a form with typing asks "Discard what you’ve
+  typed?" (SP-023). In tests, `cancelAndDiscard` from `e2e/helpers.ts`.
+- Grids: always give a base column count (`grid-cols-1 sm:grid-cols-2`, not `sm:grid-cols-2`
+  alone); `src/ui/gridColumns.test.ts` checks it. Wide tables scroll inside a focusable
+  `role="region"` with a label.
+- Phone-width checks in tests compare `documentElement.scrollWidth` with `clientWidth`, never with
+  `window.innerWidth`: on the iPhone project Chrome zooms out a too-wide page and `innerWidth`
+  grows with it (SP-029).
 - Keep commits focused, with messages explaining *why*. Run `npm run check` before pushing;
   run the affected e2e specs (both projects) for UI changes.
 
@@ -146,7 +164,9 @@ worker/        Cloudflare Worker for the AI scanner (invite codes, limits, budge
 
 None known. The historical ones (SP-001 M3, SP-002 guided tour) passed 40/40 stress runs on
 mobile after their fixes; SP-017 (demo-mode sweep checked a colour fade after a theme switch)
-passed 20/20. After `page.emulateMedia({ colorScheme })` mid-test, wait for the `html` class
-before checking colours. To check a suspect test:
+passed 20/20; SP-030 (guided tour and "no lesson changes demo records" under parallel load)
+passed 16/16 with 4 workers. After `page.emulateMedia({ colorScheme })` mid-test, wait for the
+`html` class before checking colours. Measure a lesson box only once it has settled (`settledBox`
+in `e2e/tourHelpers.ts`). To check a suspect test:
 `CI=1 npx playwright test <file>:<line> --project=mobile --repeat-each=40 --retries=0 --trace off`.
 A flaky lesson test usually means a real timing problem a person would also hit (SP-002, SP-013).

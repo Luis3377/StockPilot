@@ -5,6 +5,61 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-25 — Beta release candidate 2 `claude/beta-rc-2` (app code final at `df3f863`)
+
+From `claude/beta-rc-1` @ `4c938a7`. Fixes the first beta's QA findings (SP-018 to SP-027, and its
+smaller observations as SP-032) and what turned up looking for the same causes (SP-028 to SP-031).
+Every check below ran on `df3f863` (the commits after it change only Markdown).
+
+| Check | Result |
+| --- | --- |
+| `npm run check` (typecheck, unit tests, build) | **734/734** (was 467), build OK |
+| `npm run test:tz`: the whole unit suite in America/Chicago, America/Los_Angeles, Asia/Tokyo | **734/734** in each |
+| `npm run test:worker` | **88/88** |
+| Full browser suite (`CI=1 npx playwright test --trace off`), desktop 1366×900 + iPhone 13 | **463 passed, 0 failed, 0 flaky**, 17 skipped (19.6 min). Was 399 |
+| `scripts/upgrade-check/run.sh` (records saved by the Oct 28 live version) | **Passed: no differences** (items, sales, adjustments, counts, photos, settings) |
+| `scripts/version-guard-check/run.sh` | **Passed, 14/14** |
+| `npm run build:beta` | OK (272.7 kB gzip main bundle) |
+| `scripts/beta-ai-guard-check/run.sh` | **Passed, 10/10** refusals |
+| Stress, 4 workers: `tutorial.spec.ts:42` (desktop) and `beta-readiness.spec.ts:378` | **16/16** each after SP-030 (the guided tour failed 6 of 8 on the RC1 baseline `4c938a7`) |
+
+**Written to fail first.** Each new regression test was run against the code before its fix and
+failed: money input and the CSV preview (SP-018); 12-zone unit tests and Chicago/LA/Tokyo browser
+tests (SP-019/020); future dates (SP-021); the manifest behind a stand-in for Access (SP-022:
+refused `["/manifest.webmanifest"]`); Esc/✕/Cancel (SP-023); the beta build on narrow phones
+(SP-024, with QA's numbers: Count Check 342 px at 320); net gain label (SP-025); erase with only
+other records (SP-026); dialog footer gap 0 px (SP-027); typed numbers (SP-028); collector Insights
+(SP-031); and the 13 polish tests (SP-032), including "notifications never cover dialog buttons".
+
+**Coverage asked for in the RC2 brief:**
+
+| Area | Where |
+| --- | --- |
+| Time zones | Unit: UTC, Chicago, Los Angeles, New York, Honolulu, Pago Pago (UTC−11), London, Kolkata (+5:30), Tokyo, Sydney, Auckland (+13), Kiritimati (+14). Browser: Chicago, Los Angeles, Tokyo. Whole unit suite: Chicago, LA, Tokyo (CI too) |
+| Month-end, year-end, daylight saving | `timezones.test.ts`: every hour of New Year's Eve/Day per zone, month-end periods, US/EU/AU/NZ changeover days, Chicago's repeated and skipped hours |
+| Money formats and malformed input | `money.test.ts`, `numbers.test.ts`, `inventoryImport.test.ts`, `ebay.test.ts`, `e2e/money-input.spec.ts`, `e2e/polish.spec.ts` |
+| Actual beta builds, all three modes | `e2e/layout.spec.ts` (beta build on port 4176), the dialog exploration below |
+| Widths 320, 340, 360, 375, 390, 430 | `e2e/layout.spec.ts`: 14 screens × 6 widths × 3 modes; page width, header overlap, Beta label, full name from 360 |
+| Install behind the sign-in | `e2e/install.spec.ts` (stand-in for Cloudflare Access; the browser's own manifest reader) |
+| Financial integrity | Every existing finance suite unchanged and passing (profit, lots, close, year-end, planning, reconcile, proven cases); SP-025 label |
+| Backup compatibility and restore | Backup round-trip tests (unchanged), the browser backup/restore tests, the upgrade check |
+| Existing customer data | Upgrade check with real Oct 28 data; database version 2 and the backup format unchanged; no migration; future-dated records saved earlier still open and edit (`futureDates.test.ts`) |
+
+**Exploration (not kept as tests):** on the beta build at 320 px, every dialog reachable with one
+click from 13 screens, in all three modes with demo data: no content outside the panel and no
+overlapping controls (a first pass flagged fields scrolled under the footer; clipped to the
+scroll area, none). A wording sweep as a collector without sales led to SP-031.
+
+**Existing tests changed (none weakened):** `count.spec` and `beta-tools.spec` expect the new
+wording ("No count yet", "Early version"; beta-tools also checks "prototype" is gone); seven tests
+that cancel a form after typing now answer "Discard what you’ve typed?" (`cancelAndDiscard`); the
+phone width checks compare `scrollWidth` with `clientWidth`, which is stricter (it found SP-029);
+the guided tour measures the lesson box once settled, with the same assertion; the demo-records
+test waits for the Sales page; six unit tests' clocks match their records (SP-021).
+
+**Not checked here:** the live beta after signing in, a real iPhone, a real install behind the
+real Access. Those are the Cowork retest (`docs/beta/COWORK_RC2_RETEST_HANDOFF.md`) after a deploy.
+
 ## 2026-12-25 — First beta deploy: checks on the approved commit `d91e75b`
 
 Luis gave the "go" for `d91e75b71e827c4a3cc88fdb811866c1baa4f486` (`claude/beta-rc-1`), private

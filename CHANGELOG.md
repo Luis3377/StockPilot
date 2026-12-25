@@ -4,6 +4,49 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — beta release candidate 2, `claude/beta-rc-2` (on top of `claude/beta-rc-1`; not deployed)
+
+Fixes from the post-deploy QA of the first beta (`d91e75b`) and the defects found looking for the
+same causes elsewhere. Database version (2), backup format and stored records are unchanged.
+
+### Fixed
+- **Amounts with a decimal comma are refused, not multiplied by 100** (SP-018): `12,50` used to save
+  as 1,250.00. A comma now only works as US thousands grouping (`1,250`, `1,234.50`); anything else
+  says "isn't a clear amount. Use a period for cents, like 12.50." In every form, the CSV import and
+  eBay reports. The CSV preview now shows cost, asking price and market value.
+- **Quantities, counts and percentages are read as strictly** (SP-028): Count Check turned `1.5` into
+  15; `1e3` could be read as 1,000; "Slow-moving after 1.5 days" saved as 2. Fields now keep what
+  you typed and say what's wrong ("Enter a whole number, like 3.").
+- **Your own calendar date everywhere** (SP-019, SP-020): in the evening in the Americas the timer
+  saved tomorrow's date, and plans, imports and file names showed tomorrow's.
+- **Future dates are refused** (SP-021) on sales, purchase dates, bulk lots, logged time, trips and
+  CSV rows: "The sale date can’t be in the future." Records already dated in the future still open
+  and can be edited. Planning and Max Bid keep future dates.
+- **Installing the beta keeps its name and icon** (SP-022): the install file now loads behind the
+  beta's sign-in. The sign-in itself is unchanged.
+- **Forms ask before throwing away what you typed** (SP-023): Esc, ✕ and Cancel ask "Discard what
+  you’ve typed?" when something was entered. Untouched forms still close at once.
+- **Narrow phones** (SP-024): no sideways scrolling from 320 px, the Beta label stays visible, the
+  mode name shortens ("Business"), and Count Check's choices wrap. Max Bid plans and payout details
+  no longer scroll sideways at 320–375 px (SP-029); wide tables scroll on their own and can be
+  reached with the keyboard.
+- **"Net inventory gain"** when found units outweigh losses (SP-025), instead of "loss".
+- **Erase all data** works when only payouts, plans or time logs are stored, and lists what it
+  deletes (SP-026).
+- **Room below dialog buttons** on computers (SP-027).
+- **Notifications move above an open dialog** so they never cover its buttons.
+- **Collector mode without sales** (SP-031, SP-032): the first screen explains values instead of
+  promoting sales; Insights has no sales or asking-price wording; suggested questions are about
+  the collection.
+- **Smaller fixes** (SP-032): the beta welcome note says to reply to the invitation when no
+  feedback form is linked; Max Bid mentions the AI scanner only when it's on; Discrepancies says
+  "No count yet" before any count; "No in-stock item has gone 60+ days without a sale"; suggested
+  questions fit each mode; Settings → About says "Early version"; onboarding steps start at the
+  top; dialogs focus the first field; Review differences shows "Choose a reason…" above its buttons
+  and moves to the first missing reason; Year-End Review opens on a year that has sales to review;
+  switching to Small business sets the low-stock default of 5; demo planning history shows "$".
+- **Lesson box** keeps up with a form sliding in on a slow device (SP-030).
+
 ## [Unreleased] — beta release candidate `claude/beta-rc-1` (version guard, on top of `claude/funny-mccarthy-g5cp6t`; not deployed)
 
 ### Added

@@ -14,7 +14,7 @@ The wording is general on purpose (inventory, merchandise, items), so it works f
 ## Where to find it
 
 - **Sales & Profit → Year-End Review** (`#/sales/year-end`, with `?year=2026`). There's also a link from Monthly Close.
-  - The year that opens by default is the latest past year that isn't finalized.
+  - The year that opens by default is the latest past year that has sales and isn't finalized; with none, this year. (A new customer, or one whose past years hold only stock bought before using StockPilot, used to open on an empty past year.) Every year stays selectable.
   - Periods are calendar years. Every calculation takes a period (key, start, end, label), so fiscal years can be added without changing the stored data.
 - **Accountant summary** (`#/sales/year-end/2026/report`): Print / Save as PDF, Download (.html), and three CSV files.
 - **The assistant** in Smart Insights answers year-end questions (see [The assistant](#the-assistant)).
