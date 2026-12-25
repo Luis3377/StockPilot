@@ -104,6 +104,8 @@ describe('reservation size', () => {
       'claude-haiku-5-5': Math.ceil(MAX_INPUT_TOKENS * 0.1 + 2048 * 0.5),
       'claude-sonnet-5-5': MAX_INPUT_TOKENS * 2 + 2048 * 10,
       'claude-opus-5-5': MAX_INPUT_TOKENS * 4 + 2048 * 20,
+      'claude-sonnet-5-6': MAX_INPUT_TOKENS * 2 + 2048 * 10,
+      'claude-opus-5-6': MAX_INPUT_TOKENS * 4 + 2048 * 20,
     };
     for (const [model, micros] of Object.entries(expected)) expect(worstCaseMicros(model as ScanModel), model).toBe(micros);
     expect(worstCaseMicros('claude-sonnet-5-5')).toBeLessThan(40_000); // < $0.04
@@ -112,7 +114,7 @@ describe('reservation size', () => {
 });
 
 describe('ledger overruns', () => {
-  const limits = { dailyPerCode: 1000, dailyGlobal: 1000, perMinutePerCode: 1000, monthlyBudgetMicros: 1_000_000 };
+  const limits = { dailyPerCode: 1000, dailyGlobal: 1000, perMinutePerCode: 1000, perMinuteGlobal: null, monthlyBudgetMicros: 1_000_000, monthlyPerCodeMicros: null };
   const setup = () => {
     const core = new LedgerCore(memorySql());
     core.createCode({ id: 'c1', hash: 'h1', label: 'T', dailyLimit: 1000, expiresAt: NOW + 90 * 86_400_000, now: NOW });
