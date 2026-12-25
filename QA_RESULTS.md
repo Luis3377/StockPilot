@@ -5,6 +5,50 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-25 — Release candidate 2 deployed to the private beta (`f5261ab`)
+
+Luis gave the "go" for `f5261ab16a393763756829a4297cc1df7a830e8a` (`claude/beta-rc-2`), private
+beta only, after Cowork's Part 0 baseline (records read on `d91e75b-my2j3v2t` at 1:24 PM Central).
+
+**Before the deploy (a clean, detached checkout of the approved commit):**
+
+| Check | Result |
+| --- | --- |
+| Commit and branches | `origin/claude/beta-rc-2` = the approved commit; `beta` = `d91e75b`, an ancestor (20 commits, fast-forward); production `281d57b` an ancestor and unchanged |
+| What changed since `d91e75b` in deploy and data code | Deploy workflow, Worker, beta AI-guard scripts, `types.ts`, `sanitize.ts`, `storage.ts`, `backup.ts`: **unchanged**. `store.ts`: demo data's currency only. `ci.yml`: adds `test:tz`. `index.html`: manifest with credentials (SP-022) |
+| `npm run check` / `npm run test:tz` (Chicago, LA, Tokyo) / `npm run test:worker` | **734/734** / **734/734** ×3 / **88/88** |
+| Full browser suite (`CI=1`, desktop + iPhone 13) | **463 passed, 0 failed, 0 flaky**, 17 skipped (19.8 min) |
+| `scripts/upgrade-check/run.sh` (Oct 28 records) / `scripts/version-guard-check/run.sh` | **No differences** / **14/14** |
+| `npm run build:beta` with `VITE_FEEDBACK_URL` empty / `scripts/beta-ai-guard-check/run.sh` | OK, 51 files, no AI or Worker address / **10/10** |
+| The live beta's records in RC2 (scratch variant of the upgrade check, old = `d91e75b`): RC1's own data plus Part 0's defect-affected records (two purchase dates May 1, 2027; two costs of $1,250.00 from `12,50`; a time entry dated Dec 25 by the evening defect) | Opening RC2 **rewrote nothing**; after a change in RC2 every old record in every group (items, sales, adjustments, counts, lots, Max Bid, sources, trips, time, planning…) identical, the three kinds of affected records as saved; an old backup restored the same. Only difference: an inventory ledger that had never started begins at the first save, which RC1 does too (`startLedger` unchanged); the beta's ledger had already started |
+| Protections | The deploy workflow is unchanged (push to `beta` only, `environment: beta`, pre-upload check of the project's address and production branch). This session can't read environment settings (the proxy refuses the API path), so the evidence is the run: the deploy job waited on `beta` with **Luis3377** as required reviewer (`pending_deployments`), as on the first deploy. Signed out, all addresses `302` to the sign-in before the deploy |
+
+**The deploy:** `beta` fast-forwarded `d91e75b..f5261ab` (no force). Run 51839463873: build
+passed (734 tests, AI-off check, `version.json` `"build":"f5261ab-my3espgm"`); the artifact
+(`dist-beta`, `sha256:4722fdd3…be75c`) was downloaded and compared with a local `build:beta` of the
+same commit: **51 files, identical apart from the build label, build time and file-name hashes**;
+no AI, Worker or form address; no test hook. Luis approved; the deploy job verified the artifact's
+digest, the pre-upload check printed `address: stockpilot-beta.pages.dev, production branch: main`,
+and wrangler uploaded 51 files (47 new, 4 unchanged) to `main` at 20:24 UTC; new deployment
+`https://fd8b5dcf.stockpilot-beta.pages.dev`. Wrangler noted the scanner Worker's
+`worker/wrangler.toml` and ignored it (as on the first deploy); the Worker was not touched.
+
+**After the deploy:**
+
+| Check | Result |
+| --- | --- |
+| Signed out (`curl -A stockpilot-check`): main, `/index.html`, `/version.json`, `/manifest.webmanifest`, an `/assets/` file, `fd8b5dcf.` (page and `/version.json`), the first deployment `6a34bb94.`, `main.`, a made-up address | All **`302`** to `stockpilot-beta.cloudflareaccess.com/cdn-cgi/access/login/…`; no app content |
+| GitHub records | `beta` deployment `f5261ab` success (`https://stockpilot-beta.pages.dev`); `d91e75b` now inactive. CI on `beta` passed |
+| The deployed files served locally, in Chromium (desktop 1366×900 and iPhone 13) | Beta note on the welcome screen; Beta badge; Settings "Version 0.1.0 (build f5261ab-my3espgm) · Private beta"; no "prototype"; no "Scan with AI", no AI settings; no "Send feedback"; "Copy diagnostics" present; manifest read without errors (name StockPilot, link with credentials); no sideways scroll; no page or console errors; no requests to other hosts |
+| Production | Default branch still `281d57b`; `github-pages` still one deployment (Oct 28); no Pages workflow run |
+
+Found while checking: the retest handoff expected "Early version" in the beta's Settings, but that
+wording belongs to the standard build (the beta says "Private beta", as `e2e/beta-tools.spec.ts`
+expects). Handoff corrected; no code change.
+
+Not checkable from this session: the live site after signing in. That's the Cowork retest,
+Parts 1 to 7 (`docs/beta/COWORK_RC2_RETEST_HANDOFF.md`).
+
 ## 2026-12-25 — Beta release candidate 2 `claude/beta-rc-2` (app code final at `0c1de32`)
 
 From `claude/beta-rc-1` @ `4c938a7`. Fixes the first beta's QA findings (SP-018 to SP-027, and its

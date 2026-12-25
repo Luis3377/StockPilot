@@ -45,8 +45,8 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | R2 | `npm run check`, `npm run test:tz` (Chicago, Los Angeles, Tokyo), `npm run test:worker` | Claude | Done: 734/734 (×3 zones), worker 88/88 |
 | R3 | Full browser suite, desktop + iPhone 13 (includes the beta build at 320–430 px in all modes, install behind a stand-in for Access) | Claude | Done: 463 passed, 0 failed, 0 flaky |
 | R4 | Upgrade check, version-guard check, `build:beta`, paid-AI refusal | Claude | Done: no differences; 14/14; OK; 10/10 |
-| R5 | Part 0 of `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`: note the first beta's figures **before** the deploy | Cowork + Owner | Open |
-| R6 | Your **"go" for the named RC2 commit**; Claude reruns the checks on it and moves `beta`; you approve the run | Owner → Claude | Open |
+| R5 | Part 0 of `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`: note the first beta's figures **before** the deploy | Cowork + Owner | Done 2026-12-25 (Cowork; baseline copied into the handoff) |
+| R6 | Your **"go" for the named RC2 commit**; Claude reruns the checks on it and moves `beta`; you approve the run | Owner → Claude | Done 2026-12-25: "go" for `f5261ab`; checks passed; `beta` fast-forwarded; approved; live as `f5261ab-my3espgm` |
 | R7 | The RC2 retest (old records unchanged, every defect, narrow screens, production unchanged) | Cowork + Owner | Open |
 
 ## B. Go / no-go before inviting testers

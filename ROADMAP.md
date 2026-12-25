@@ -27,7 +27,7 @@ Goal: what's in the 15 PRs, verified and safe to put in front of testers.
 | 1.10 | Backups read back before they count; restores confirmed; "Check a backup file"; save-error recovery | Data safety | **Done** |
 | 1.11 | Every beta build refuses paid AI, however it's configured (SP-016) | Cost safety | **Done** (`scripts/beta-ai-guard-check/run.sh`, in CI) |
 | 1.12 | First beta deployed and tested independently (Cowork, 2026-12-25) | Ship | **Done**: `d91e75b` live behind the sign-in; QA found SP-018 to SP-027 |
-| 1.13 | Release candidate 2: the QA's defects and polish, plus the same root causes elsewhere (SP-018 to SP-032), time zones in CI, the beta build tested at 320–430 px in all modes | Money, dates, data integrity | **Ready** on `claude/beta-rc-2`; deploy waits for the **(owner)**'s "go", then the Cowork retest |
+| 1.13 | Release candidate 2: the QA's defects and polish, plus the same root causes elsewhere (SP-018 to SP-033), time zones in CI, the beta build tested at 320–430 px in all modes | Money, dates, data integrity | **Deployed** 2026-12-25 (`f5261ab-my3espgm`, owner's "go" and approval); the Cowork retest (Parts 1–7) next |
 | 1.14 | Accept European number formats (`12,50` = 12.50) for EUR/GBP users | International | Not started: RC2 refuses them with a clear message, which is safe. A **(owner)** product decision |
 
 ## Stage 2: Private beta (5–10 testers, ~3 weeks)

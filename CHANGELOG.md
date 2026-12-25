@@ -4,7 +4,7 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
-## [Unreleased] — beta release candidate 2, `claude/beta-rc-2` (on top of `claude/beta-rc-1`; not deployed)
+## [Unreleased] — beta release candidate 2, `claude/beta-rc-2` (on top of `claude/beta-rc-1`; in the private beta since 2026-12-25 as build `f5261ab-my3espgm`)
 
 Fixes from the post-deploy QA of the first beta (`d91e75b`) and the defects found looking for the
 same causes elsewhere. Database version (2), backup format and stored records are unchanged.

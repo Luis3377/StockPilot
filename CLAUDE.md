@@ -48,11 +48,12 @@ approval; never create or push `beta` without the owner's explicit "go".
 - **Beta release candidate 1 (deployed line):** `claude/beta-rc-1` = working branch +
   `claude/beta-rc-prep` (doc corrections, SP-016) + `claude/version-guard`.
   Both were pushed on 2026-12-24 with the owner's OK. The owner approved `d91e75b` for the first
-  beta deploy (2026-12-25); the branch `beta` points at it. Later beta deploys also need the
-  owner's "go" for a named commit, then their approval of the run.
-- **Beta release candidate 2 (newest line):** `claude/beta-rc-2` = `claude/beta-rc-1` @ `4c938a7`
-  + the fixes from the first beta's QA (SP-018 to SP-032). Continue from it. Not deployed: it needs
-  the owner's "go" for a named commit; the retest is `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`.
+  beta deploy (2026-12-25). Every beta deploy needs the owner's "go" for a named commit, then
+  their approval of the run.
+- **Beta release candidate 2 (newest line, deployed):** `claude/beta-rc-2` = `claude/beta-rc-1` @
+  `4c938a7` + the fixes from the first beta's QA (SP-018 to SP-033). Continue from it. The owner
+  approved `f5261ab` (2026-12-25); `beta` points at it (build `f5261ab-my3espgm`). The retest is
+  `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`. Move `beta` only by fast-forward, never force.
 - **Never run `npm run deploy:preview` in `worker/`:** it overwrites the live scanner Worker.
 - The 15 open PRs (#1–#15) are a **linear stack**: each PR's base is the previous PR's branch,
   and #1's base is the default branch. See `docs/INTEGRATION_PLAN.md` for how they'll be merged.
