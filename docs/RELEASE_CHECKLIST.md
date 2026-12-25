@@ -47,7 +47,16 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | R4 | Upgrade check, version-guard check, `build:beta`, paid-AI refusal | Claude | Done: no differences; 14/14; OK; 10/10 |
 | R5 | Part 0 of `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`: note the first beta's figures **before** the deploy | Cowork + Owner | Done 2026-12-25 (Cowork; baseline copied into the handoff) |
 | R6 | Your **"go" for the named RC2 commit**; Claude reruns the checks on it and moves `beta`; you approve the run | Owner → Claude | Done 2026-12-25: "go" for `f5261ab`; checks passed; `beta` fast-forwarded; approved; live as `f5261ab-my3espgm` |
-| R7 | The RC2 retest (old records unchanged, every defect, narrow screens, production unchanged) | Cowork + Owner | Open |
+| R7 | The RC2 retest (old records unchanged, every defect, narrow screens, production unchanged) | Cowork + Owner | Done 2026-12-25 (Cowork): SP-018 to SP-033 confirmed fixed; found SP-034 (S3), SP-035 (S3), SP-036 (S4) and four smaller notes |
+
+**Release candidate 3** (fixes from the RC2 retest; `BUG_TRACKER.md` SP-034 to SP-040)
+
+| # | Item | Who | Status |
+| --- | --- | --- | --- |
+| R8 | `claude/beta-rc-3` = `claude/beta-rc-2` @ `52a9558` + the fixes, each with a test that failed first | Claude | Done: pushed; PR opened (see `PROJECT_STATUS.md`) |
+| R9 | `npm run check`, `npm run test:tz`, `npm run test:worker`, full browser suite, layout specs with CI's fonts, upgrade check, version guard, `build:beta`, paid-AI refusal | Claude | Done: `QA_RESULTS.md` 2026-12-25 (RC3) |
+| R10 | Your **"go" for a named RC3 commit** before anything is deployed; then the same deploy steps as R6 | Owner → Claude | Open. RC2 stays live until then |
+| R11 | Retest of the RC3 fixes on the live beta (SP-034 to SP-039; the RC2 checks still apply) | Cowork + Owner | Open, after R10 |
 
 ## B. Go / no-go before inviting testers
 

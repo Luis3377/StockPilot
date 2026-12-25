@@ -54,6 +54,14 @@ approval; never create or push `beta` without the owner's explicit "go".
   `4c938a7` + the fixes from the first beta's QA (SP-018 to SP-033). Continue from it. The owner
   approved `f5261ab` (2026-12-25); `beta` points at it (build `f5261ab-my3espgm`). The retest is
   `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`. Move `beta` only by fast-forward, never force.
+- **Beta release candidate 3 (newest line, not deployed):** `claude/beta-rc-3` = `claude/beta-rc-2`
+  @ `52a9558` + the fixes from Cowork's RC2 retest (SP-034 to SP-040). Continue from it. Deploying
+  it needs the owner's "go" for a named commit, like every beta deploy.
+- **Owner AI test (not deployed, paid AI off):** `claude/ai-owner-test` = RC3 + the AI audit, the
+  owner-only AI build (`npm run build:ai-owner`) and a separate Worker config
+  (`worker/wrangler.owner-test.toml`, Worker `stockpilot-ai-owner-test`, ships with AI switched off).
+  See `docs/AI_OWNER_TEST.md` on that branch. Deploying it, an API key and turning AI on all need
+  the owner.
 - **Never run `npm run deploy:preview` in `worker/`:** it overwrites the live scanner Worker.
 - The 15 open PRs (#1–#15) are a **linear stack**: each PR's base is the previous PR's branch,
   and #1's base is the default branch. See `docs/INTEGRATION_PLAN.md` for how they'll be merged.

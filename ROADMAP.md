@@ -29,6 +29,7 @@ Goal: what's in the 15 PRs, verified and safe to put in front of testers.
 | 1.12 | First beta deployed and tested independently (Cowork, 2026-12-25) | Ship | **Done**: `d91e75b` live behind the sign-in; QA found SP-018 to SP-027 |
 | 1.13 | Release candidate 2: the QA's defects and polish, plus the same root causes elsewhere (SP-018 to SP-033), time zones in CI, the beta build tested at 320–430 px in all modes | Money, dates, data integrity | **Deployed** 2026-12-25 (`f5261ab-my3espgm`, owner's "go" and approval); the Cowork retest (Parts 1–7) next |
 | 1.14 | Accept European number formats (`12,50` = 12.50) for EUR/GBP users | International | Not started: RC2 refuses them with a clear message, which is safe. A **(owner)** product decision |
+| 1.15 | Release candidate 3: the RC2 retest's findings (SP-034 to SP-036), its smaller notes and the same causes elsewhere (SP-037 to SP-040) | Forms, dates, reliability | **Ready** on `claude/beta-rc-3`; deploy waits for the owner's "go" |
 
 ## Stage 2: Private beta (5–10 testers, ~3 weeks)
 

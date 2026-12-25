@@ -149,10 +149,10 @@ look only). Exit demo mode at the end of Part 3. Record pass/fail and the exact 
 
 | # | Defect | Steps | Expected |
 | --- | --- | --- | --- |
-| 3.1 | SP-018 | Add item "Comma test", cost per item `12,50`, Add item | The form stays open with "isn't a clear amount. Use a period for cents, like 12.50…"; nothing is saved |
+| 3.1 | SP-018 | Add item "Comma test", cost per item `12,50`, Add item | The form stays open with "Use a period for cents, like 12.50. A comma can only separate thousands, like 1,250.00."; nothing is saved ("isn't a clear amount" is the CSV import's wording, 3.3) |
 | 3.2 | SP-018 | Same form: cost `1,250`, then save | Saved as **$1,250.00** (US thousands still work) |
 | 3.3 | SP-018 | Inventory → Import CSV, a file with the lines below (save them as `rc2-test.csv`) | Row "Good" is ready with its cost **$1,234.50** shown in the preview; row "Comma" is listed as a problem ("isn't a clear amount") |
-| 3.4 | SP-028 | Add item, Quantity `1e3` | "Enter a number, like 3."; the field still shows `1e3` |
+| 3.4 | SP-028 | Add item, Quantity `1e3` | "Enter a number, like 3."; the field still shows `1e3`. (RC2 said "Enter a whole number" after pressing Add item; from RC3 the message is the same before and after, SP-037) |
 | 3.5 | SP-028 | Count Check → Start counting → in one row's count box type `1.5`, press Enter | "Enter a whole number, like 3."; the box still shows `1.5` (it used to count 15) |
 | 3.6 | SP-028 | Settings → Alerts → "Slow-moving after": `1.5`, click elsewhere | "Enter a whole number"; reload: still 60 (or what it was) |
 | 3.7 | SP-021 | Record a sale dated next month | Refused: "The sale date can’t be in the future. Today is …"; the date picker stops at today |
