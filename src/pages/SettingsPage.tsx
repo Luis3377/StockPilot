@@ -67,7 +67,7 @@ function NumberSetting({ label, hint, value, onSave, min = 0, max, suffix, allow
     }
     // Days and counts are never rounded behind the person's back ("1.5 days" used to save as 2).
     if (whole && !Number.isInteger(n)) {
-      setError('Enter a whole number');
+      setError('Use a whole number, like 3.');
       return;
     }
     setError(null);

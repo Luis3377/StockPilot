@@ -5,6 +5,27 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-25 — Beta release candidate 3 `claude/beta-rc-3` (app code final at `6737a47`)
+
+From `claude/beta-rc-2` @ `52a9558`. Fixes Cowork's RC2 retest findings (SP-034 to SP-036), its
+smaller notes and the same causes elsewhere (SP-037 to SP-040). Not deployed.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` (typecheck, unit tests, build) | **740/740** (was 734), build OK |
+| `npm run test:tz` (Chicago, Los Angeles, Tokyo) | **740/740** in each |
+| `npm run test:worker` | **88/88**, five runs in a row under load after SP-040 (it failed 1 in 3 before) |
+| Full browser suite (`CI=1`, 4 workers), desktop 1366×900 + iPhone 13, on `6737a47` | **483 passed, 0 failed, 0 flaky**, 21 skipped (11.1 min). Was 463 |
+| The same suite on `2a2ee2c` (before `c2e99e5`) | 481 passed, **2 failed**: `sales.spec.ts:83` both projects ("Can’t be more than 5." shown instead of "Only 5 of … are available"). Fixed in `c2e99e5` (SP-037) |
+| Layout specs with GitHub's fonts (`FONTCONFIG_FILE=scripts/ci-fonts/fonts.conf`): layout, segmented-labels, form-problems | **30 passed**, 8 skipped |
+| `scripts/upgrade-check/run.sh` (records saved by the Oct 28 live version) | **Passed: no differences** |
+| `scripts/version-guard-check/run.sh` | **Passed** |
+| `npm run build:beta` / `scripts/beta-ai-guard-check/run.sh` | OK, no AI or Worker address in the bundle / **Passed** |
+| New tests that failed before their fix | `form-problems.spec.ts` (13 per project), `segmented-labels.spec.ts`, `backupStatus.test.ts` (time zones), `polish.spec.ts` quantity wording, `layout.spec.ts` discard after undoing, `sourcing.spec.ts` timer date |
+
+Database version (2), backup format and stored records unchanged; nothing corrected silently. The
+RC2 retest handoff's checks 3.1 and 3.4 are corrected to the messages RC2 really shows.
+
 ## 2026-12-25 — Release candidate 2 deployed to the private beta (`f5261ab`)
 
 Luis gave the "go" for `f5261ab16a393763756829a4297cc1df7a830e8a` (`claude/beta-rc-2`), private

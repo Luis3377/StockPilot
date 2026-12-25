@@ -22,7 +22,7 @@ import type { ScanResult } from '../../ai/scanSchema';
 import { ScanPanel } from './ScanPanel';
 import { assignSource, guessSourceType, linkToSession, recordedSourceId, resolveSource } from '../../domain/sourcing';
 import { SourceField, TripField, type SourceDraft } from '../sourcing/SourceField';
-import { parseNumberInput } from '../../domain/numbers';
+import { parseNumberInput, wholeNumberError } from '../../domain/numbers';
 
 interface Props {
   open: boolean;
@@ -229,7 +229,9 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
       const raw = key === 'lowStockThreshold' ? thresholdValue : form[key];
       if (raw.trim() === '') return null;
       const n = parseNumberInput(raw);
-      if (!Number.isInteger(n)) fieldErrors[key] = 'Enter a whole number';
+      // The same words the field shows while typing.
+      const problem = wholeNumberError(raw);
+      if (problem && !Number.isInteger(n)) fieldErrors[key] = problem;
       return n;
     };
     const input: ItemInput = {

@@ -45,6 +45,13 @@ problem with a workaround · **S4** minor polish.
 | SP-031 | Insights showed sales and asking-price wording to a collector who doesn't sell | S4 | Wording / Collector | Fixed (`df3f863`) |
 | SP-032 | Post-deploy QA observations: wording, focus, notifications over buttons, defaults, currency symbol (12 items) | S4 | Polish | Fixed (`2942c4c`, `d977d3f`) |
 | SP-033 | Labels ran out of their buttons on narrow phones (Count Check choices, lesson "Next", payout button); header name cut with wider fonts; GitHub CI red on RC2 | S3 | UI / Mobile / CI | Fixed (`0c1de32`) |
+| SP-034 | A refused form could give no visible sign: the message was out of view (bottom of a long form, under a closed section, or the Max Bid page) | S3 | Forms / Mobile | Fixed (`8510e9b`) |
+| SP-035 | On computers, switch labels wrapped onto two lines ("Start counting", Payouts) and Count Check's search icon sat low | S3 | UI / Desktop | Fixed (`47550e3`) |
+| SP-036 | Last night's backup was called "today" until 24 hours had passed | S4 | Backups / Wording | Fixed (`ccedc7e`) |
+| SP-037 | The same quantity mistake got different messages; after Save, `1e3` said "Quantity sold is required."; Add stock kept an old message | S4 | Forms / Wording | Fixed (`33739b7`, `c2e99e5`) |
+| SP-038 | Esc asked "Discard what you’ve typed?" after the typing had been deleted again | S4 | Forms | Fixed (`89e9cd3`) |
+| SP-039 | Timer start and closed-month dates used the browser's 12/25/2026 format | S4 | Wording / Dates | Fixed (`2a2ee2c`) |
+| SP-040 | Worker budget test waited a fixed 20 ms; failed once in three runs on a busy machine | S2 | Tests | Fixed (`6737a47`) |
 
 ## Details
 
@@ -463,3 +470,75 @@ problem with a workaround · **S4** minor polish.
   Both failed first and pass with Inter and with DejaVu Sans. A one-off crawl of every dialog
   reachable in one click from 13 screens, at 320 px, all three modes, with both fonts: clean.
 
+### SP-034 — A refused form could give no visible sign
+- **Found:** 2026-12-25, Cowork's RC2 retest. Record sale with no price, pressed from the bottom of
+  the form: nothing visible happened (the message was above, out of view). With a future sale date
+  pressed from the top on a short window: the same.
+- **Found looking further:** Add item with a future purchase date: the message sat inside the closed
+  "More details" section. Max Bid's page form (not a dialog) had the same problem with a typed
+  mistake lower on the page.
+- **Fix:** `src/ui/revealProblem.ts`: after a refused save, the first field marked invalid (or a new
+  message) is scrolled to the middle of the form and focused. Every dialog does this through
+  `Dialog.tsx` (Save buttons in the footer and form submits); Max Bid calls it directly. A closed
+  section holding the problem opens first.
+- **Regression tests:** `e2e/form-problems.spec.ts` (13 cases, desktop at 1366×700 and iPhone 13):
+  the field is focused, marked invalid, and both it and its message are inside the form's visible
+  area. Each failed before the fix. Not checkable in Playwright: a phone with the keyboard open
+  (the field is centred, so it stays above a keyboard on the phones tested by hand before).
+
+### SP-035 — Switch labels wrapped on computers; Count Check's search icon sat low
+- **Found:** 2026-12-25, Cowork's RC2 retest, at 1366 and 1024 px. SP-033 let switch choices wrap
+  (needed below 400 px) and gave each choice an equal share (`flex-1`), so "Start counting" and
+  Payouts' choices broke onto two lines on wide screens. The search row stretched its items, so the
+  icon followed the taller row.
+- **Fix:** choices size to their label (`flex-auto`) and still wrap on narrow phones; the search row
+  centres its items from the `sm` breakpoint up.
+- **Regression tests:** `e2e/segmented-labels.spec.ts`: at 1366 and 1024 px, no switch label on 11
+  screens and the sale form takes two lines; the search icon is centred within 1.5 px; Payouts with
+  an imported report. Failed first on Count Check and Payouts.
+
+### SP-036 — Last night's backup was called "today"
+- **Found:** 2026-12-25, Cowork's RC2 retest: a backup at 11:56 PM, seen at 2 PM the next day, said
+  "today". The age was whole 24-hour periods, not calendar days.
+- **Fix:** `backupAgeText` counts calendar days between the two local dates (`localDate`,
+  `daysBetween`). The reminder threshold (`daysSinceBackup`) is unchanged.
+- **Regression tests:** `src/data/backupStatus.test.ts` in Chicago, Tokyo and Los Angeles: 11:56 PM
+  → 2 PM next day says "yesterday"; 00:05 → 23:55 the same day says "today"; 33 hours over two
+  midnights says "2 days ago"; across the March clock change; a timestamp in the future says "today".
+
+### SP-037 — The same quantity mistake got different messages
+- **Found:** 2026-12-25, Cowork's RC2 retest: `1e3` in Add item said "Enter a number, like 3." in the
+  field and "Enter a whole number" after pressing Add item.
+- **Found looking further:** Record sale and Add stock said "Quantity sold is required." after Save
+  for `1e3` (the field wasn't empty: the form's parse returned nothing); Add stock kept the last
+  Save's message up while the text changed.
+- **Fix:** one wording, `wholeNumberError` (`src/domain/numbers.ts`), used by the quantity field and
+  by every form that checks a whole number on save. The field shows a format mistake ahead of the
+  form's message; for too many, the form's more specific message comes first ("Only 5 of … are
+  available"). Add stock and Adjust clear a field's message once that field changes.
+- **Regression:** `c2e99e5` restores the form's message for too many: `33739b7` had put the field's
+  "Can’t be more than 5." first, caught by the existing sale test in the full run.
+- **Regression tests:** `e2e/polish.spec.ts` (item form, sale, add stock, adjust with `1e3`, `1.5`,
+  `-2`; failed first with "Quantity sold is required."); `e2e/sales.spec.ts` "a sale can never take
+  stock below zero"; `src/domain/numbers.test.ts`.
+
+### SP-038 — "Discard?" after the typing was deleted again
+- **Found:** 2026-12-25, Cowork's RC2 retest.
+- **Fix:** `Dialog.tsx` remembers each field's value when it's first focused and asks only if a field
+  still differs (or a field it can't compare changed). Changes made with the +/− buttons and switches
+  are compared after the click.
+- **Regression test:** `e2e/layout.spec.ts` (SP-023 group): type and delete, or change a quantity and
+  change it back: Esc closes at once; press Increase: Cancel asks.
+
+### SP-039 — Two dates in the browser's own format
+- **Found:** 2026-12-25, Cowork's RC2 retest: the running timer said "started 12/25/2026, 9:30:00 PM".
+- **Found looking further:** the assistant's answer about a closed month gave the close date the same way.
+- **Fix:** both use `formatDateTime` / `formatDate` like every other date.
+- **Regression test:** `e2e/sourcing.spec.ts` checks the timer's wording and that no M/D/YYYY date shows.
+
+### SP-040 — Worker budget test depended on a fixed 20 ms wait
+- **Found:** 2026-12-25, this session: failed once in three runs of `npm run test:worker` while the
+  browser suite was using the CPU (only one of two gated scans had reached the fake AI).
+- **Fix:** the test waits until the 8 refused scans have answered, then checks that exactly 2 reached
+  the AI. No fixed sleeps (project rule).
+- **Verified:** 5 runs in a row under load, 3 more afterwards: 88/88 each time.

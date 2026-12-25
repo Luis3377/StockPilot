@@ -4,6 +4,27 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; not deployed)
+
+Fixes from Cowork's retest of RC2 and what turned up looking for the same causes. Database version
+(2), backup format and stored records are unchanged.
+
+### Fixed
+- **A refused save always shows why** (SP-034): the first problem is scrolled into view and its
+  field focused, in every dialog and on the Max Bid page; a closed "More details" section opens first.
+  Before, pressing Save at the bottom of a long form could look like nothing happened.
+- **Switch labels stay on one line on computers** (SP-035): "Start counting", Payouts' choices and
+  the others no longer break onto two lines at 1024–1366 px. Count Check's search icon is centred.
+  Narrow phones still wrap choices.
+- **Last night's backup is "yesterday"** (SP-036), counted in calendar days, not 24-hour periods.
+- **One message for a quantity mistake** (SP-037), while typing and after Save, in every form:
+  "Enter a number, like 3.", "Use a whole number, like 3.", "Can’t be negative.". Record sale and Add
+  stock no longer say "Quantity sold is required." for `1e3`, and Add stock clears an old message as
+  you correct it. "Only 5 of … are available" still shows for too many.
+- **Deleting what you typed means nothing to discard** (SP-038): Esc closes the form at once again.
+- **Dates written the same way everywhere** (SP-039): the running timer's start and the close date
+  in the assistant's answers now read like "Dec 25, 2026, 9:30 PM".
+
 ## [Unreleased] — beta release candidate 2, `claude/beta-rc-2` (on top of `claude/beta-rc-1`; in the private beta since 2026-12-25 as build `f5261ab-my3espgm`)
 
 Fixes from the post-deploy QA of the first beta (`d91e75b`) and the defects found looking for the
