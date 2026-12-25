@@ -27,8 +27,25 @@ Cloudflare beta only. Everything below ran on that exact commit, in a clean deta
 **Deploy:** `beta` pushed at `d91e75b` (2026-12-25). Run 51729293899: build job passed
 (typecheck, 467 unit tests, `build:beta`, AI-off check; built `version.json`
 `"build":"d91e75b-…"`); the deploy job waits on the `beta` environment, reviewer **Luis3377**
-(read from the run's pending deployment). Upload and post-deploy checks: pending the owner's
-approval.
+(read from the run's pending deployment). Luis approved the run; it **completed successfully**
+at 05:19 UTC:
+- **Pre-upload check:** `address: stockpilot-beta.pages.dev, production branch: main` (the secrets
+  were masked in the log).
+- **Upload:** "Uploaded 51 files" to the production branch (`main`); the new deployment's own
+  address is `https://6a34bb94.stockpilot-beta.pages.dev`. GitHub records one `beta` deployment
+  (`d91e75b`, status success, `https://stockpilot-beta.pages.dev`). CI on `beta` passed too.
+
+**After the deploy (2026-12-25):**
+
+| Check | Result |
+| --- | --- |
+| Signed out (`curl -A stockpilot-check`): main, `/index.html`, `/version.json`, `/manifest.webmanifest`, an `/assets/` path, the new deployment's address (page and `/version.json`), `main.`, and a made-up address | All **`302`** to `stockpilot-beta.cloudflareaccess.com/cdn-cgi/access/login/…`; no app content in any response |
+| The deployed artifact (`dist-beta`, downloaded from the run) | 51 files; `version.json` build **`d91e75b-my2j3v2t`**; no AI address; no feedback-form address (`BETA_FEEDBACK_URL` not set yet); no test hooks |
+| Those exact files served locally, in Chromium (desktop 1366×900 and iPhone 13) | Beta note on the welcome screen; **Beta** badge in the header (on the phone, the visible one of two); no "Scan with AI" on Overview or Inventory; no AI scanner settings; Settings shows "Version 0.1.0 (build d91e75b-my2j3v2t) · Private beta"; no "Send feedback"; "Copy diagnostics" present; no sideways scroll; no page or console errors; no requests to other hosts |
+| Production | Default branch still `281d57b`; `github-pages` still one deployment (Oct 28); no production workflow run |
+
+Not checkable from this session (needs the owner's sign-in): the live site after signing in. That's
+the first part of `docs/beta/COWORK_POSTDEPLOY_TEST_HANDOFF.md`.
 
 **Infrastructure (Cowork + Luis, 2026-12-24), from Cowork's report:** production gate on
 `github-pages` (reviewer Luis3377, admin bypass off, branch list unchanged); Zero Trust Free, team

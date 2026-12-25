@@ -47,9 +47,10 @@ This is a **test-only** pass: you change no settings anywhere.
   - **A clean one** with no Cloudflare session (a fresh browser profile, or one you've never
     signed in to the beta with) for the signed-out checks;
   - **Luis's** for the signed-in tests.
-- From the Cloudflare dashboard (**view only**): Workers & Pages → `stockpilot-beta` →
-  **Deployments**, note the address of the newest deployment (the one for commit `d91e75b`), e.g.
-  `https://<id>.stockpilot-beta.pages.dev`, and the placeholder's older deployment address. Don't
+- The first deploy's own address is **`https://6a34bb94.stockpilot-beta.pages.dev`** (from the
+  deploy log). From the Cloudflare dashboard (**view only**): Workers & Pages → `stockpilot-beta` →
+  **Deployments**, confirm the newest deployment has that address, and note the placeholder's
+  older deployment address. Don't
   click anything that changes the project (no Rollback, Delete, Retry or settings).
 
 ## Part 1. Signed out: everything must ask for the sign-in
@@ -62,7 +63,7 @@ This is a **test-only** pass: you change no settings anywhere.
 | `https://stockpilot-beta.pages.dev/index.html` | Sign-in page |
 | `https://stockpilot-beta.pages.dev/version.json` | Sign-in page (**not** a line of text) |
 | `https://stockpilot-beta.pages.dev/manifest.webmanifest` | Sign-in page |
-| The newest deployment's own address (`https://<id>.stockpilot-beta.pages.dev`) | Sign-in page |
+| The newest deployment's own address (`https://6a34bb94.stockpilot-beta.pages.dev`) | Sign-in page |
 | The placeholder deployment's address | Sign-in page |
 | `https://main.stockpilot-beta.pages.dev` | Sign-in page |
 | `https://check-456.stockpilot-beta.pages.dev` (doesn't exist) | Sign-in page |

@@ -34,8 +34,8 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
-| A14 | Your **"go"**. Claude reruns the checks on the approved commit, confirms (with you or Cowork, in the browser) the environment, reviewer and secret names, then creates and pushes `beta`; you approve the run in GitHub Actions | Owner → Claude | In progress: "go" for `d91e75b` on 2026-12-25; every check rerun and passed; `beta` pushed at `d91e75b`; run 51729293899 waiting for your approval |
-| A15 | After the deploy: in a private window the main and a preview address still show the sign-in; after signing in, the main address shows StockPilot (not the placeholder) with the **Beta** badge and no AI scanner | Owner | Open |
+| A14 | Your **"go"**. Claude reruns the checks on the approved commit, confirms (with you or Cowork, in the browser) the environment, reviewer and secret names, then creates and pushes `beta`; you approve the run in GitHub Actions | Owner → Claude | Done 2026-12-25: "go" for `d91e75b`; every check rerun and passed; `beta` pushed at `d91e75b`; you approved run 51729293899; deployed (51 files, pre-upload check passed) |
+| A15 | After the deploy: in a private window the main and a preview address still show the sign-in; after signing in, the main address shows StockPilot (not the placeholder) with the **Beta** badge and no AI scanner | Owner | Signed-out part done by Claude 2026-12-25 (every address `302` to the sign-in; the deployed files checked: build `d91e75b`, Beta, no AI). Signed-in part: open (`docs/beta/COWORK_POSTDEPLOY_TEST_HANDOFF.md`) |
 
 ## B. Go / no-go before inviting testers
 
