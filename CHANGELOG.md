@@ -4,7 +4,25 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
-## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; not deployed)
+## [Unreleased] — owner-only AI test, `claude/ai-owner-test` (on top of `claude/beta-rc-3`; not deployed, AI off)
+
+For the owner only. The private beta and production are unchanged and have no AI.
+
+### Added
+- **Owner AI test build** (`npm run build:ai-owner`): an "AI test" badge, AI calls only to its own
+  address, served by its own Worker (`worker/wrangler.owner-test.toml`, AI switched off).
+- **Worker safeguards for a $10 monthly budget:** an allowance per invite code, a per-minute limit
+  across all codes, an emergency pause (`admin.mjs pause` / `resume`), and a usage report by code,
+  purpose and day with warnings. Off unless set.
+- Clear messages in the app when AI is paused, a code's monthly allowance is used, or too many
+  requests arrive at once (that one can be retried).
+- Sonnet 5.6 and Opus 5.6 can be chosen; the owner test uses Sonnet 5.6.
+
+### Fixed
+- A 5.6 model's answer that stops before matching the required format is now reported as an
+  unusable answer instead of being read.
+
+, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; not deployed)
 
 Fixes from Cowork's retest of RC2 and what turned up looking for the same causes. Database version
 (2), backup format and stored records are unchanged.
