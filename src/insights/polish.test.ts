@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { answerQuestion, suggestedQuestions, SUGGESTED_QUESTIONS, type InsightsContext } from './assistant';
-import { slowMovingSection } from './rules';
+import { buildInsights, slowMovingSection } from './rules';
 import { defaultReviewYear } from './yearEnd';
 import { buildDemoData } from '../data/demo';
 import { addItem, recordSale } from '../domain/actions';
@@ -51,6 +51,22 @@ describe('“Sitting the longest” says what it checked', () => {
     expect(s.findings).toHaveLength(0);
     expect(s.summary).not.toMatch(/moved/);
     expect(s.summary).toBe('No in-stock item has gone 60+ days without a sale.');
+  });
+});
+
+describe('“Missing information” fits a collector who doesn’t sell', () => {
+  const data = addItem(emptyData(), { name: 'Charizard card', quantity: 1, unitCost: 40, purchaseDate: '2026-12-20' }, at('2026-12-20')).data;
+  it('asks a non-selling collector for a market value, not an asking price', () => {
+    const gaps = buildInsights(data, { ...defaultSettings(), mode: 'collector', collectorSalesEnabled: false }, TODAY).dataGaps;
+    expect(gaps.join(' ')).not.toMatch(/asking price|projected profit/);
+    expect(gaps).toContain('1 in-stock item has no market value yet. Add one for a fuller picture of what your collection is worth.');
+  });
+  it('still mentions asking prices to anyone who sells', () => {
+    for (const s of [{ mode: 'reseller' as const, collectorSalesEnabled: false }, { mode: 'collector' as const, collectorSalesEnabled: true }]) {
+      const gaps = buildInsights(data, { ...defaultSettings(), ...s }, TODAY).dataGaps;
+      expect(gaps.join(' ')).toMatch(/no asking price, so it isn't included in projected profit/);
+      expect(gaps.join(' ')).not.toMatch(/market value/);
+    }
   });
 });
 

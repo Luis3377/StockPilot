@@ -57,7 +57,7 @@ export interface InsightsReport {
   rate: SellingCostRate;
 }
 
-type RuleSettings = Pick<Settings, 'slowMovingDays' | 'lowMarginPercent' | 'sellingCostPercent' | 'currency'>;
+type RuleSettings = Pick<Settings, 'slowMovingDays' | 'lowMarginPercent' | 'sellingCostPercent' | 'currency'> & Partial<Pick<Settings, 'mode' | 'collectorSalesEnabled'>>;
 
 
 export function lowStockSection(items: Item[]): InsightSection {
@@ -244,11 +244,17 @@ export function categorySection(data: AppData, settings: RuleSettings, range: Da
   };
 }
 
-export function dataGaps(data: AppData): string[] {
+/**
+ * What's missing that limits the insights. Someone who doesn't sell (a collector with sales tracking
+ * off) is asked for market values, not asking prices: they have no projected profit or pricing checks.
+ */
+export function dataGaps(data: AppData, selling = true): string[] {
   const gaps: string[] = [];
   const t = inventoryTotals(data.items);
   if (data.items.length === 0) gaps.push('Add your first items to unlock insights.');
-  if (t.itemsMissingAsking > 0) gaps.push(`${plural(t.itemsMissingAsking, 'in-stock item')} ${t.itemsMissingAsking === 1 ? 'has' : 'have'} no asking price, so ${t.itemsMissingAsking === 1 ? "it isn't" : "they aren't"} included in projected profit or pricing checks.`);
+  if (!selling && t.itemsMissingEstimate > 0)
+    gaps.push(`${plural(t.itemsMissingEstimate, 'in-stock item')} ${t.itemsMissingEstimate === 1 ? 'has' : 'have'} no market value yet. Add one for a fuller picture of what your collection is worth.`);
+  if (selling && t.itemsMissingAsking > 0) gaps.push(`${plural(t.itemsMissingAsking, 'in-stock item')} ${t.itemsMissingAsking === 1 ? 'has' : 'have'} no asking price, so ${t.itemsMissingAsking === 1 ? "it isn't" : "they aren't"} included in projected profit or pricing checks.`);
   const noDate = data.items.filter((i) => i.quantity > 0 && !i.purchaseDate).length;
   if (noDate > 0) gaps.push(`${plural(noDate, 'item')} ${noDate === 1 ? 'has' : 'have'} no purchase date; ${noDate === 1 ? 'its' : 'their'} age is counted from when ${noDate === 1 ? 'it was' : 'they were'} added.`);
   if (data.sales.length > 0 && totalSales(data.sales).totalExpenses === 0) gaps.push('None of your sales include fees or shipping. If you paid any, add them for accurate profit.');
@@ -271,7 +277,7 @@ export function buildInsights(data: AppData, settings: RuleSettings, today: stri
     topRevenue: topRevenueSection(data, settings, salesRange),
     discrepancies: discrepancySection(data, settings, today),
     categories: categorySection(data, settings, salesRange),
-    dataGaps: dataGaps(data),
+    dataGaps: dataGaps(data, settings.mode !== 'collector' || Boolean(settings.collectorSalesEnabled)),
     rate,
   };
 }

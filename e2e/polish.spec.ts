@@ -187,3 +187,13 @@ test('whole-number settings refuse fractions instead of rounding them', async ({
   await expect(page.getByLabel('Slow-moving after')).toHaveValue('60');
   await expect(page.getByLabel('Default low-stock alert for new items')).toHaveValue('5');
 });
+
+test('Insights for a collector who doesn’t sell: nothing about sales or asking prices', async ({ page }) => {
+  await onboard(page, 'Collector');
+  await addItem(page, { name: 'Charizard card', quantity: 1, cost: '40' });
+  await nav(page, 'Smart Insights');
+  const main = page.getByRole('main');
+  await expect(main).toContainText('1 in-stock item has no market value yet.');
+  await expect(main).not.toContainText(/asking price|without a sale|Sitting the longest|sales records/);
+  await expect(main.getByText('Running low')).toBeVisible();
+});
