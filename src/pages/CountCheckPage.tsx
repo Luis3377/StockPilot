@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCheck, ClipboardCheck, Download, Minus, Plus, Search, X } from 'lucide-react';
 import { compareCount, completeCount, discardCount, itemsInScope, keepCount, setCount, startCount, type CountDecision } from '../domain/actions';
 import { knownCategories, knownLocations } from '../domain/calc';
-import { formatDateTime } from '../domain/dates';
+import { formatDateTime, localDate } from '../domain/dates';
 import type { CountLine, CountRecord, CountScope, Item } from '../domain/types';
 import { store, useAppState } from '../data/store';
 import { adjustmentsCsv, discrepancyCsv } from '../csv/exports';
@@ -130,7 +130,7 @@ function StartCount() {
                       <Button size="sm" variant="ghost" onClick={() => setViewing(c)}>
                         View
                       </Button>
-                      <Button size="sm" variant="ghost" icon={<Download className="size-3.5" />} onClick={() => downloadText(`${prefix}count-${c.completedAt.slice(0, 10)}.csv`, discrepancyCsv(c.lines, c.completedAt.slice(0, 10)))}>
+                      <Button size="sm" variant="ghost" icon={<Download className="size-3.5" />} onClick={() => downloadText(`${prefix}count-${localDate(c.completedAt)}.csv`, discrepancyCsv(c.lines, localDate(c.completedAt)))}>
                         CSV
                       </Button>
                     </div>

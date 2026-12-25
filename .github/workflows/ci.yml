@@ -20,6 +20,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # The same tests in time zones where the local and UTC dates differ in the evening or morning (SP-019).
+      - run: npm run test:tz
       - run: npm run build
       # Real builds with a made-up AI address: every beta build must refuse it (SP-016).
       - name: Beta build refuses paid AI

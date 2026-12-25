@@ -7,7 +7,7 @@ import { ArrowLeft, CheckCircle2, FileText, History, Landmark, Link2, Receipt, U
 import { explainPayout, reviewTarget, suggestItemForTransaction, TIMING_KINDS, type Finding, type PayoutRecon, type RowRecon } from '../../domain/reconcile';
 import { addReview, confirmMatch, removeMatch, undoReview } from '../../domain/reconcileActions';
 import { MARKETPLACE_LABELS } from '../../marketplace/reports';
-import { formatDate, formatDateTime } from '../../domain/dates';
+import { formatDate, formatDateTime, localDate } from '../../domain/dates';
 import { plural } from '../../domain/format';
 import { fromCents, toCents } from '../../domain/money';
 import type { ReconciliationReview } from '../../domain/types';
@@ -139,7 +139,7 @@ export function PayoutDetailPage() {
             )}
             {p.acceptedDifference && (
               <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
-                You accepted this difference on {formatDate(p.acceptedDifference.createdAt.slice(0, 10))}: “{p.acceptedDifference.reason}”
+                You accepted this difference on {formatDate(localDate(p.acceptedDifference.createdAt))}: “{p.acceptedDifference.reason}”
                 <Button size="sm" variant="ghost" icon={<Undo2 className="size-3.5" />} onClick={() => undo(p.acceptedDifference!)}>
                   Withdraw
                 </Button>

@@ -19,7 +19,7 @@ import {
   type BidCalcResult,
 } from '../domain/bids';
 import { knownCategories } from '../domain/calc';
-import { formatDate, formatDateTime } from '../domain/dates';
+import { formatDate, formatDateTime, localDate } from '../domain/dates';
 import { isDomainError } from '../domain/errors';
 import type { BidAdjustment, BidPlan, BidPlanStatus, BidScenarioInputs } from '../domain/types';
 import { store, useAppState } from '../data/store';
@@ -175,7 +175,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
           </span>
         }
         title={<span className="break-words">{plan ? plan.name : 'Max bid calculator'}</span>}
-        description={plan ? `${KIND_LABELS[plan.kind]} · updated ${formatDate(plan.updatedAt.slice(0, 10))}` : 'Work out the most to pay for a lot, before you buy it.'}
+        description={plan ? `${KIND_LABELS[plan.kind]} · updated ${formatDate(localDate(plan.updatedAt))}` : 'Work out the most to pay for a lot, before you buy it.'}
         actions={
           <>
             {!locked && (
@@ -271,7 +271,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
             heading={plan?.status === 'purchased' ? 'Original estimate' : 'Maximum bid estimate'}
             note={
               plan?.status === 'purchased' && plan.snapshot ? (
-                <p className="mt-1 text-xs text-muted">As calculated when the purchase was recorded ({formatDate(plan.snapshot.takenAt.slice(0, 10))}).</p>
+                <p className="mt-1 text-xs text-muted">As calculated when the purchase was recorded ({formatDate(localDate(plan.snapshot.takenAt))}).</p>
               ) : undefined
             }
           />

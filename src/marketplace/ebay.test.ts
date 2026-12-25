@@ -192,7 +192,7 @@ describe('importing', () => {
     const again = previewImport(FEB.replace(/\r\n/g, '\n'), 'feb (1).csv', first);
     expect(again.duplicateOf?.fileName).toBe('feb.csv');
     expect(again.unchangedTxns).toBe(10);
-    expect(() => applyImport(first, again)).toThrow(/already imported on 2026-10-28/);
+    expect(() => applyImport(first, again)).toThrow(/already imported on Oct 28, 2026/);
     expect(fingerprint(FEB)).toBe(fingerprint(`﻿${FEB.replace(/\r\n/g, '\n')}`));
   });
 

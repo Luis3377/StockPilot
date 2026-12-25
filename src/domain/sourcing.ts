@@ -26,6 +26,7 @@ import { DomainError, FieldErrors } from './errors';
 import { newId } from './ids';
 import { nowParts, optionalDate, optionalMoney, optionalText, requireText, type Clock } from './actions';
 import { lotForItem } from './lots';
+import { localDate } from './dates';
 
 export const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
   thrift: 'Thrift store',
@@ -498,7 +499,7 @@ export function stopTimer(data: AppData, clock?: Clock): { data: AppData; entry:
   // Links that disappeared while it ran (a deleted lot…) are dropped rather than failing.
   const links = t.links.filter((l) => linkExists(data, l));
   const cleared = withSourcing(data, { timer: null });
-  const r = addTimeEntry(cleared, { date: t.startedAt.slice(0, 10), minutes, activity: t.activity, note: t.note, links, split: 'equal' }, clock);
+  const r = addTimeEntry(cleared, { date: localDate(t.startedAt), minutes, activity: t.activity, note: t.note, links, split: 'equal' }, clock);
   return r;
 }
 

@@ -7,7 +7,7 @@ import { AlertTriangle, ArrowLeft, Calculator, ChevronDown, Info, Lock, LockOpen
 import { lotPerformance, stageText, type LotPerformance, type PerfRow } from '../../insights/performance';
 import { KIND_LABELS, SCENARIO_KEYS, SCENARIO_LABELS } from '../../domain/bids';
 import { closeLot, reopenLot } from '../../domain/lots';
-import { formatDate } from '../../domain/dates';
+import { formatDate, localDate } from '../../domain/dates';
 import { computeSale } from '../../domain/calc';
 import { fromCents, toCents } from '../../domain/money';
 import { plural } from '../../domain/format';
@@ -93,7 +93,7 @@ export function LotPerformancePage() {
             <Link to={`/inventory/bids/${plan.id}`} className="font-medium text-accent-text hover:underline">
               “{plan.name}”
             </Link>{' '}
-            ({KIND_LABELS[plan.kind].toLowerCase()}){plan.snapshot ? `, estimate frozen ${formatDate(plan.snapshot.takenAt.slice(0, 10))}` : ''}.
+            ({KIND_LABELS[plan.kind].toLowerCase()}){plan.snapshot ? `, estimate frozen ${formatDate(localDate(plan.snapshot.takenAt))}` : ''}.
           </p>
           <ScenarioChoice value={scenario} onChange={setScenario} />
         </div>
@@ -347,7 +347,7 @@ function SourcesCard({ perf }: { perf: LotPerformance }) {
                   {w.itemName}
                 </Link>{' '}
                 <span className="text-ink-2">
-                  {Math.abs(w.difference)} written off · {formatDate(w.date.slice(0, 10))} · {w.reason}
+                  {Math.abs(w.difference)} written off · {formatDate(localDate(w.date))} · {w.reason}
                 </span>
               </span>
               <span className="tabular text-ink-2">{money(Math.abs(w.valueDifference))} at cost</span>
@@ -373,7 +373,7 @@ function OriginalCard({ perf }: { perf: LotPerformance }) {
             <Calculator className="size-4 text-accent" aria-hidden /> What you believed
           </span>
         }
-        description={`Your estimate when you recorded the purchase (${formatDate(snap.takenAt.slice(0, 10))}). Kept unchanged.`}
+        description={`Your estimate when you recorded the purchase (${formatDate(localDate(snap.takenAt))}). Kept unchanged.`}
       />
       <dl className="mt-2 space-y-1 text-sm">
         {[

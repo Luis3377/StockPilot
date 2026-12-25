@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, FileUp, Info } from 'lucide-react';
 import { applyImport, importableCount, previewImport, REPORT_ADAPTERS, type ImportPreview } from '../../marketplace/reports';
-import { formatDate } from '../../domain/dates';
+import { formatDate, localDate } from '../../domain/dates';
 import { plural } from '../../domain/format';
 import { fromCents, toCents } from '../../domain/money';
 import { isDomainError } from '../../domain/errors';
@@ -171,7 +171,7 @@ export function PayoutImportDialog({ open, onClose }: { open: boolean; onClose: 
         {preview?.duplicateOf && (
           <p className="flex items-start gap-2 rounded-xl bg-warn-soft p-3 text-sm text-warn-text" role="status" data-testid="payout-import-duplicate">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            This file was already imported on {formatDate(preview.duplicateOf.importedAt.slice(0, 10))} (“{preview.duplicateOf.fileName}”). Nothing new to import.
+            This file was already imported on {formatDate(localDate(preview.duplicateOf.importedAt))} (“{preview.duplicateOf.fileName}”). Nothing new to import.
           </p>
         )}
 

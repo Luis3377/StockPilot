@@ -15,6 +15,20 @@ export function todayISO(now: Date = new Date()): string {
   return toISODate(now);
 }
 
+/**
+ * The local calendar date (YYYY-MM-DD) of a stored timestamp, as a calendar on this device shows it.
+ * A calendar date is returned as it is.
+ *
+ * Never cut a date out of a timestamp with `.slice(0, 10)`: timestamps are stored in UTC, so that
+ * gives tomorrow's date every evening in the Americas and yesterday's every morning in Asia and the
+ * Pacific (SP-019, SP-020). `src/domain/noUtcDates.test.ts` fails if that pattern comes back.
+ */
+export function localDate(value: string): string {
+  if (ISO_DATE.test(value)) return value;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value.slice(0, 10) : toISODate(d);
+}
+
 export function isValidISODate(value: string): boolean {
   const m = ISO_DATE.exec(value);
   if (!m) return false;

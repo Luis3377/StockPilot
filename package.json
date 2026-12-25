@@ -13,6 +13,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:tz": "TZ=America/Chicago vitest run && TZ=America/Los_Angeles vitest run && TZ=Asia/Tokyo vitest run",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run test && npm run build",
     "test:worker": "npm --prefix worker test"

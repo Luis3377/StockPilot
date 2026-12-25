@@ -9,7 +9,7 @@
 // may only put these results into words (see src/ai/explainSchema.ts).
 
 import { computeSale, daysWithoutSale, itemCostValue, itemAskingValue, itemEstimatedValue, salesByItem, sellingCostRate, totalSales, type GroupTotals } from '../domain/calc';
-import { formatDate, type DateRange } from '../domain/dates';
+import { formatDate, type DateRange, localDate } from '../domain/dates';
 import { formatMoney, formatPercent, fromCents, roundMoney, toCents } from '../domain/money';
 import { lotForItem, lotSummary, lotTotal } from '../domain/lots';
 import { FAILED_STATUS, PENDING_STATUS, reconcile, type PayoutRecon, type ReconciliationReport } from '../domain/reconcile';
@@ -590,7 +590,7 @@ export function lossReviewCalculation(ctx: CalcContext): Calculation {
       kind: 'item',
       id: `${a.id}:adj`,
       label: a.itemName,
-      detail: `${formatDate(a.date.slice(0, 10))}: ${Math.abs(a.difference)} unit${Math.abs(a.difference) === 1 ? '' : 's'} removed${a.reason ? ` (“${a.reason}”)` : ''}`,
+      detail: `${formatDate(localDate(a.date))}: ${Math.abs(a.difference)} unit${Math.abs(a.difference) === 1 ? '' : 's'} removed${a.reason ? ` (“${a.reason}”)` : ''}`,
       links: item ? itemLinks(ctx, item) : [{ label: 'Count Check', href: '/count' }],
       parts: { writtenOff: -a.valueDifference },
     });

@@ -8,7 +8,7 @@
 
 import type { AppData, ReportSnapshot, Sale, Settings } from '../domain/types';
 import { computeSale, daysWithoutSale, itemCostValue, totalSales } from '../domain/calc';
-import { formatDate, formatDateTime } from '../domain/dates';
+import { formatDate, formatDateTime, localDate } from '../domain/dates';
 import { formatMoney, formatPercent, fromCents, toCents } from '../domain/money';
 import { plural } from '../domain/format';
 import { sourcingReport } from './sourcing';
@@ -219,7 +219,7 @@ export function controllerReport(data: AppData, settings: Settings, month: strin
   if (recon.openPayouts.length) followUps.push(line(`Resolve ${plural(recon.openPayouts.length, 'unreconciled payout')}.`, 'plain', [{ label: 'Payouts', href: '/sales/payouts' }]));
   if (recon.status === 'not_performed') followUps.push(line(`Import ${L}’s marketplace reports to reconcile payouts.`, 'plain', [{ label: 'Payouts', href: '/sales/payouts' }]));
   if (rf.status === 'difference') followUps.push(line(`Investigate the unexplained inventory difference of ${money(rf.difference!)}, for example with a Count Check.`, 'plain', [{ label: 'Count Check', href: '/count' }]));
-  if (!data.countHistory.some((ch) => ch.completedAt.slice(0, 7) === month)) followUps.push(line('Consider a Count Check to confirm quantities on hand.', 'plain', [{ label: 'Count Check', href: '/count' }]));
+  if (!data.countHistory.some((ch) => localDate(ch.completedAt).slice(0, 7) === month)) followUps.push(line('Consider a Count Check to confirm quantities on hand.', 'plain', [{ label: 'Count Check', href: '/count' }]));
 
   // --- Limitations ----------------------------------------------------------------------
   if (rf.status === 'not_available' || rf.status === 'partial') limitations.push(line(`Inventory: ${rf.statusText}.`, 'limitation'));

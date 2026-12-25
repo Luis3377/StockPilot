@@ -16,7 +16,7 @@ import {
   type GroupTotals,
   type SellingCostRate,
 } from '../domain/calc';
-import { addDays, periodRange, todayISO, type DateRange } from '../domain/dates';
+import { addDays, periodRange, todayISO, type DateRange, localDate } from '../domain/dates';
 import { formatMoney, formatPercent } from '../domain/money';
 import type { Adjustment, AppData, CountRecord, Item, Settings } from '../domain/types';
 import { plural, pluralWord } from '../domain/format';
@@ -200,7 +200,7 @@ export function topRevenueSection(data: AppData, settings: RuleSettings, range: 
 export function discrepancySection(data: AppData, settings: RuleSettings, today: string): InsightsReport['discrepancies'] {
   const since = addDays(today, -90);
   const recent = data.adjustments
-    .filter((a) => (a.source === 'count_check' || a.source === 'manual') && a.difference !== 0 && a.date.slice(0, 10) >= since)
+    .filter((a) => (a.source === 'count_check' || a.source === 'manual') && a.difference !== 0 && localDate(a.date) >= since)
     .sort((a, b) => b.date.localeCompare(a.date));
   const lost = recent.filter((a) => a.difference < 0).reduce((s, a) => s + a.valueDifference, 0);
   const latest: CountRecord | undefined = data.countHistory[data.countHistory.length - 1];

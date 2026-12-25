@@ -4,6 +4,7 @@
 
 import type { AppData, DatasetId, Settings } from '../domain/types';
 import { countRecords } from '../data/backup';
+import { localDate } from '../domain/dates';
 
 export interface Problem {
   at: string;
@@ -76,12 +77,12 @@ const offset = (minutes: number) => {
 
 export function buildDiagnostics(d: DiagnosticsInput): string {
   const s = d.settings;
-  const backup = s.lastBackupAt ? s.lastBackupAt.slice(0, 10) : 'never';
+  const backup = s.lastBackupAt ? localDate(s.lastBackupAt) : 'never';
   const lessonsDone = Object.keys(s.tutorial?.completed ?? {}).length;
   const lessonsSkipped = s.tutorial?.skipped?.length ?? 0;
   const lines = [
     'StockPilot diagnostics (no record contents: names, notes, prices and amounts are never included)',
-    `App: version ${d.version}, build ${d.build}${d.builtAt ? ` (${d.builtAt.slice(0, 10)})` : ''}, ${d.channel}`,
+    `App: version ${d.version}, build ${d.build}${d.builtAt ? ` (${localDate(d.builtAt)})` : ''}, ${d.channel}`,
     `AI scanner: ${d.scanner ? 'on' : 'off'}`,
     `Mode: ${s.mode}${s.mode === 'collector' ? `, sales tracking ${s.collectorSalesEnabled ? 'on' : 'off'}` : ''} · theme: ${s.theme} · currency: ${s.currency}`,
     `Open records: ${d.dataset} · storage: ${d.storageKind} · browser protection: ${d.persistGranted === null ? 'unknown' : d.persistGranted ? 'granted' : 'not granted'}`,

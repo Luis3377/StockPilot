@@ -14,7 +14,7 @@
 
 import type { AppData, BidLotKind, Item, Lot, Sale, Settings, SourceType, SourcingSession, TimeEntry, TimeLink } from '../domain/types';
 import { computeSale, itemCostValue, totalSales, type SalesTotals } from '../domain/calc';
-import { daysBetween, inRange, todayISO, type DateRange } from '../domain/dates';
+import { daysBetween, inRange, todayISO, type DateRange, localDate } from '../domain/dates';
 import { lotForItem, lotSummary, lotTotal } from '../domain/lots';
 import { fromCents, toCents } from '../domain/money';
 import { bidPlanForLot } from '../domain/bids';
@@ -90,9 +90,9 @@ export function saleSource(data: AppData, sale: Sale): SourceRef {
 /** The date an item (or its lot) was bought: purchase date, else when it was added. */
 function acquiredOn(data: AppData, itemId: string): string | null {
   const lot = lotForItem(data, itemId);
-  if (lot) return lot.lot.purchaseDate ?? lot.lot.createdAt.slice(0, 10);
+  if (lot) return lot.lot.purchaseDate ?? localDate(lot.lot.createdAt);
   const item = data.items.find((i) => i.id === itemId);
-  return item ? (item.purchaseDate ?? item.createdAt.slice(0, 10)) : null;
+  return item ? (item.purchaseDate ?? localDate(item.createdAt)) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -122,7 +122,7 @@ function purchases(data: AppData): Purchase[] {
       id: lot.id,
       name: lot.name,
       ref: lotSource(data, lot),
-      date: lot.purchaseDate ?? lot.createdAt.slice(0, 10),
+      date: lot.purchaseDate ?? localDate(lot.createdAt),
       cost: fromCents(toCents(lotTotal(lot)) + toCents(s.addedLater)),
       units: s.unitsBought + restocked,
       itemIds: [...ids],
@@ -141,7 +141,7 @@ function purchases(data: AppData): Purchase[] {
       id: item.id,
       name: item.name,
       ref: itemSource(data, item),
-      date: item.purchaseDate ?? item.createdAt.slice(0, 10),
+      date: item.purchaseDate ?? localDate(item.createdAt),
       cost: fromCents(Math.max(0, cost)),
       units: item.quantity + t.unitsSold - other.reduce((n, a) => n + a.difference, 0),
       itemIds: [item.id],
