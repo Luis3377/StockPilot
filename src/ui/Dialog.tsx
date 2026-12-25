@@ -45,6 +45,20 @@ export function DialogCancel({ children = 'Cancel', variant, onClick, ...rest }:
 
 const widths = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' };
 
+/** What a person can change in a form: typed fields, lists, ticks and switch choices. */
+const FIELD = 'input:not([type="hidden"]), select, textarea, [role="radio"], [role="checkbox"], [role="switch"], [aria-pressed]';
+
+function fieldValue(el: Element): string {
+  if (el instanceof HTMLInputElement) return el.type === 'checkbox' || el.type === 'radio' ? String(el.checked) : el.type === 'file' ? String(el.files?.length ?? 0) : el.value;
+  if (el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) return el.value;
+  return el.getAttribute('aria-checked') ?? el.getAttribute('aria-pressed') ?? '';
+}
+
+function fieldValues(root: Element | null | undefined): Map<Element, string> {
+  return new Map([...(root?.querySelectorAll(FIELD) ?? [])].map((el) => [el, fieldValue(el)]));
+}
+
+
 /** Accessible modal: a centered dialog on larger screens, a bottom sheet on phones. */
 export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, testId }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -55,6 +69,14 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
   onCloseRef.current = onClose;
   // Typed or changed since it opened (input and change events from any field in the panel).
   const dirtyRef = useRef(false);
+  // Each changed field's value from before it was first changed (taken when it got focus, or just
+  // before a click in the form changed it: a + button, a switch), so a form put back as it was closes
+  // without asking (RC2 retest: typing and then deleting it all still asked).
+  const initialRef = useRef(new Map<Element, string>());
+  const touchedRef = useRef(new Set<Element>());
+  const unknownChangeRef = useRef(false);
+  const stillChanged = () =>
+    unknownChangeRef.current || [...touchedRef.current].some((el) => !el.isConnected || fieldValue(el) !== initialRef.current.get(el));
   const [asking, setAsking] = useState(false);
   const askingRef = useRef(false);
   askingRef.current = asking;
@@ -62,7 +84,7 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
   const keepRef = useRef<HTMLButtonElement>(null);
 
   const requestClose = useCallback(() => {
-    if (confirmDiscard && dirtyRef.current) {
+    if (confirmDiscard && dirtyRef.current && stillChanged()) {
       resumeFocusRef.current = document.activeElement as HTMLElement | null;
       setAsking(true);
     } else onCloseRef.current();
@@ -83,9 +105,15 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
   // inert when it next opens and takes focus).
   useEffect(() => {
     if (!open) return;
-    dirtyRef.current = false;
-    return () => {
+    const reset = () => {
       dirtyRef.current = false;
+      initialRef.current = new Map();
+      touchedRef.current = new Set();
+      unknownChangeRef.current = false;
+    };
+    reset();
+    return () => {
+      reset();
       setAsking(false);
     };
   }, [open]);
@@ -94,8 +122,32 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
     if (asking) keepRef.current?.focus();
   }, [asking]);
 
-  const markDirty = () => {
+  const markDirty = (e: { target: EventTarget | null }) => {
     dirtyRef.current = true;
+    const el = e.target;
+    if (!(el instanceof Element) || !el.matches(FIELD)) return;
+    touchedRef.current.add(el);
+    // Changed without having had focus first (a file picked, a value set by a script): can't tell.
+    if (!initialRef.current.has(el)) unknownChangeRef.current = true;
+  };
+  const noteFocus = (e: { target: EventTarget | null }) => {
+    const el = e.target;
+    if (el instanceof Element && el.matches(FIELD) && !initialRef.current.has(el)) initialRef.current.set(el, fieldValue(el));
+  };
+  // A click in the form (not its footer buttons) that changes a field: a quantity's − / +, a switch.
+  const noteClickChanges = (e: { target: EventTarget | null }) => {
+    if (!(e.target instanceof Element) || e.target.closest('[data-dialog-footer]')) return;
+    const body = panelRef.current?.querySelector('[data-dialog-body]');
+    const before = fieldValues(body);
+    requestAnimationFrame(() => {
+      for (const [el, value] of fieldValues(body)) {
+        const was = before.get(el);
+        if (was === undefined || was === value) continue;
+        if (!initialRef.current.has(el)) initialRef.current.set(el, was);
+        touchedRef.current.add(el);
+        dirtyRef.current = true;
+      }
+    });
   };
 
   // A save button (in the footer, or a form's submit) that leaves the dialog open with problems
@@ -182,7 +234,11 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
         data-testid={testId}
         onInputCapture={markDirty}
         onChangeCapture={markDirty}
-        onClickCapture={revealAfterSave}
+        onFocusCapture={noteFocus}
+        onClickCapture={(e) => {
+          noteClickChanges(e);
+          revealAfterSave(e);
+        }}
         onSubmitCapture={revealAfterSave}
         className={cn(
           'animate-sheet-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop outline-none sm:max-h-[86vh] sm:rounded-3xl',
