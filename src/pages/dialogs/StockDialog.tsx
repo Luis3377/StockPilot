@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type FormEvent } from 'react';
 import { adjustQuantity, restockItem } from '../../domain/actions';
 import { isDomainError } from '../../domain/errors';
-import { fromCents, multiplyMoney, parseMoneyInput, toCents } from '../../domain/money';
+import { fromCents, moneyInputError, multiplyMoney, parseMoneyInput, toCents } from '../../domain/money';
 import { store, useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
 import { Dialog } from '../../ui/Dialog';
@@ -57,7 +57,7 @@ export function StockDialog({ open, itemId, mode, onClose }: Props) {
     try {
       if (mode === 'restock') {
         if (c !== null && Number.isNaN(c)) {
-          setErrors({ restockCost: 'Enter an amount like 12.50' });
+          setErrors({ restockCost: moneyInputError(cost) ?? 'Enter an amount like 12.50' });
           return;
         }
         store.commit((d) => restockItem(d, item.id, qty.trim() === '' ? Number.NaN : n, c));

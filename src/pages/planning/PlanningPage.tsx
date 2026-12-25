@@ -8,9 +8,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Archive, ArrowLeft, Bell, CheckCircle2, Info, Pencil, Plus } from 'lucide-react';
 import type { Obligation, ObligationCategory, ReserveCategory, ReserveKind } from '../../domain/types';
 import { addCategory, addEntry, addObligation, archiveCategory, cancelObligation, OBLIGATION_LABELS, RESERVE_KIND_LABELS, setOccurrenceDone, setTaxPercent, updateCategory, updateObligation, voidEntry } from '../../domain/planning';
-import { isDomainError } from '../../domain/errors';
+import { DomainError, isDomainError } from '../../domain/errors';
 import { formatDate, formatDateTime, todayISO } from '../../domain/dates';
-import { toCents } from '../../domain/money';
+import { moneyInputError, parseMoneyInput, toCents } from '../../domain/money';
 import { plural } from '../../domain/format';
 import { obligationOccurrences, PERIOD_TYPE_LABELS, percentText, periodOptions, planningPeriod, planningSummary, PLANNING_DISCLAIMER, scenarioRows, type PeriodType, type PlanningSummary } from '../../insights/planning';
 import { store, useAppState } from '../../data/store';
@@ -30,6 +30,14 @@ import { HelpTip } from '../../learn/HelpTip';
 const clk = () => ({ now: new Date(), currency: store.getState().settings.currency });
 
 const TAG: Record<'recorded' | 'estimated' | 'entered', [string, Tone]> = { recorded: ['Recorded', 'good'], estimated: ['Estimated', 'accent'], entered: ['User-entered', 'neutral'] };
+
+
+/** A typed amount, parsed like every other money field; an unclear one is refused with the reason (SP-018). */
+function typedAmount(text: string, field: string): number | null {
+  const v = parseMoneyInput(text);
+  if (v !== null && Number.isNaN(v)) throw new DomainError(moneyInputError(text) ?? 'Enter an amount like 12.50', field);
+  return v;
+}
 
 export function PlanningPage() {
   const data = useAppState((s) => s.data);
@@ -395,7 +403,7 @@ function CategoryDialog({ category, onClose }: { category: ReserveCategory | nul
   const [goal, setGoal] = useState(category?.goal == null ? '' : String(category.goal));
   const save = () => {
     try {
-      const input = { name, kind, mode, percent: percent.trim() === '' ? null : Number(percent), goal: goal.trim() === '' ? null : Number(goal) };
+      const input = { name, kind, mode, percent: percent.trim() === '' ? null : Number(percent), goal: typedAmount(goal, 'goal') };
       store.update((d) => (category ? updateCategory(d, category.id, input, clk()) : addCategory(d, input, clk()).data));
       toast.success(category ? 'Reserve saved.' : `Added “${name.trim()}”.`);
       onClose();
@@ -442,7 +450,7 @@ function EntryDialog({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState('');
   const save = (allowDuplicate = false) => {
     try {
-      store.update((d) => addEntry(d, { categoryId, date, kind, amount: amount.trim() === '' ? null : Number(amount), note }, { allowDuplicate }, clk()).data);
+      store.update((d) => addEntry(d, { categoryId, date, kind, amount: typedAmount(amount, 'amount'), note }, { allowDuplicate }, clk()).data);
       toast.success('Recorded. Profit isn’t changed: this is an allocation of your money.');
       onClose();
     } catch (e) {
@@ -515,7 +523,7 @@ function ObligationDialog({ obligation, onClose }: { obligation: Obligation | nu
   const [reserve, setReserve] = useState(obligation?.reserveCategoryId ?? '');
   const save = () => {
     try {
-      const input = { description, category, dueDate, amount: amount.trim() === '' ? null : Number(amount), recurrence, endDate: endDate || null, reserveCategoryId: reserve || null };
+      const input = { description, category, dueDate, amount: typedAmount(amount, 'amount'), recurrence, endDate: endDate || null, reserveCategoryId: reserve || null };
       store.update((d) => (obligation ? updateObligation(d, obligation.id, input, clk()) : addObligation(d, input, clk()).data));
       toast.success('Planned. No expense was recorded.');
       onClose();

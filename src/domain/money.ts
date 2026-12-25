@@ -106,16 +106,63 @@ export function formatNumber(value: number): string {
   return new Intl.NumberFormat().format(value);
 }
 
+/** A plain amount: digits with an optional decimal point ("12", "12.5", "12.", ".99"). */
+const PLAIN_AMOUNT = /^(?:\d+\.?\d*|\.\d+)$/;
+/** A US-style grouped amount: commas every three digits, then an optional decimal part ("1,234.50"). */
+const GROUPED_AMOUNT = /^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/;
+const CURRENCY_SYMBOLS = '$€£¥';
+
 /**
- * Parses user-typed money ("$1,234.50", " 12 ") into a number.
- * Returns null for blank input and NaN for unparseable input.
+ * Parses user-typed money ("$1,234.50", " 12 ", "(3.50)", "-$3.50") into a number.
+ * Returns null for blank input and NaN for anything unclear.
+ *
+ * A comma is accepted only as a thousands separator in valid US grouping ("1,250", "1,234.50").
+ * Anything else with a comma ("12,50", "1.234,56", "1,23") is refused rather than guessed: the
+ * old parser dropped every comma, which turned "12,50" into 1,250.00 (SP-018). Spaces between
+ * digits, exponents and repeated signs are refused too.
  */
 export function parseMoneyInput(raw: string): number | null {
   const trimmed = raw.trim();
   if (trimmed === '') return null;
-  const negative = /^\(.*\)$/.test(trimmed) || trimmed.startsWith('-');
-  const cleaned = trimmed.replace(/[()\s$€£¥,]/g, '').replace(/^-/, '');
-  if (!/^\d*\.?\d+$|^\d+\.$/.test(cleaned)) return Number.NaN;
-  const value = Number(cleaned);
-  return negative ? -value : value;
+  let rest = trimmed;
+  let negative = false;
+  const parens = /^\((.*)\)$/.exec(rest);
+  if (parens) {
+    negative = true;
+    rest = parens[1].trim();
+  }
+  // At most one minus sign and one currency symbol before the number, in either order ("-$3", "$-3").
+  let minus = 0;
+  let symbols = 0;
+  for (;;) {
+    const ch = rest.charAt(0);
+    if (ch === '-') minus += 1;
+    else if (ch !== '' && CURRENCY_SYMBOLS.includes(ch)) symbols += 1;
+    else break;
+    rest = rest.slice(1).trimStart();
+  }
+  // Or one currency symbol after it ("12.50 €").
+  const last = rest.charAt(rest.length - 1);
+  if (symbols === 0 && last !== '' && CURRENCY_SYMBOLS.includes(last)) {
+    symbols = 1;
+    rest = rest.slice(0, -1).trimEnd();
+  }
+  if (minus > 1 || symbols > 1 || (parens && minus > 0)) return Number.NaN;
+  if (!PLAIN_AMOUNT.test(rest) && !GROUPED_AMOUNT.test(rest)) return Number.NaN;
+  const value = Number(rest.replace(/,/g, ''));
+  if (!Number.isFinite(value)) return Number.NaN;
+  return (negative || minus === 1) && value !== 0 ? -value : value;
+}
+
+/** Shown when an amount has a comma that isn't a thousands separator (SP-018). */
+export const MONEY_COMMA_HELP = 'Use a period for cents, like 12.50. A comma can only separate thousands, like 1,250.00.';
+
+/**
+ * Why a typed amount can't be used, in plain words, or null if it's blank or fine.
+ * Forms and imports show this instead of guessing what an unclear amount meant.
+ */
+export function moneyInputError(raw: string): string | null {
+  const v = parseMoneyInput(raw);
+  if (v === null || !Number.isNaN(v)) return null;
+  return raw.includes(',') ? MONEY_COMMA_HELP : 'Enter an amount like 12.50';
 }

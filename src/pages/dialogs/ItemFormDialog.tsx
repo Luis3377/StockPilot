@@ -5,7 +5,7 @@ import { lotForItem } from '../../domain/lots';
 import { isDomainError } from '../../domain/errors';
 import { checkPrice, knownCategories, knownLocations } from '../../domain/calc';
 import { todayISO } from '../../domain/dates';
-import { formatPercent, multiplyMoney, parseMoneyInput } from '../../domain/money';
+import { formatPercent, moneyInputError, multiplyMoney, parseMoneyInput } from '../../domain/money';
 import type { Item } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
 import { CONDITION_SUGGESTIONS, salesEnabled } from '../../lib/modes';
@@ -221,7 +221,7 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
     const fieldErrors: Partial<Record<keyof FormState, string>> = {};
     const money = (key: 'unitCost' | 'askingPrice' | 'estimatedValue') => {
       const v = parseMoneyInput(form[key]);
-      if (v !== null && Number.isNaN(v)) fieldErrors[key] = 'Enter an amount like 12.50';
+      if (v !== null && Number.isNaN(v)) fieldErrors[key] = moneyInputError(form[key]) ?? 'Enter an amount like 12.50';
       return v === null || Number.isNaN(v) ? null : v;
     };
     const wholeOrNull = (key: 'quantity' | 'lowStockThreshold') => {

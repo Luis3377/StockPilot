@@ -4,7 +4,7 @@ import { recordSale, saleBeforePurchase, saleInputErrors, saleUnitCost, setItemP
 import { computeSale, convertSalePrice, knownPlatforms, uniqueSorted } from '../../domain/calc';
 import { isDomainError } from '../../domain/errors';
 import { formatDate, todayISO } from '../../domain/dates';
-import { formatPercent, multiplyMoney, parseMoneyInput, roundMoney } from '../../domain/money';
+import { formatPercent, moneyInputError, multiplyMoney, parseMoneyInput, roundMoney } from '../../domain/money';
 import type { PriceMode, Sale } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
 import { PLATFORM_SUGGESTIONS } from '../../lib/modes';
@@ -194,7 +194,7 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
         if (required) fieldErrors[key] = 'Enter the sale price';
         return required ? null : 0;
       }
-      if (Number.isNaN(v)) fieldErrors[key] = 'Enter an amount like 12.50';
+      if (Number.isNaN(v)) fieldErrors[key] = moneyInputError(form[key]) ?? 'Enter an amount like 12.50';
       return Number.isNaN(v) ? null : v;
     };
     const salePrice = moneyOrNull('salePrice', true);

@@ -1,7 +1,7 @@
 import { addItem, updateItem, type ItemInput } from '../domain/actions';
 import { isDomainError } from '../domain/errors';
 import { parseFlexibleDate } from '../domain/dates';
-import { parseMoneyInput } from '../domain/money';
+import { moneyInputError, parseMoneyInput } from '../domain/money';
 import type { AppData, Item } from '../domain/types';
 import { parseCsv, toCsv } from './csv';
 
@@ -124,7 +124,7 @@ function parseMoney(raw: string, label: string, errors: string[], required: bool
     if (required) errors.push(`${label} is required.`);
     return null;
   }
-  if (Number.isNaN(v)) errors.push(`${label} "${raw.trim()}" isn't a valid amount.`);
+  if (Number.isNaN(v)) errors.push(`${label} "${raw.trim()}" isn't a clear amount. ${moneyInputError(raw) ?? ''}`.trim());
   else if (v < 0) errors.push(`${label} can't be negative.`);
   else return v;
   return null;
