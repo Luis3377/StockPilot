@@ -108,7 +108,8 @@ export function slowMovingSection(data: AppData, settings: RuleSettings, today: 
     insufficient: inStock.length === 0 ? 'Nothing is in stock right now.' : null,
     summary: findings.length
       ? `${plural(findings.length, 'item')} ${pluralWord(findings.length, 'hasn’t', 'haven’t')} sold in ${settings.slowMovingDays}+ days, holding ${formatMoney(tiedUp, settings.currency)} at cost.`
-      : `Everything in stock has moved within the last ${plural(settings.slowMovingDays, 'day')}.`,
+      : // Counted from the purchase date or last sale: an item just added hasn't "moved" (QA).
+        `No in-stock item has gone ${settings.slowMovingDays}+ days without a sale.`,
   };
 }
 

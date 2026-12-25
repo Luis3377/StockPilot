@@ -78,7 +78,8 @@ test('the Overview shows missing stock on its own, with extras in the small text
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await addItem(page, { name: 'Hoodie', quantity: 4, cost: '18' });
   await addItem(page, { name: 'Mug', quantity: 6, cost: '3.25' });
-  await expect(page.getByTestId('stat-discrepancy-value')).toHaveText('Nothing missing');
+  // Before any count there's nothing to compare: not "Nothing missing" (QA, 2026-12-25).
+  await expect(page.getByTestId('stat-discrepancy-value')).toHaveText('No count yet');
   await expect(page.getByTestId('stat-discrepancy')).toContainText('No physical count yet');
 
   await nav(page, 'Count Check');

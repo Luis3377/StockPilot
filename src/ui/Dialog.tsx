@@ -105,7 +105,13 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
     openCount++;
     document.body.style.overflow = 'hidden';
     const panel = panelRef.current;
-    const first = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE);
+    // The first field or control in the dialog's content, then its buttons; ✕ only when there's
+    // nothing else (QA: Record sale and Review differences started on ✕).
+    const first =
+      panel?.querySelector<HTMLElement>('[data-autofocus]') ??
+      panel?.querySelector<HTMLElement>(`[data-dialog-body] :is(${FOCUSABLE})`) ??
+      panel?.querySelector<HTMLElement>(`[data-dialog-footer] :is(${FOCUSABLE})`) ??
+      panel?.querySelector<HTMLElement>(FOCUSABLE);
     // Don't pop the keyboard open on phones just because a sheet opened.
     if (first && !(window.matchMedia('(pointer: coarse)').matches && first.matches('input,textarea,select'))) first.focus();
     else panel?.focus();
@@ -183,11 +189,13 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
                 <X className="size-5" />
               </IconButton>
             </div>
-            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">{children}</div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6" data-dialog-body>
+              {children}
+            </div>
             {footer && (
               // At least the normal padding below the buttons, more above a phone's home indicator. The
               // shared .pb-safe class set it to 0 on computers, so the buttons touched the edge (SP-027).
-              <div className="border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+              <div className="border-t border-line bg-surface px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6" data-dialog-footer>
                 {footerTop}
                 <div className="flex flex-col-reverse gap-2 pb-1 sm:flex-row sm:justify-end sm:pb-0">{footer}</div>
               </div>

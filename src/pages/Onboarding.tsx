@@ -1,9 +1,10 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, DatabaseBackup, FlaskConical, HardDrive, Package, ShieldAlert, Sparkles, Store, Tag, Upload } from 'lucide-react';
 import { store } from '../data/store';
 import { MODES } from '../lib/modes';
 import { scannerEnabled } from '../ai/config';
-import { CHANNEL } from '../lib/buildInfo';
+import { CHANNEL, FEEDBACK_URL } from '../lib/buildInfo';
+import { feedbackHelp } from '../lib/feedback';
 import { installContext } from '../lib/platform';
 import type { UserMode } from '../domain/types';
 import { Button } from '../ui/Button';
@@ -21,6 +22,11 @@ const MODE_IDS = MODES.map((m) => m.id);
 
 export function Onboarding() {
   const [step, setStep] = useState<1 | 2>(1);
+  // Each step starts at its top: Continue sits at the bottom of a long step 1 on a phone, and the
+  // next step otherwise opened already scrolled down (QA).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
   const [mode, setMode] = useState<UserMode | null>(null);
   const [busy, setBusy] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -78,8 +84,8 @@ export function Onboarding() {
               <div className="mt-5 rounded-2xl bg-accent-soft p-4 text-sm text-ink" data-testid="onboarding-beta-note">
                 <p className="font-semibold">Thanks for testing the StockPilot private beta.</p>
                 <p className="mt-1 text-ink-2">
-                  This beta site keeps its own records, separate from the main StockPilot site, and they stay in this browser like any StockPilot data. To share
-                  feedback or report a problem, go to <strong className="text-ink">Settings → Feedback &amp; problems</strong>.
+                  This beta site keeps its own records, separate from the main StockPilot site, and they stay in this browser like any StockPilot data.{' '}
+                  {feedbackHelp(FEEDBACK_URL)}
                 </p>
               </div>
             )}

@@ -12,7 +12,8 @@ import { installContext } from '../lib/platform';
 import { DataRisks, Disclosure, HomeScreenAdvice, MoveDataSteps } from './DataSafety';
 import { formatPercent } from '../domain/money';
 import type { Settings, ThemePreference } from '../domain/types';
-import { CURRENCIES, MODES, modeInfo } from '../lib/modes';
+import { CURRENCIES, MODES, modeSwitchMessage, settingsForMode } from '../lib/modes';
+import type { UserMode } from '../domain/types';
 import { useRadioGroup } from '../ui/useRadioGroup';
 
 const MODE_IDS = MODES.map((m) => m.id);
@@ -118,7 +119,11 @@ export function SettingsPage() {
   const context = installContext();
 
   const withoutThreshold = data.items.filter((i) => i.lowStockThreshold === null).length;
-  const modeRadio = useRadioGroup(MODE_IDS, settings.mode, (m) => save({ mode: m }, `Switched to ${modeInfo(m).name} mode. Your inventory is unchanged.`));
+  const switchMode = (m: UserMode) => {
+    const patch = settingsForMode(settings, m);
+    save(patch, modeSwitchMessage(m, patch));
+  };
+  const modeRadio = useRadioGroup(MODE_IDS, settings.mode, switchMode);
 
   return (
     <>
@@ -133,7 +138,7 @@ export function SettingsPage() {
                 role="radio"
                 aria-checked={settings.mode === m.id}
                 {...modeRadio(m.id)}
-                onClick={() => settings.mode !== m.id && save({ mode: m.id }, `Switched to ${m.name} mode. Your inventory is unchanged.`)}
+                onClick={() => settings.mode !== m.id && switchMode(m.id)}
                 className={cn('rounded-2xl border p-4 text-left transition-colors', settings.mode === m.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface-2')}
               >
                 <span className="flex items-center justify-between text-sm font-semibold text-ink">
@@ -404,12 +409,12 @@ export function SettingsPage() {
         <Section title="About StockPilot">
           <div className="space-y-2 text-sm text-ink-2">
             <p data-testid="app-version">
-              Version {APP_VERSION} (build {BUILD_ID}) · {CHANNEL === 'beta' ? 'Private beta' : 'Early prototype'}
+              Version {APP_VERSION} (build {BUILD_ID}) · {CHANNEL === 'beta' ? 'Private beta' : 'Early version'}
             </p>
             <p>
               <strong className="text-ink">Smart Insights are rule-based.</strong> They are calculated from your recorded data using fixed, explainable rules. No AI model is used for insights, and your records never leave this device{scannerEnabled ? ' (except a photo you choose to analyze with the AI scanner, or the question and figures of an answer you choose to have AI explain, as described above)' : ''}.
             </p>
-            <p>This prototype has no accounts or cloud sync. Before a public launch, secure accounts, private per-user cloud storage and automatic backups will be added.</p>
+            <p>StockPilot doesn’t have accounts or cloud sync yet. Before a public launch, secure accounts, private per-user cloud storage and automatic backups will be added.</p>
           </div>
         </Section>
 

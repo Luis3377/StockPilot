@@ -19,7 +19,7 @@ import {
   Settings as SettingsIcon,
 } from 'lucide-react';
 import { store, useAppState } from '../data/store';
-import { MODES, modeInfo, salesEnabled } from '../lib/modes';
+import { MODES, modeInfo, modeSwitchMessage, salesEnabled, settingsForMode } from '../lib/modes';
 import { useInsights } from '../lib/hooks';
 import { useClickOutside } from '../lib/useClickOutside';
 import type { UserMode } from '../domain/types';
@@ -121,8 +121,9 @@ export function ModeSwitcher({ compact = false }: { compact?: boolean }) {
   const choose = (m: UserMode) => {
     setOpen(false);
     if (m === mode) return;
-    store.updateSettings({ mode: m });
-    toast.success(`Switched to ${modeInfo(m).name} mode. Your inventory is unchanged.`);
+    const patch = settingsForMode(store.getState().settings, m);
+    store.updateSettings(patch);
+    toast.success(modeSwitchMessage(m, patch));
     // Collectors without sales tracking don't have a Sales screen.
     if (location.pathname.startsWith('/sales') && m === 'collector' && !store.getState().settings.collectorSalesEnabled) navigate('/');
   };

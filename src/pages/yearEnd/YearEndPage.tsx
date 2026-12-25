@@ -13,7 +13,7 @@ import { formatDate, formatDateTime, todayISO } from '../../domain/dates';
 import { fromCents, toCents } from '../../domain/money';
 import { plural } from '../../domain/format';
 import { yearChecklist, type YearChecklist } from '../../insights/yearChecklist';
-import { COVERAGE_LABELS, currentReview, taxWorksheet, yearEndCountCandidates, type CoverageStatus } from '../../insights/yearEnd';
+import { COVERAGE_LABELS, currentReview, defaultReviewYear, taxWorksheet, yearEndCountCandidates, type CoverageStatus } from '../../insights/yearEnd';
 import { store, useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
 import { useAction } from '../../lib/useAction';
@@ -43,7 +43,7 @@ export function YearEndPage() {
   const [params, setParams] = useSearchParams();
   const thisYear = today.slice(0, 4);
   const years = yearOptions([...data.sales.map((s) => s.saleDate.slice(0, 4)), ...data.inventoryLedger.events.map((e) => e.date.slice(0, 4)), ...data.items.map((i) => (i.purchaseDate ?? localDate(i.createdAt)).slice(0, 4))], thisYear);
-  const fallback = years.find((y) => y < thisYear && !currentReview(data, y)) ?? thisYear;
+  const fallback = defaultReviewYear(data, thisYear);
   const key = /^\d{4}$/.test(params.get('year') ?? '') ? params.get('year')! : fallback;
   useEffect(() => {
     if (!params.get('year')) setParams({ year: key }, { replace: true });

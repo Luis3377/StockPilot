@@ -37,6 +37,23 @@ export function modeInfo(mode: UserMode): ModeInfo {
   return MODES.find((m) => m.id === mode)!;
 }
 
+/**
+ * The settings to save when switching mode. Small business gets the same low-stock default (5) as
+ * onboarding gives it, unless a default is already set; leaving it keeps the setting (QA).
+ */
+export function settingsForMode(settings: Pick<Settings, 'defaultLowStockThreshold'>, mode: UserMode): Partial<Settings> {
+  return mode === 'business' && settings.defaultLowStockThreshold === null ? { mode, defaultLowStockThreshold: BUSINESS_LOW_STOCK_DEFAULT } : { mode };
+}
+
+/** The low-stock alert new items get in Small business mode. */
+export const BUSINESS_LOW_STOCK_DEFAULT = 5;
+
+/** What switching mode did, for the confirmation message. */
+export function modeSwitchMessage(mode: UserMode, saved: Partial<Settings>): string {
+  const extra = saved.defaultLowStockThreshold != null ? ` New items get a low-stock alert at ${saved.defaultLowStockThreshold} (change it in Settings).` : '';
+  return `Switched to ${modeInfo(mode).name} mode.${extra} Your inventory is unchanged.`;
+}
+
 /** Collectors opt in to selling; the other modes always track sales. */
 export function salesEnabled(settings: Pick<Settings, 'mode' | 'collectorSalesEnabled'>): boolean {
   return settings.mode !== 'collector' || settings.collectorSalesEnabled;

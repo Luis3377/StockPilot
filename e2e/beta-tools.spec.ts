@@ -168,7 +168,8 @@ test('the production build has no Beta label and no feedback link', async ({ pag
   await onboard(page);
   await nav(page, 'Settings');
   await expect(page.getByTestId('beta-badge')).toHaveCount(0);
-  await expect(page.getByTestId('app-version')).toContainText('Early prototype');
+  await expect(page.getByTestId('app-version')).toContainText('Early version');
+  await expect(page.locator('main')).not.toContainText(/prototype/i);
   await expect(page.getByTestId('feedback-link')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Reporting a problem' })).toBeVisible();
 });

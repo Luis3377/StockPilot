@@ -477,11 +477,13 @@ function ReviewDialog({ open, onClose, lines, changed, uncounted }: { open: bool
   const applyCount = diffs.filter((l) => get(l).apply).length;
   const net = diffs.filter((l) => get(l).apply).reduce((s, l) => s + l.valueDifference, 0);
 
+  // Shown above the buttons while any applied adjustment has no reason; it goes as soon as each
+  // has one (a toast stayed on screen after they were chosen, and covered the buttons).
+  const missingReason = diffs.filter((l) => get(l).apply && !get(l).reason);
   const finish = () => {
-    const missingReason = diffs.filter((l) => get(l).apply && !get(l).reason);
     if (missingReason.length) {
       setShowMissing(true);
-      toast.error(`Choose a reason for ${plural(missingReason.length, 'adjustment')} before applying.`);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="count-review"] [aria-invalid="true"]')?.focus());
       return;
     }
     const list: CountDecision[] = diffs.map((l) => {
@@ -507,6 +509,13 @@ function ReviewDialog({ open, onClose, lines, changed, uncounted }: { open: bool
       description={`${lines.length} counted · ${plural(diffs.length, 'difference')}${uncounted ? ` · ${uncounted} not counted (left unchanged)` : ''}`}
       size="lg"
       testId="count-review"
+      footerTop={
+        showMissing && missingReason.length > 0 ? (
+          <p role="alert" className="mb-2 text-sm font-medium text-bad-text" data-testid="review-missing-reasons">
+            Choose a reason for {plural(missingReason.length, 'adjustment')} before applying.
+          </p>
+        ) : null
+      }
       footer={
         <>
           <Button onClick={onClose}>Keep counting</Button>

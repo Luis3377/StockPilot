@@ -44,6 +44,16 @@ export function periodEnded(period: Period, today: string): boolean {
 }
 
 /** The current (not superseded) finalized review of a year, if any. */
+/**
+ * The year Year-End Review opens on: the latest past year that has sales and no review yet, else
+ * this year. A past year with only purchases (stock bought before using StockPilot) would open on
+ * an empty review (QA, 2026-12-25). Every year stays selectable.
+ */
+export function defaultReviewYear(data: AppData, thisYear: string): string {
+  const salesYears = [...new Set(data.sales.map((s) => s.saleDate.slice(0, 4)))].filter((y) => y < thisYear).sort().reverse();
+  return salesYears.find((y) => !currentReview(data, y)) ?? thisYear;
+}
+
 export function currentReview(data: AppData, key: string): YearReview | null {
   return data.yearEnd.reviews.find((r) => r.periodKey === key && r.status === 'finalized') ?? null;
 }

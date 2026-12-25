@@ -386,7 +386,8 @@ function BusinessOverview({ period, setPeriod }: PeriodProps) {
           />
           <StatTile
             label="Discrepancies (90 days)"
-            value={missing < 0 ? `${money(missing)} missing` : 'Nothing missing'}
+            // Before any count or documented adjustment there's nothing to compare yet (QA).
+            value={missing < 0 ? `${money(missing)} missing` : data.countHistory.length || report.discrepancies.findings.length ? 'Nothing missing' : 'No count yet'}
             tone={missing < 0 ? 'bad' : 'default'}
             sub={extra > 0 ? `+${money(extra)} extra found · ${lastCountText}` : lastCountText}
             icon={<ClipboardCheck className="size-4" />}

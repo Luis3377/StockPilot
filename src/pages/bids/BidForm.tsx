@@ -114,7 +114,7 @@ export function BidForm({ draft, onChange, errors, categories, locked }: Props) 
       </Card>
 
       <Card className="p-4 sm:p-5" data-testid="bid-resale">
-        <SectionHeader title="Resale value: your estimates" description="What you think the contents would sell for. StockPilot doesn’t look up prices, and the AI scanner doesn’t price items." />
+        <SectionHeader title="Resale value: your estimates" description={`What you think the contents would sell for. StockPilot doesn’t look up prices${scannerEnabled ? ', and the AI scanner doesn’t price items' : ''}.`} />
         <ModeChoice value={draft.valueMode} onChange={(m) => set('valueMode', m, ['totalResaleValue', 'items'])} />
         {draft.valueMode === 'total' ? (
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
