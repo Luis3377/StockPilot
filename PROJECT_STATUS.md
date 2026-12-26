@@ -23,9 +23,13 @@ _Last updated: 2026-12-26 (RC4 + voice entry live in the private beta as build `
 - **Voice entry** ("Talk to StockPilot", beta only, English): turns a spoken or typed sentence into a
   purchase or sale draft that opens in the normal item or sale form, finds items, and answers
   questions with the rule-based engine. It never saves by itself, and refuses anything ambiguous.
-  Still open: a real microphone and a real iPhone (`docs/beta/VOICE_RETEST.md`). ChatGPT is building a
-  conversation mode on a separate branch and leaves `beta` alone while testing; until it's
-  finished, Claude stays out of `src/pages/voice` and `src/domain/voice*`.
+  Still open: a real microphone and a real iPhone (`docs/beta/VOICE_RETEST.md`).
+- **Voice conversation mode is ready for review, not deployed:** ChatGPT's `codex/voice-conversation`
+  (PR #21) = `dc5925d` + two commits, final commit `d4a1126`: spoken back-and-forth, corrections,
+  percentage fees and resale what-ifs, plus the SP-042 and SP-043 fixes. Claude's read-only review
+  (`QA_RESULTS.md`): approve for the private beta; SP-047 to SP-050 filed for follow-up (none changes
+  a record). Cowork's test pass is on the same commit. Until ChatGPT's branch is merged, Claude stays
+  out of `src/pages/voice` and `src/domain/voice*`.
 - **RC4** (`claude/beta-rc-4` @ `4e327ff`: the damaged-backup message, SP-041, a clean-browser restore
   test, the feedback link at deploy time) is part of what's live. Its release checks (on `630ac81`,
   same app code) are in `QA_RESULTS.md`; retest guide `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`.
@@ -101,9 +105,12 @@ _Last updated: 2026-12-26 (RC4 + voice entry live in the private beta as build `
 1. **Cowork and Luis, on `dc5925d`:** the rest of the RC4 retest (the guide's "Status" lists what's
    left: the clean-browser restore by hand, Back and saved plans for SP-041, Payouts with the sample
    reports, the phone) and the voice checklist with a real microphone and a real iPhone.
-2. **Before the next beta deploy** (ChatGPT's conversation mode, or anything else): the owner's "go"
-   for a named commit; Claude reruns the release checks on that commit; Cowork keeps a beta tab open
-   beforehand, so the update notice is finally checked.
+2. **Before the next beta deploy** (proposed: `d4a1126`, voice conversation, a fast-forward of `beta`):
+   the owner's "go" for that named commit; Claude reruns the release checks on it; Cowork keeps a beta
+   tab open beforehand, so the update notice is finally checked. If ChatGPT fixes SP-047 to SP-049
+   first, the review and Cowork's pass are redone on the new commit. After the deploy, Claude merges
+   `beta` into `claude/rc4-voice-docs` (these records; no app code) and reconciles `BUG_TRACKER.md`
+   (both branches added SP-042 and SP-043 rows; the Worker test flake is SP-046, not SP-044).
 3. **Owner:** publish and open both feedback forms before inviting anyone (checklist B4a); the About
    wording for dictation (decision 10); then the rest of checklist part B and the "go" to invite
    testers.

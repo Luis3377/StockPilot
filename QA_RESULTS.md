@@ -5,6 +5,38 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Review of voice conversation mode (`d4a1126`, PR #21), read only
+
+ChatGPT's `codex/voice-conversation` = `dc5925d` + two commits. Reviewed by Claude without editing
+the voice files; run on a clean checkout of `d4a1126`.
+
+| Check | Result |
+| --- | --- |
+| `npm run check`, `npm run test:tz`, Worker tests | Pass: 821 unit tests (and 821 in each of Chicago, Los Angeles, Tokyo), Worker 88 |
+| Full browser suite (`CI=1`, desktop + iPhone 13, 4 workers) | Pass: 521 passed, 0 failed, 0 flaky, 21 skipped, 18 min |
+| Standard (production) build | No speech recognition, speech playback or conversation code |
+| About 70 turns through the conversation engine (fees, corrections, what-ifs, stock, dates, currencies) | Every amount exact; details below |
+| iPhone 13 layout after six turns, stand-in speech | Draft card 16 of 88 px visible above the reply box (SP-049) |
+| Live regions while the microphone is open | Status line and interim words change (SP-048) |
+| Transcript past 8 exchanges | No entry added from the 9th turn; all entries rewritten (SP-047) |
+
+- **Money and percentage fees:** a spoken percentage is shown as an amount and needs "Use fee" or
+  "yes" (13.25% of 35.00 → 4.64; 50% of 10.05 → 5.03, rounded half-up without float error). A price or
+  quantity change after a percentage fee asks to confirm both; "cancel change" keeps both originals.
+  Over 100%, or "dollars … percent", is refused. Fixed fee amounts and percentages don't mix silently.
+- **Corrections:** "make it 25" asks "25 items or $25.00?" (Cowork's blocker, ChatGPT's SP-044); a
+  bare number with a draft is never applied without saying what changed. A new purchase while a draft
+  exists is refused ("I kept the draft unchanged"), never swapped in.
+- **Stale or late speech:** every microphone and speech callback checks a generation counter that
+  each stop, pause, interrupt, typed key, choice, Review, close or app switch moves on. The app's
+  voice never overlaps the microphone (it reopens 350 ms after playback ends). Only local voices
+  read replies, so reply text isn't sent to a speech service.
+- **Saving:** no voice code writes a record. "Save", "confirm", "looks good" and "review" only say
+  "Tap Review… Nothing has been saved." Review opens the existing item or sale form, which saves only
+  when the person confirms there.
+- **SP-042 and SP-043:** fixed and confirmed.
+- **Filed for PR #21:** SP-047 to SP-050 (`BUG_TRACKER.md`). None changes a record.
+
 ## 2026-12-26 — RC4 + voice entry live (`dc5925d`): Claude's checks after the deploy, and a review of the voice commit
 
 The deploy happened before Claude's usual rerun on the deployed commit, so these ran afterwards, on a
