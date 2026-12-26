@@ -55,6 +55,7 @@ problem with a workaround · **S4** minor polish.
 | SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Fixed in RC4 (`697b59e`); confirmed live on `dc5925d` by Cowork (asks, keeps, discards; untouched leaves). Back, saved plans and phone still to retest |
 | SP-042 | Voice: the preview of a purchase, sale, answer or search is probably not read out by screen readers | S3 | Voice / Accessibility | Open: for the voice branch (ChatGPT); confirm with VoiceOver or NVDA |
 | SP-043 | Voice: misleading hints for other currencies and over-large cents, and listening stops silently when the app is hidden | S4 | Voice | Open: for the voice branch (ChatGPT) |
+| SP-044 | Worker integration check failed once in CI: the dev server's proxy reported a refused upload as a 500 | S4 | Tests / AI backend | Fixed (test only), `claude/rc4-voice-docs` |
 
 ## Details
 
@@ -601,3 +602,16 @@ problem with a workaround · **S4** minor polish.
   bought eight track player for 20" → 8 × "track player"), and "I bought lamps for 10" → 1 ×
   "lamps". The preview shows the quantity before anything is saved.
 - **Not fixed by Claude:** ChatGPT is working in those files.
+
+### SP-044 — Worker integration check: a refused upload reported as a 500 by the dev server
+- **Found:** 2026-12-26, CI run 52009925899 (`scanner-backend`), on a documentation-only commit whose
+  code is identical to `dc5925d`, which passed the same check twice. It had passed in every earlier run.
+- **What happened:** "an oversized upload with no Content-Length is refused before it finishes" got
+  `500 after 14090240 bytes: Error: Network connection lost.` The Worker did the right thing: its log
+  shows `{"evt":"upload_rejected","reason":"too_large"}`, and no scan was used. `wrangler dev` puts a
+  proxy in front of the Worker; when the Worker closed the connection mid-upload, the proxy reported
+  it as a 500 instead of passing on the 413 or a reset. The check accepted only those two.
+- **Not a product defect:** the deployed Worker has no such proxy, and no AI call or scan happened.
+- **Fix (test only):** `worker/scripts/integration-test.mjs` also accepts the proxy's 500 "Network
+  connection lost". It still requires the Worker's own refusal in its log and the upload stopped
+  well short of its size. Passed 4/4 runs locally.
