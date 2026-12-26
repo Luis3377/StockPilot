@@ -19,7 +19,7 @@ test build (mocked) and, after this work, the owner-only AI test build.
 | Explain with AI | Yes | Yes (numbers checked against the calculation) | – | A lesson; real-world wording quality |
 | Question matching ("Ask AI to understand the question") | Yes (50+ question types, 7 periods) | Yes | – | A lesson |
 | Smart Insights | Rule-based by design; AI only words or matches, never calculates | Yes | – | Nothing required. AI-written insights would be new work and a product decision |
-| Cloudflare Worker | Yes: invite codes, limits, budget, kill switch, admin | Yes: 107 unit tests, two local-runtime checks | Model list lacked 5.6; `schema_enforcement_failed` unhandled (both fixed on `claude/ai-owner-test`) | CPU time not measured on Cloudflare |
+| Cloudflare Worker | Yes: invite codes, limits, budget, kill switch, admin | Yes: 113 unit tests, two local-runtime checks | Model list lacked 5.6; `schema_enforcement_failed` unhandled (both fixed on `claude/ai-owner-test`) | CPU time not measured on Cloudflare |
 | Anthropic API integration | Official SDK, structured outputs, effort `low`, no retries, 25 s timeout | Yes, against a fake API | SDK 1.3.0's types lack the newest stop reason (handled in code) | – |
 | Usage limits and cost protection | Yes, plus five new safeguards on the owner branch | Yes | – | Accounts before ~100+ users |
 | Privacy | Yes: opt-in, nothing stored by the Worker, minimal data sent | Yes | – | Privacy policy before any public launch |
@@ -84,8 +84,12 @@ feature and would need the owner's decision.
 
 ### 2.5 The Cloudflare Worker
 
-- **Live:** `stockpilot-scanner` (`worker/wrangler.toml`), reportedly enabled with an API key
-  (`PROJECT_STATUS.md`, decision 7). Not modified, deployed or called in this work.
+- **Live:** `stockpilot-scanner` (`worker/wrangler.toml`). Cowork's read-only check (2026-12-26):
+  `SCANNER_ENABLED=true` and an `ANTHROPIC_API_KEY` secret is present, **but that key expired on
+  2026-12-10**, so any scan fails at Anthropic and nothing can be billed. Its `/health` still says
+  "ready", because "ready" only checks that the settings are valid and a key is present (see 2.6).
+  Two requests and no errors in the last 30 days; Workers Free. Not modified, deployed or called in
+  this work.
 - **What it has:** invite codes (stored only as keyed hashes), brute-force lockout, per-minute and
   daily limits per code, a daily limit for everyone, a monthly budget with worst-case reservation
   before each call and self-correction after an overrun, a `SCANNER_ENABLED` switch, admin
@@ -105,6 +109,12 @@ feature and would need the owner's decision.
   (`output_config.format` with a JSON schema), effort set explicitly to `low` (Sonnet/Opus 5.6
   default to `medium`, and their thinking can't be turned off).
 - The API key lives only in the Worker as a secret. The app never has it.
+- **"Ready" doesn't prove the key works.** `/health` and `admin.mjs usage` say "ready" when the
+  settings are valid and a key is present; the Worker never calls Anthropic to check it. An
+  expired or revoked key shows up only on the first real request ("AI scanning isn't available
+  right now", nothing billed). The owner guide's last setup step is one scan for that reason.
+- **When the account can't pay** (spend limit, organization cap, credit): its own outcome since
+  2026-12-26 (§3), from the error responses Anthropic documents.
 - **Outdated:** SDK 1.3.0's types don't list `schema_enforcement_failed`; the code checks for it
   anyway. Upgrading the SDK is optional and should come with its changelog check.
 
@@ -144,6 +154,7 @@ New:
 | **Emergency pause** | `node scripts/admin.mjs pause "<reason>"` / `resume` | Instant, kept in the Worker's storage (no redeploy, survives restarts). Every scan, AI answer and "Check code" is refused; nothing reaches the AI and nothing is counted | Unit (persists), API (needs the admin token, refused from any browser), local runtime |
 | **Usage report** | `node scripts/admin.mjs usage` (`/admin/usage`) | Spend and reservations by code and by purpose (scan, question matching, explanation), the last 31 days, % of budget used, projected month-end spend | Unit, API, local runtime |
 | **Warnings** | In the usage report | At 50%, 80% and 95% of the budget; when the pace would exhaust it before month end; overruns; a code at 80% of its allowance; paused | Unit |
+| **The AI account can't pay** | (Anthropic's side) | When the workspace's own spend limit, the organization's cap or the credit is reached (402 `billing_error`, 429 `enforced_spend_limit_reached`, 400 "reached your specified … API usage limits", as Anthropic documents them; "credit balance is too low" matched by its wording), the app says so plainly, with no "Try again"; nothing is charged and the scan is given back. Before, it said "the AI service had a problem, try again" or "busy" | Unit (each documented response), local runtime (400 and 402 through the real SDK), browser |
 
 All of these are **server-side**: the app can't skip them, and a modified app gets the same
 refusals. Each new setting is off unless set, so the live scanner Worker's behaviour can't change
@@ -151,10 +162,12 @@ by accident if this code ever reaches it. A typo in either setting switches AI o
 guessing (tested). The app shows each new refusal in plain words; a busy minute can be retried
 (browser tests, `e2e-ai-owner/`).
 
-**Outside backstops (owner, in the Anthropic Console):** a separate API key for the owner test,
-in its own workspace, with a monthly spend limit if the Console offers one; prepaid credits of
-$10–20 with auto-reload **off**. Then even a Worker bug can't spend more than the credit balance.
-The Cowork handoff checks these without revealing any key (`docs/beta/COWORK_AI_ACCOUNT_CHECK_HANDOFF.md`).
+**Outside backstops (Anthropic Console), as Cowork found them on 2026-12-26:** a workspace
+"StockPilot Scanner Beta" with its own **$10-a-month spend limit** (the organization's limit is far
+higher), about $10 of prepaid credit with **auto-reload off**, 30-day retention, and **no usable
+key** (the only one expired on 2026-12-10). The owner test's new key goes in that workspace, with an
+expiry of about 90 days (`docs/AI_OWNER_TEST.md` §2). Then even a Worker bug can't spend more than
+$10 a month. No usage alerts are set; the Worker's own warnings cover that.
 
 ## 4. What's left before AI could reach testers or customers
 

@@ -43,10 +43,23 @@ Set in `worker/wrangler.owner-test.toml` (not secret, reviewed in the pull reque
 How each works and how it was tested: `docs/AI_AUDIT.md` §3. With Sonnet 5.6, $10 is roughly 800
 scans; the daily limit of 60 would allow up to ~1,800 a month, so the budget is what stops it.
 
-**Second, independent cap (recommended, in the Anthropic Console):** a new API key used only by
-this Worker, in its own workspace if possible, with a monthly spend limit if the Console offers
-one, and prepaid credit with auto-reload off. Then a fault in the Worker can't spend more than the
-balance. Cowork can check these without seeing any key: `docs/beta/COWORK_AI_ACCOUNT_CHECK_HANDOFF.md`.
+**Second, independent cap, enforced by Anthropic.** What exists already (Cowork's read-only
+check, 2026-12-26, `docs/beta/COWORK_AI_ACCOUNT_CHECK_HANDOFF.md`):
+- a workspace **"StockPilot Scanner Beta" with its own $10-a-month spend limit**; the organization's
+  limit is far higher, so **create the owner test's key in that workspace, never in "Default"**;
+- prepaid credit of about $10 with **auto-reload off**, which is a third ceiling;
+- **no usable key**: the only one (the live scanner's) expired on 2026-12-10.
+
+So the owner test needs a **new key** in "StockPilot Scanner Beta", with an **expiry of about 90
+days**, used by this Worker only. An expiry limits how long a leaked key is useful; when it passes,
+AI stops with "AI scanning isn't available right now" and nothing can be billed until a new key is
+added (step 2). Write the expiry date (not the key) in `PROJECT_STATUS.md` under "Owner
+decisions", next to the Cloudflare token's, so it's renewed in time.
+
+If the workspace limit or the credit is reached, Anthropic refuses every request. The Worker says
+so plainly ("StockPilot's AI account has reached its spending limit or run out of credit"), charges
+nothing, gives the scan back and doesn't offer "Try again"; everything else in the app keeps
+working. It resumes on its own when the limit resets (the 1st of the month) or credit is added.
 
 ## 3. Turning it on (each step needs the owner; Claude does none of them without a "go")
 
@@ -74,16 +87,27 @@ Run from `worker/` on the owner's computer, signed in to Cloudflare (`npx wrangl
    npx wrangler secret put ADMIN_TOKEN -c wrangler.owner-test.toml
    ```
 
-   `CODE_PEPPER` and `ADMIN_TOKEN`: long random strings (32+ characters), e.g. from a password
-   manager. Keep the admin token in the password manager; the commands below need it.
+   `ANTHROPIC_API_KEY`: the new key from the "StockPilot Scanner Beta" workspace, expiring in about
+   90 days, pasted straight from the Console into this prompt. `CODE_PEPPER` and `ADMIN_TOKEN`:
+   long random strings (32+ characters), e.g. from a password manager. Keep the admin token in the
+   password manager; the commands below need it.
 3. **Turn AI on:** change `SCANNER_ENABLED` to `"true"` in `wrangler.owner-test.toml` and deploy
    again (step 1's command). Check `node scripts/admin.mjs usage` says
    `Scanner: ready · claude-sonnet-5-6` and the budget is $10.00.
+   **"Ready" (here and at `/health`) only means the settings are valid and a key is present.** The
+   Worker doesn't contact Anthropic to say it, so an expired, revoked or mistyped key still shows
+   "ready". The proof is step 5.
 4. **Create your code** and enter it in the app under Settings → AI scanner:
 
    ```bash
    SCANNER_URL=https://stockpilot-ai-owner-test.<account>.workers.dev SCANNER_ADMIN_TOKEN=… node scripts/admin.mjs create "Owner phone"
    ```
+
+5. **Prove the key works with one scan** (about $0.01, counted in the budget). It should fill in
+   the item. "AI scanning isn't available right now" means the key is wrong, expired or revoked;
+   "…reached its spending limit or run out of credit" means the workspace limit or credit. Then
+   `node scripts/admin.mjs usage` shows one scan, and the Console's usage page shows it within
+   minutes.
 
 ## 4. Emergency stop, and everyday checks
 
@@ -115,12 +139,12 @@ Run from `worker/` on the owner's computer, signed in to Cloudflare (`npx wrangl
 
 ## 6. Tests (no AI charges, nothing deployed)
 
-| Check | Command | Result 2026-12-25 |
+| Check | Command | Result 2026-12-26 |
 | --- | --- | --- |
-| Worker unit tests (incl. 19 for the new safeguards) | `npm run test:worker` | 107/107 |
-| The owner-test Worker in Cloudflare's local runtime, as shipped (off) and switched on locally with a fake AI | `cd worker && npm run test:owner-test` | 19/19 |
+| Worker unit tests (incl. 25 for the new safeguards and the AI account's limits) | `npm run test:worker` | 113/113 |
+| The owner-test Worker in Cloudflare's local runtime, as shipped (off) and switched on locally with a fake AI (incl. the workspace limit and a billing error) | `cd worker && npm run test:owner-test` | 21/21 |
 | The live scanner's local-runtime check, on the new code | `cd worker && npm run test:integration` | passed |
-| Owner build in a browser (badge, own address only, pause, allowance, busy minute, Explain while paused) | `npx playwright test -c playwright.ai-owner.config.ts --trace off` | 8/8 (desktop + iPhone 13) |
+| Owner build in a browser (badge, own address only, pause, allowance, busy minute, Explain while paused, AI account at its limit) | `npx playwright test -c playwright.ai-owner.config.ts --trace off` | 10/10 (desktop + iPhone 13) |
 | Owner build guard | `npm test` (`src/lib/aiOwnerBuildGuard.test.ts`) | included |
 | Every beta build still refuses AI | `scripts/beta-ai-guard-check/run.sh` | passed |
 

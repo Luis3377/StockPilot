@@ -13,10 +13,10 @@ mocks in the browser and a fake Anthropic API on this machine.
 | Check | Result |
 | --- | --- |
 | `npm run check` | **746/746** (RC3's 740 + 6 for the owner build guard), build OK |
-| `npm run test:worker` | **107/107** (88 + 19 for the new safeguards) |
-| `npm run test:owner-test` (the owner Worker in workerd via `wrangler dev`, fake AI): as shipped AI is off and nothing reaches the AI; switched on locally: scan and AI answer work, per-code cap, other codes unaffected, pause/resume through the admin tool, "Check code" while paused, per-minute limit across codes, usage by code and purpose, configured model | **19/19** |
+| `npm run test:worker` | **107/107** (88 + 19 for the new safeguards); **113/113** on 2026-12-26 with the AI-account-limit tests (each documented refusal; they fail without the change) |
+| `npm run test:owner-test` (the owner Worker in workerd via `wrangler dev`, fake AI): as shipped AI is off and nothing reaches the AI; switched on locally: scan and AI answer work, per-code cap, other codes unaffected, pause/resume through the admin tool, "Check code" while paused, per-minute limit across codes, usage by code and purpose, configured model | **19/19**; **21/21** on 2026-12-26 (adds the workspace spend limit, 400, and a billing error, 402, through the real SDK) |
 | `npm run test:integration` (the live scanner's local-runtime check, on the new Worker code) | **Passed** |
-| Owner build in a browser (`playwright.ai-owner.config.ts`, desktop + iPhone 13) | **8/8** |
+| Owner build in a browser (`playwright.ai-owner.config.ts`, desktop + iPhone 13) | **8/8**; **10/10** on 2026-12-26 (adds the AI account at its limit) |
 | Browser specs the change touches, standard config (scanner, assistant, beta readiness and tools, layout, navigation, install) | **146 passed**, 8 skipped |
 | `npm run build:ai-owner` / with another AI address / with the beta channel | OK / **refused** / **refused** (by the beta rule) |
 | `scripts/beta-ai-guard-check/run.sh` | **Passed** |

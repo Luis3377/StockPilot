@@ -54,6 +54,13 @@ Token counts are worked out from the code:
 The last row is a hard limit, not a guess. Before every request the Worker reserves the most that
 request could cost, and refuses it if the reservation doesn't fit in what's left of the budget.
 
+**One real data point** (Cowork's account check, 2026-12-26): November's API usage was 7,760
+input and 578 output tokens on Sonnet 5.5, billed $0.02 (7,760 × $2 + 578 × $10 per million =
+$0.021, so the prices above match the bill). If that was two scans, as the live scanner's two
+requests suggest, each used about 3,900 input tokens (estimate above: ~3,700) and about 290 output
+tokens (estimate: ~500, so the output estimate may be high). Two requests are too few to change
+the tables; the owner test will measure properly.
+
 ## 3. How much people use it (assumptions)
 
 The owner should replace these with real numbers once the owner test has run for a few weeks.

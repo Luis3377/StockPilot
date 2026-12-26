@@ -3,6 +3,22 @@
 _Written 2026-12-25 by Claude Code. For Claude Cowork, working in Luis's browser, and for Luis.
 **Read-only:** look and report. Change nothing, create nothing, reveal no credential._
 
+> **Done 2026-12-26** (Cowork, 12:07–12:35 PM Central, read-only, nothing revealed or changed).
+> Findings, without secrets:
+> - **Anthropic:** workspaces "Default" and "StockPilot Scanner Beta". **No active key**: the only
+>   one (the live scanner's) expired on 2026-12-10. Spend limits: "StockPilot Scanner Beta" $10 a
+>   month; the organization's far higher. No usage alerts. About $10 of prepaid credit,
+>   auto-reload off. November's usage $0.02 (Sonnet 5.5), December's $0.00. Retention 30 days.
+> - **Cloudflare:** only `stockpilot-scanner` and `stockpilot-beta`; no `stockpilot-ai-owner-test`.
+>   The scanner's variables match `worker/wrangler.toml` (`SCANNER_ENABLED=true`); secret names
+>   `ANTHROPIC_API_KEY`, `CODE_PEPPER`, `ADMIN_TOKEN` present; `workers.dev` address only; 2
+>   requests and 0 errors in 30 days; `UsageLedger` present; Workers Free. Two-factor sign-in off.
+>
+> What changed because of it: `docs/AI_OWNER_TEST.md` §2–3 (key in "StockPilot Scanner Beta",
+> ~90-day expiry recorded in `PROJECT_STATUS.md`, "ready" doesn't prove the key works, one test
+> scan), a plain message when the AI account can't pay (`docs/AI_AUDIT.md` §3), and decision 7 in
+> `PROJECT_STATUS.md`.
+
 ## Goal
 
 Before Luis decides whether to set up the owner-only AI test (`docs/AI_OWNER_TEST.md`), find out
