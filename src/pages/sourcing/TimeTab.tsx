@@ -18,7 +18,7 @@ import {
   timerElapsedMs,
   updateTimeEntry,
 } from '../../domain/sourcing';
-import { formatDate, todayISO } from '../../domain/dates';
+import { formatDate, formatDateTime, todayISO } from '../../domain/dates';
 import { isDomainError } from '../../domain/errors';
 import type { TimeActivity, TimeEntry, TimeLink, TimeLinkKind } from '../../domain/types';
 import { store, useAppState } from '../../data/store';
@@ -122,7 +122,7 @@ function TimerCard() {
             {hms(elapsed)}
           </p>
           <p className="text-sm text-ink-2">
-            {ACTIVITY_LABELS[timer.activity]} · started {new Date(timer.startedAt).toLocaleString()} · {timer.runningSince ? 'running' : 'paused'}
+            {ACTIVITY_LABELS[timer.activity]} · started {formatDateTime(timer.startedAt)} · {timer.runningSince ? 'running' : 'paused'}
             {timer.links.map((l) => (
               <span key={`${l.kind}:${l.id}`}>
                 {' · '}

@@ -21,6 +21,7 @@ import {
 import { knownCategories } from '../domain/calc';
 import { formatDate, formatDateTime, localDate } from '../domain/dates';
 import { isDomainError } from '../domain/errors';
+import { revealAfterRender } from '../ui/revealProblem';
 import type { BidAdjustment, BidPlan, BidPlanStatus, BidScenarioInputs } from '../domain/types';
 import { store, useAppState } from '../data/store';
 import { useMoney } from '../lib/hooks';
@@ -102,6 +103,8 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
     if (Object.keys(found).length) {
       setSubmitErrors(found);
       toast.error('Check the highlighted fields.');
+      // Save is at the top of a long form: show the first problem (SP-034).
+      revealAfterRender(() => document.querySelector('[data-testid="bid-form"]'));
       return;
     }
     try {
@@ -119,6 +122,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
       if (!isDomainError(e)) throw e;
       setSubmitErrors(Object.keys(e.fields).length ? e.fields : {});
       toast.error(e.message);
+      revealAfterRender(() => document.querySelector('[data-testid="bid-form"]'));
     }
   };
 

@@ -2,7 +2,7 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 import { Minus, Plus } from 'lucide-react';
 import { cn } from './cn';
 import { useRadioGroup } from './useRadioGroup';
-import { parseNumberInput } from '../domain/numbers';
+import { parseNumberInput, wholeNumberError } from '../domain/numbers';
 
 // Text is 16px on phones: iOS Safari zooms the whole page when a smaller field is tapped, and
 // stays zoomed (which looks like sideways scrolling). 15px from the sm breakpoint up.
@@ -195,20 +195,12 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
   // What was typed is kept as typed (no character is ever silently dropped: that turned -3 into 3,
   // 1.5 into 15 and 1e3 into 13), and the problem is said straight away.
   const typed = value.trim();
-  const problem =
-    typed === '' || typed === '-'
-      ? null
-      : !Number.isFinite(n)
-        ? 'Enter a number, like 3.'
-        : !Number.isInteger(n)
-          ? 'Use a whole number, like 3.'
-          : n < min
-            ? min === 0
-              ? 'Can’t be negative.'
-              : `Must be at least ${min}.`
-            : max !== undefined && n > max
-              ? `Can’t be more than ${max}.`
-              : null;
+  const problem = typed === '-' ? null : wholeNumberError(typed, min);
+  const tooMany = problem === null && max !== undefined ? wholeNumberError(typed, min, max) : null;
+  // A mistake in how it's typed comes first: a message from the last Save can be about an older
+  // value ("Quantity sold is required." for 1e3, or still showing after the text changed). Too
+  // many is said by the form when it can be more specific ("Only 5 of … are available").
+  const shown = problem ?? error ?? tooMany ?? undefined;
   const step = (d: number) => {
     const base = valid ? n : min;
     let next = base + d;
@@ -217,7 +209,7 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
     onChange(String(next));
   };
   return (
-    <Field label={label} hint={hint} error={error ?? problem ?? undefined} required={required} className={className}>
+    <Field label={label} hint={hint} error={shown} required={required} className={className}>
       {(id, describedBy) => (
         <div className="flex items-stretch">
           <button
@@ -235,9 +227,9 @@ export function QuantityField({ label, hint, error, required, min = 0, max, clas
             autoComplete="off"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            aria-invalid={Boolean(error ?? problem)}
+            aria-invalid={Boolean(shown)}
             aria-describedby={describedBy}
-            className={cn(inputBase, borderFor(error ?? problem ?? undefined), 'tabular text-center')}
+            className={cn(inputBase, borderFor(shown), 'tabular text-center')}
             {...rest}
           />
           <button
@@ -359,7 +351,7 @@ interface SegmentedProps<T extends string> {
 export function Segmented<T extends string>({ value, onChange, options, label, size = 'md', className }: SegmentedProps<T>) {
   const radio = useRadioGroup(options.map((o) => o.value), value, onChange);
   return (
-    <div role="radiogroup" aria-label={label} className={cn('inline-flex flex-wrap rounded-xl bg-surface-2 p-1', className)}>
+    <div role="radiogroup" aria-label={label} data-segmented className={cn('inline-flex flex-wrap rounded-xl bg-surface-2 p-1', className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -369,10 +361,12 @@ export function Segmented<T extends string>({ value, onChange, options, label, s
           {...radio(o.value)}
           onClick={() => onChange(o.value)}
           className={cn(
-            // When space runs out (e.g. Count Check at 320 px) a label wraps between its words, but a
-            // choice never gets narrower than its longest word (it used to spill into its neighbour);
-            // if the words still don't fit, the choices wrap onto a second row. Never sideways (SP-024).
-            'min-w-min flex-1 rounded-lg text-center leading-tight font-medium text-balance transition-colors',
+            // Each choice starts at its label's width and shares any extra space (flex-auto). With equal
+            // shares (flex-1) the switch sized itself to its narrowest layout, so beside Count Check's
+            // search box "Not counted (35)" broke onto two lines on a computer (SP-035). When space runs
+            // out, the choices wrap onto a second row, and a choice alone on a row wraps between its
+            // words but never gets narrower than its longest word (SP-024). Never sideways.
+            'min-w-min flex-auto rounded-lg text-center leading-tight font-medium text-balance transition-colors',
             size === 'sm' ? 'px-2.5 py-1 text-xs max-[399px]:px-2' : 'px-3 py-1.5 text-sm max-[399px]:px-2',
             value === o.value ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink',
           )}

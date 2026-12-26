@@ -2,7 +2,7 @@
 // (SP-018): Number() turned "1e3" into 1000, "0x10" into 16 and "Infinity" into a number.
 
 import { describe, expect, it } from 'vitest';
-import { parseNumberInput } from './numbers';
+import { parseNumberInput, wholeNumberError } from './numbers';
 
 describe('parseNumberInput', () => {
   it.each([
@@ -26,4 +26,19 @@ describe('parseNumberInput', () => {
       expect(parseNumberInput(raw)).toBeNaN();
     },
   );
+});
+
+describe('wholeNumberError: one wording while typing and after Save', () => {
+  it('says what is wrong in the words the quantity field uses', () => {
+    expect(wholeNumberError('')).toBeNull();
+    expect(wholeNumberError('3')).toBeNull();
+    expect(wholeNumberError('1,250')).toBeNull();
+    expect(wholeNumberError('1e3')).toBe('Enter a number, like 3.');
+    expect(wholeNumberError('three')).toBe('Enter a number, like 3.');
+    expect(wholeNumberError('-')).toBe('Enter a number, like 3.');
+    expect(wholeNumberError('1.5')).toBe('Use a whole number, like 3.');
+    expect(wholeNumberError('-2')).toBe('Can’t be negative.');
+    expect(wholeNumberError('0', 1)).toBe('Must be at least 1.');
+    expect(wholeNumberError('12', 0, 10)).toBe('Can’t be more than 10.');
+  });
 });

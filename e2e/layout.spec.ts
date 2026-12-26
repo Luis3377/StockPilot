@@ -108,6 +108,34 @@ test.describe('unfinished forms ask before closing (SP-023)', () => {
     await ask.getByRole('button', { name: 'Keep editing' }).click();
     await expect(sale.getByLabel('Sale price')).toHaveValue('25');
   });
+
+  // RC2 retest: typing and then deleting it all still asked "Discard what you’ve typed?".
+  test('a form put back as it was closes without asking; a change made with + still asks', async ({ page }) => {
+    await onboard(page, 'Reseller');
+    await nav(page, 'Inventory');
+    const open = () => page.getByRole('button', { name: /^Add (item|your first item)$/ }).first().click();
+    const ask = page.getByRole('alertdialog', { name: 'Discard what you’ve typed?' });
+    const dialog = page.getByTestId('item-form');
+    await open();
+    const name = dialog.getByLabel('Item name');
+    await name.pressSequentially('Lamp');
+    await name.fill('');
+    const qty = dialog.getByRole('textbox', { name: 'Quantity', exact: true });
+    const before = await qty.inputValue();
+    await qty.fill('7');
+    await qty.fill(before);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(ask).toBeHidden();
+
+    // The quantity's + button changes the form without typing: that still counts.
+    await open();
+    await dialog.getByRole('button', { name: 'Increase' }).first().click();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Discard' }).click();
+    await expect(dialog).toBeHidden();
+  });
 });
 
 // SP-024: at 320–340 px the beta build scrolled sideways (Count Check in every mode, any page in

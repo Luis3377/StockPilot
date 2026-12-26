@@ -4,7 +4,7 @@
 // amount comes with a calculation the app re-adds from its records.
 
 import type { AppData, Sale, Settings } from '../domain/types';
-import type { DateRange } from '../domain/dates';
+import { formatDate, type DateRange } from '../domain/dates';
 import { computeSale } from '../domain/calc';
 import { formatMoney, fromCents, toCents } from '../domain/money';
 import { plural } from '../domain/format';
@@ -205,7 +205,7 @@ export function monthAnswer(q: string, data: AppData, settings: Settings, today:
 
   if (intent === 'close-review') {
     const list = closeChecklist(data, settings, month, today);
-    if (list.closed) return { intent, text: `${L} is already closed (version ${list.closed.version}, ${new Date(list.closed.closedAt).toLocaleDateString()}). Reopen it in Sales & Profit → Monthly Close to make changes.`, details: [], followUps: [] };
+    if (list.closed) return { intent, text: `${L} is already closed (version ${list.closed.version}, ${formatDate(list.closed.closedAt)}). Reopen it in Sales & Profit → Monthly Close to make changes.`, details: [], followUps: [] };
     const open = list.steps.filter((s) => s.state === 'todo' || s.state === 'attention');
     return {
       intent,
