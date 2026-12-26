@@ -23,7 +23,7 @@ describe('voice conversations', () => {
     expect(respond(done, 'How much is that each?', ctx).reply).toContain('$18.00');
   });
   it('preserves per-item prices, dates and condition across edits', () => {
-    expect(chat('I just got two lamps', 'ten each', 'actually make that four', 'they are used', 'from Goodwill', 'yesterday').draft)
+    expect(chat('I just got two lamps', 'ten each', 'actually make that four', 'quantity', 'they are used', 'from Goodwill', 'yesterday').draft)
       .toMatchObject({ total: 40, item: { name: 'lamps', quantity: 4, condition: 'used', unitCost: 10, purchaseDate: '2026-12-25', source: 'Goodwill' } });
   });
   it('preserves totals and allows a new amount when clarifying', () => {
@@ -92,5 +92,96 @@ describe('voice conversations', () => {
   it.each(['12,50', 'change quantity to 1.5', 'erase inventory', 'I sold a bike for $100', 'two are broken', 'save'])('protects a pending draft on %s', words => {
     const s = chat('I bought three lamps for 45 total');
     expect(respond(s, words, ctx).draft).toEqual(s.draft);
+  });
+});
+
+describe('clarifying corrections before review', () => {
+  it.each(['make it 25', 'make that 25', 'actually make that twenty five', 'change it to 25', 'I bought 25'])('asks about %s, retaining the old purchase until clarified', text => {
+    const original = chat('I bought one lamp for 20');
+    const asked = respond(original, text, ctx);
+    expect(asked.draft).toEqual(original.draft);
+    expect(asked.reply).toMatch(/25 items.*\$25/);
+    expect(reviewable(asked, ctx)).toBe(false);
+    expect(reviewable(respond(asked, 'save it', ctx), ctx)).toBe(false);
+    expect(reviewable(respond(asked, '25 bananas', ctx), ctx)).toBe(false);
+    expect(respond(asked, 'price', ctx).draft).toMatchObject({ total: 25, item: { quantity: 1 } });
+    expect(respond(asked, 'quantity', ctx).draft).toMatchObject({ total: 20, item: { quantity: 25 } });
+  });
+  it('does not record 40 units even with sufficient stock', () => {
+    const stock = { ...ctx, data: withItem({ name: 'lamp', quantity: 60 }).data };
+    const original = respond(welcome, 'I sold a lamp for 30', stock);
+    const ask = respond(original, 'make it 40', stock);
+    expect(ask.draft).toEqual(original.draft);
+    expect(reviewable(ask, stock)).toBe(false);
+    const fixed = respond(ask, '40 dollars', stock);
+    expect(fixed.draft).toMatchObject({ quantity: 1, total: 40 });
+    expect(reviewable(fixed, stock)).toBe(true);
+  });
+  it('separates the count choice from each versus total for multiple items', () => {
+    const s = chat('I bought five controllers for 100 total', 'make it 90');
+    expect(s.draft).toMatchObject({ total: 100, item: { quantity: 5 } });
+    expect(reviewable(s, ctx)).toBe(false);
+    const price = respond(s, 'price', ctx);
+    expect(price.choices).toEqual(['Total', 'Each']);
+    expect(reviewable(price, ctx)).toBe(false);
+    expect(respond(price, 'total', ctx).draft).toMatchObject({ total: 90, item: { quantity: 5, unitCost: 18 } });
+    expect(respond(s, 'each', ctx).draft).toMatchObject({ total: 450, item: { quantity: 5 } });
+    expect(respond(s, 'keep original', ctx).draft).toEqual(s.draft);
+    expect(reviewable(respond(s, 'keep original', ctx), ctx)).toBe(true);
+  });
+  it('handles clear units, currency and explicit quantity directly', () => {
+    expect(chat('I bought 3 lamps for 45 total', 'I bought 50', '50 items').draft).toMatchObject({ item: { quantity: 50 } });
+    expect(chat('I bought a lamp for 20', 'make it 25 dollars').draft).toMatchObject({ total: 25, item: { quantity: 1 } });
+    expect(chat('I bought a lamp for 20', 'make it $25').draft).toMatchObject({ total: 25, item: { quantity: 1 } });
+    expect(chat('I bought 2 lamps for 10 each', 'there were 3', 'make that 4 items').draft).toMatchObject({ total: 40, item: { quantity: 4 } });
+  });
+  it('clarifies a count before price without losing item, date or source', () => {
+    const s = chat('I bought two lamps at a garage sale yesterday', 'make it three');
+    expect(s.reply).toMatch(/3 items.*\$3/);
+    const pair = respond(s, '45 total', ctx);
+    expect(pair.draft).toBeUndefined();
+    expect(pair.reply).toContain('3 items for $45.00 total');
+    expect(respond(pair, 'yes', ctx).draft).toMatchObject({ total: 45, item: { quantity: 3, unitCost: 15 } });
+    const adjusted = respond(s, 'quantity', ctx);
+    expect(adjusted.reply).toMatch(/how much/i);
+    expect(respond(adjusted, '45 total', ctx).draft).toMatchObject({ total: 45, item: { quantity: 3, name: 'lamps', unitCost: 15, source: 'garage sale', purchaseDate: '2026-12-25' } });
+    expect(respond(s, '3 each', ctx).draft).toMatchObject({ total: 6, item: { quantity: 2 } });
+    expect(chat('I sold one Xbox controller on eBay', 'change quantity to two', '30 each').draft)
+      .toMatchObject({ total: 60, quantity: 2, platform: 'eBay' });
+  });
+  it('recognizes at as a price, including the each basis for later corrections', () => {
+    expect(chat('I sold 3 shirts at 10 each', 'change quantity to four').draft)
+      .toMatchObject({ kind: 'sale', name: 'shirts', quantity: 4, total: 40 });
+    expect(chat('sold 3 shirts at 10', 'each').draft).toMatchObject({ total: 30 });
+  });
+  it.each(['my', 'the', 'our'])('matches %s Nintendo 64 without treating the model number as a count', word => {
+    const game = withItem({ name: 'Nintendo 64' });
+    const state = { ...ctx, data: game.data };
+    const sale = respond(respond(welcome, 'I sold ' + word + ' Nintendo 64', state), '50', state);
+    expect(sale.itemId).toBe(game.item.id);
+    expect(sale.draft).toMatchObject({ quantity: 1, total: 50 });
+  });
+  it('allows a dozen as an explicit count', () => {
+    expect(chat('I bought a dozen shirts', '60 total').draft).toMatchObject({ total: 60, item: { quantity: 12, name: 'shirts', unitCost: 5 } });
+    expect(chat('I bought 2 shirts for 5 each', 'make it a dozen').draft).toMatchObject({ total: 60, item: { quantity: 12 } });
+  });
+  it.each(['fees were 10 percent', 'fees were 10%', 'fees were ten percent'])('confirms the fee base and amount for %s', words => {
+    const ask = chat('sold two Xbox controllers for 30 each', words);
+    expect(ask.reply).toMatch(/10%.*\$60.00.*\$6.00/);
+    expect(reviewable(ask, ctx)).toBe(false);
+    expect(respond(ask, 'no', ctx).draft).not.toHaveProperty('fees');
+    const applied = respond(ask, 'yes', ctx);
+    expect(applied.draft).toMatchObject({ fees: 6 });
+    expect(reviewable(applied, ctx)).toBe(true);
+    const changed = respond(applied, 'make it 75 total', ctx);
+    expect(reviewable(changed, ctx)).toBe(false);
+    expect(respond(changed, 'cancel change', ctx).draft).toEqual(applied.draft);
+    expect(respond(changed, 'yes', ctx).draft).toMatchObject({ total: 75, fees: 7.5 });
+    expect(respond(respond(applied, 'fees were 4', ctx), 'make it 75 total', ctx).draft).toMatchObject({ fees: 4 });
+  });
+  it.each(['fees were 101%', 'fees were -5 percent', 'fees were 5,5 percent', 'fees were 20 dollars percent'])('rejects malformed rates in %s', text => {
+    const s = chat('sold one Xbox controller for 40 with 3 fees', text);
+    expect(s.draft).toMatchObject({ fees: 3 });
+    expect(s.choices).toBeUndefined();
   });
 });

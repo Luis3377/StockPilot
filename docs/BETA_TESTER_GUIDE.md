@@ -48,6 +48,12 @@ Try “What about 25 each with 5 shipping and 4 fees?” Each example uses only 
 expenses you mention in that example. The purchase stays at 90. You can ask a
 follow-up like “What about last month?” after a profit question, too.
 
+If you say “make it 25,” choose **Quantity** or **Price**. To skip that question,
+say “25 items” or “25 total.” Use **Keep original** to discard the correction.
+On a sale, try “fees were 10 percent.” Check the proposed amount before accepting.
+The percentage applies to the sale total. Only the resulting money amount goes
+into the review form. If you edit the sale price in that form, check the fee again.
+
 Tap **Interrupt** to take your turn. Say “pause” while listening or tap **Pause**.
 The microphone pauses while StockPilot speaks, then listens again automatically.
 If playback is unavailable, read the reply and continue by typing or tapping the

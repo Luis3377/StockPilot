@@ -34,7 +34,8 @@ export function useDictation(onText: (value: string) => void) {
 
   useEffect(() => {
     const hide = () => {
-      if (document.hidden) {
+      if (document.hidden && active.current) {
+        setError('Listening stopped when you left the app.');
         cancel();
         setListening(false);
       }

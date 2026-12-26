@@ -5,6 +5,13 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Cowork voice corrections on PR #21
+
+- Before changes, 17 new cases failed on `643da89`. After changes, 72/72 focused unit tests passed. The full app check passed with 821 tests, TypeScript and the regular build. The final combined quantity and price confirmation was also covered by the focused rerun.
+- Local beta build used the placeholder feedback URL and no scanner URL. On desktop and phone-sized Chromium, 22/22 voice tests passed in the first run. A second run on the updated build passed 10/10 focused tests, including the new live-region and background microphone checks. The two runs overlap.
+- Verified that an ambiguous correction leaves the existing draft and blocks Review. Checked unit price versus total, changes before pricing, sales at a rate, article and possessive handling, a dozen, and fee confirmation including changes to the sale total.
+- Playwright simulated audio. The accessibility check verifies that the preview region persists in the DOM. Physical speech and screen-reader output still need independent testing. See [the retest guide](docs/beta/VOICE_RETEST.md).
+
 ## 2026-12-26 — Voice conversation on top of voice entry
 
 - All 793 app unit tests passed with one worker, including 19 new conversation tests and the 25 quick voice tests. The draft remains unsaved during corrections, profit comparisons, duplicate matches and spoken confirmation.

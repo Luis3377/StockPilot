@@ -49,3 +49,25 @@ describe('voice entry drafts', () => {
     expect(parseVoice('I bought a lamp for 5', 'EUR')).toMatchObject({ total: 5 });
   });
 });
+
+describe('quick entry quantities and pricing', () => {
+  it('handles at with a rate, platform and date, preserving each or total clarification', () => {
+    expect(parse('I sold 3 shirts at 10 each')).toMatchObject({ kind: 'sale', quantity: 3, total: 30 });
+    expect(parse('sold 3 shirts on eBay at ten dollars each yesterday')).toMatchObject({ platform: 'eBay', total: 30, saleDate: '2026-12-31' });
+    expect(parse('sold 3 shirts at 10')).toMatchObject({ clarifyPrice: true });
+    expect(parse('bought three lamps for 30 total at a garage sale')).toMatchObject({ item: { source: 'garage sale' } });
+  });
+  it('counts a dozen without accepting malformed multiples', () => {
+    expect(parse('I bought a dozen shirts for 60 total')).toMatchObject({ item: { name: 'shirts', quantity: 12 } });
+    expect(parse('I bought two dozen shirts for 60 total').kind).toBe('help');
+  });
+});
+
+describe('voice amount hints', () => {
+  it.each(['10 euros', '12 pounds', '£8', '€25'])('explains the currency restriction for %s', price => {
+    expect(parse('Bought one lamp for ' + price)).toMatchObject({ kind: 'help', message: expect.stringMatching(/without a currency/i) });
+  });
+  it('explains why 100 cents is refused', () => {
+    expect(parse('Bought one lamp for 5 dollars and 100 cents')).toMatchObject({ kind: 'help', message: expect.stringContaining('0 to 99 cents') });
+  });
+});

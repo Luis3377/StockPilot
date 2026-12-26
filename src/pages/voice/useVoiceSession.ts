@@ -22,6 +22,7 @@ export function useVoiceSession(turn: (words: string) => string) {
   function clearAudio() {
     ++generation.current;
     window.clearTimeout(timer.current);
+    timer.current = undefined;
     const mic = current.current;
     current.current = null;
     try { mic?.abort(); } catch { /* Already stopped. */ }
@@ -39,8 +40,10 @@ export function useVoiceSession(turn: (words: string) => string) {
   }
 
   useEffect(() => {
-    function hide() { if (document.hidden) pause(); }
-    function leave() { pause(); }
+    function hide() { if (document.hidden) leave(); }
+    function leave() {
+      if (current.current || output.current || timer.current !== undefined) pause('Voice paused when you left the app.');
+    }
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('pagehide', leave);
     // Some browsers populate the local voices asynchronously on the first request.

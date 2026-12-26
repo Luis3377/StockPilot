@@ -53,6 +53,10 @@ problem with a workaround · **S4** minor polish.
 | SP-039 | Timer start and closed-month dates used the browser's 12/25/2026 format | S4 | Wording / Dates | Fixed (`2a2ee2c`) |
 | SP-040 | Worker budget test waited a fixed 20 ms; failed once in three runs on a busy machine | S2 | Tests | Fixed (`6737a47`) |
 | SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Fixed in RC4 (`697b59e`, `claude/beta-rc-4`); retest pending |
+| SP-042 | Quick preview may go unannounced | S3 | Voice / Accessibility | Fix on PR #21, physical screen reader check pending |
+| SP-043 | Unclear currency, cents and microphone stop messages | S4 | Voice | Fix on PR #21, retest pending |
+| SP-044 | A bare correction can multiply a purchase or sale quantity | S2 | Voice / Drafts | Fix on PR #21, retest pending |
+| SP-045 | Price phrasing, count changes before price and possessives can block matching | S3 | Voice / Drafts | Fix on PR #21, retest pending |
 
 ## Details
 
@@ -573,3 +577,23 @@ problem with a workaround · **S4** minor polish.
 - **Limits:** Safari on iPhone doesn't ask on reload or closing the tab (no browser does it there).
   A link opened in a new tab isn't asked about (nothing is lost).
 
+
+### SP-042 and SP-043 — Quick entry review
+Claude Code flagged these on `dc5925d` in `claude/rc4-voice-docs`. The preview and its live
+region used to mount together. The region now exists before Preview. The parser gives
+specific guidance for an unsupported currency or malformed cents. Backgrounding a live
+microphone now explains why it stopped. See `e2e/voice.spec.ts`, `e2e/conversation.spec.ts`
+and `src/domain/voice.test.ts`. Physical VoiceOver or NVDA testing remains open.
+
+### SP-044 — Ambiguous counts
+Cowork reproduced this on `643da89`. “Make it 40” after selling one lamp for 30
+changed the count to 40 because the count pattern ran before the price pattern.
+The draft now remains intact and Review is disabled until clarification. Tests cover
+sufficient inventory, multiple items, spoken numbers, explicit units and cancellation
+in `src/domain/conversation.test.ts` and `e2e/conversation.spec.ts`.
+
+### SP-045 — Missing details across turns
+On `643da89`, “at 10 each” was stored as part of the item, a count edit before the price
+was dropped, and “my Nintendo 64” failed to match Nintendo 64. Shared price and count
+parsing and a clarification step now handle these cases. The two voice unit suites
+and the sale review browser test cover the fix. See `docs/beta/VOICE_RETEST.md`.

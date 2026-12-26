@@ -2,6 +2,16 @@
 
 _Updated 2026-12-26. Voice entry is on the beta branch at `dc5925d`. The conversation changes below are in development._
 
+## Review before beta deployment
+
+For Codex branches, get Claude Code’s independent review and Cowork’s test pass on the
+same candidate commit before asking Luis to approve deployment. Resolve findings and
+have both reviewers check the revised commit. Only Luis can authorize the release.
+
+PR #21 contains the conversation corrections and quick entry fixes from the review of
+`dc5925d`. Cowork and Claude Code can use the [retest steps](docs/beta/VOICE_RETEST.md).
+Independent sign-off on the updated candidate is pending.
+
 ## Voice conversation · 2026-12-26
 
 `codex/voice-conversation` builds on `codex/voice-entry-beta`. Spoken turns, contextual

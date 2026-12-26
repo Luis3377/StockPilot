@@ -138,7 +138,7 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
             <p className="font-semibold">{draft.quantity} × {draft.name} · {money(draft.total)} total</p>
             <p>{[formatDate(draft.saleDate), draft.platform].filter(Boolean).join(' · ')}</p>
             <p>Fees {money(draft.fees ?? 0)} · Shipping {money(draft.shipping ?? 0)} · Other {money(draft.otherExpenses ?? 0)}</p>
-            <SelectField label="Confirm inventory item" value={selected?.id ?? ''} onFocus={() => audio.pause()}
+            <SelectField label="Confirm inventory item" disabled={!!session.clarification} value={selected?.id ?? ''} onFocus={() => audio.pause()}
               onChange={id => { audio.pause(); if (id) record('Use ' + data.items.find(i => i.id === id)?.sku, chooseItem(session, id, ctx)); }}
               error={selected && selected.quantity < draft.quantity ? 'Only ' + selected.quantity + ' available.' : undefined}>
               <option value="" disabled>Choose an item…</option>

@@ -142,3 +142,49 @@ test('typed inventory follow-up, fee and shipping, review without saving', async
   await chat(page).getByRole('button', { name: 'Review sale' }).click();
   await expect(page.getByTestId('sale-form').getByLabel('Shipping you paid')).toHaveValue('5.00');
 });
+
+test('an ambiguous correction blocks Review until quantity or price is clear', async ({ page }) => {
+  await onboard(page);
+  await openChat(page);
+  await send(page, 'I bought five controllers for 100 total');
+  const review = chat(page).getByRole('button', { name: 'Review item' });
+  await expect(review).toBeEnabled();
+  await send(page, 'make it 90');
+  await expect(chat(page)).toContainText('5 × controllers · $100.00 total');
+  await expect(review).toBeDisabled();
+  await chat(page).getByRole('button', { name: 'Price', exact: true }).click();
+  await expect(review).toBeDisabled();
+  await chat(page).getByRole('button', { name: 'Total', exact: true }).click();
+  await expect(chat(page)).toContainText('5 × controllers · $90.00 total');
+  await review.click();
+  await expect(page.getByTestId('item-form').getByLabel('Cost per item')).toHaveValue('18');
+});
+
+test('sale rate, possessive name, blocked count change and confirmed percentage fee', async ({ page }) => {
+  await onboard(page);
+  await nav(page, 'Inventory');
+  await addItem(page, { name: 'Nintendo 64', quantity: 60 });
+  await openChat(page);
+  await send(page, 'I sold my Nintendo 64 at 30');
+  const review = chat(page).getByRole('button', { name: 'Review sale' });
+  await expect(review).toBeEnabled();
+  await send(page, 'make that 40');
+  await expect(review).toBeDisabled();
+  await send(page, 'price');
+  await expect(chat(page)).toContainText('1 × Nintendo 64 · $40.00 total');
+  await send(page, 'fees were ten percent');
+  await expect(review).toBeDisabled();
+  await chat(page).getByRole('button', { name: 'Use fee' }).click();
+  await expect(chat(page)).toContainText('Fees $4.00');
+  await expect(review).toBeEnabled();
+});
+
+test('leaving the app pauses voice and explains the pause on return', async ({ page }) => {
+  await mockAudio(page);
+  await onboard(page);
+  await openChat(page);
+  await chat(page).getByRole('button', { name: 'Start voice' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await expect(page.locator('body')).toHaveAttribute('data-mic', 'off');
+  await expect(chat(page)).toContainText('Voice paused when you left the app.');
+});
