@@ -8,7 +8,15 @@ All notable user-visible changes to StockPilot. Format follows
 
 - Added a separate voice preview with a local pallet example, optional GPT-Live
   conversation, demo drafts, manual review and fee-aware price comparisons.
-  Paid sessions ship disabled. The beta voice experience is unchanged.
+  Paid sessions ship disabled. The owner experiment stays separate from beta.
+- A new transaction cannot replace a pending demo draft. Profit targets support
+  existing stock. The Worker now schedules a shutdown independent of the browser.
+
+## [Unreleased] — Voice review fixes
+
+- The inventory picker stays in place when listening stops or the dialog resizes.
+- During a stock shortage, “two total” now prompts for quantity or price before
+  changing the draft. The stock warning also reads the sale total back.
 
 ## [Unreleased] — Voice conversation follow-ups
 

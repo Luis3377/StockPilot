@@ -26,7 +26,8 @@ export const tools = [
   }),
   tool('sale', 'Prepare or correct an unsaved sale from demo inventory for today.', { sku, ...selling }),
   tool('what_if', 'Project a hypothetical sale without changing anything. For a pending purchase use DRAFT as sku and spread the full purchase cost over the sellable quantity. Otherwise use a stock SKU.', { sku, ...selling }),
-  tool('target', 'Minimum price each to recover the entire pending purchase cost plus a desired dollar profit, after fees and shipping.', {
+  tool('target', 'Minimum price each for a desired total profit after fees and shipping. Use a stock SKU for the requested units or DRAFT to recover the entire unsaved purchase cost.', {
+    sku: { ...sku, description: 'Stock SKU from inventory or DRAFT for the pending purchase.' },
     quantity: count, desiredProfit: amount, feePercent: selling.feePercent, fees: selling.fees, shipping: selling.shipping,
   }),
 ];

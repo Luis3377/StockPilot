@@ -5,12 +5,19 @@ _Updated 2026-12-26. The beta ref was at `d4a1126` when checked. No deploy made 
 ## Owner voice prototype · 2026-12-26
 
 `codex/owner-live-voice` adds a separate, disabled GPT-Live trial based on
-`codex/voice-followups` at `4bdb23e`. Temporary demo records only. The next
+`codex/voice-followups` at `f2c84b9`. The Worker now schedules an independent
+three-minute shutdown, verifies the close acknowledgement and retries if needed.
+The demo protects unsaved transactions and calculates targets for stock SKUs.
+Temporary demo records only. The next
 step is Claude Code review and Cowork retest on the same commit using the
 [owner voice guide](docs/OWNER_VOICE.md). Real microphone behavior remains unverified.
 The earlier entries below describe the preceding branches.
 
 ## Voice follow-ups · 2026-12-26
+
+PR #22 now includes the review fixes for SP-051 and SP-052 on top of
+`4bdb23e`. Have Cowork and Claude Code retest this revision together before
+any release decision. No beta ref or environment changed in this work.
 
 Cowork and Claude Code reported passing tests and review for the same owner-only
 candidate, `d4a1126`. Luis's release approval is separate. The follow-up branch

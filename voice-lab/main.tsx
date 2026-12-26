@@ -61,7 +61,7 @@ function Studio() {
 
   function example() {
     demo.run('purchase', JSON.stringify({ name: 'Electronics', quantity: 30, amount: 500, basis: 'total' }));
-    const result = demo.run('target', JSON.stringify({ quantity: 25, desiredProfit: 500, feePercent: 13, fees: 0, shipping: 0 }));
+    const result = demo.run('target', JSON.stringify({ sku: 'DRAFT', quantity: 25, desiredProfit: 500, feePercent: 13, fees: 0, shipping: 0 }));
     setCaptions([{ speaker: 'You', text: 'I paid $500 for 30 electronics. Five are broken. What price gets me $500 profit after a 13% fee?' },
       { speaker: 'StockPilot', text: 'Sell the 25 working items for at least ' + money(result.hypothetical!.targetEach!) + ' each, before shipping. Your draft still has all 30.' }]);
     setNote('Local example · No audio or AI used.');

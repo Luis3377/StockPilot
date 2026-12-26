@@ -266,3 +266,42 @@ test('a rejected currency reply does not trap the over-stock quantity prompt', a
   await expect(chat(page).getByTestId('pinned-draft')).toContainText('$100.00 total');
   await expect(review).toBeEnabled();
 });
+
+test('SP-051 pausing voice on focus leaves the inventory picker visible', async ({ page }) => {
+  await mockAudio(page);
+  await onboard(page);
+  await nav(page, 'Inventory');
+  for (const sku of ['BL-1', 'BL-2']) await addItem(page, { name: 'Brass lamp', quantity: 6, sku });
+  await page.setViewportSize({ width: 390, height: 740 });
+  await openChat(page);
+  await send(page, 'I sold 2 brass lamps for 60 total');
+  const picker = chat(page).getByLabel('Confirm inventory item');
+  await chat(page).getByRole('button', { name: 'Resume voice' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-mic', 'on');
+  await picker.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await picker.focus();
+  await expect(page.locator('body')).toHaveAttribute('data-mic', 'off');
+  await expect(picker).toBeFocused();
+  await expect(picker).toBeInViewport({ ratio: 0.99 });
+  await page.setViewportSize({ width: 390, height: 760 });
+  await expect(picker).toBeInViewport({ ratio: 0.99 });
+  await picker.selectOption({ index: 2 });
+  await expect(chat(page).getByRole('button', { name: 'Review sale' })).toBeEnabled();
+});
+
+test('SP-052 two total can mean two items without repricing the sale', async ({ page }) => {
+  await onboard(page);
+  await nav(page, 'Inventory');
+  await addItem(page, { name: 'Lamp', quantity: 6 });
+  await openChat(page);
+  await send(page, 'I sold ten lamps for 100 total');
+  await send(page, 'two total');
+  const pinned = chat(page).getByTestId('pinned-draft');
+  await expect(pinned).toContainText('10 ×');
+  await expect(pinned).toContainText('$100.00 total');
+  await expect(chat(page).getByRole('button', { name: 'Review sale' })).toBeDisabled();
+  await chat(page).getByRole('button', { name: 'Quantity', exact: true }).click();
+  await expect(pinned).toContainText('2 ×');
+  await expect(pinned).toContainText('$100.00 total');
+  await expect(chat(page).getByRole('button', { name: 'Review sale' })).toBeEnabled();
+});

@@ -1,6 +1,6 @@
 # StockPilot owner voice trial
 
-Development branch `codex/owner-live-voice` based on `codex/voice-followups` at `4bdb23e`.
+Development branch `codex/owner-live-voice` including `codex/voice-followups` at `f2c84b9`.
 This is a separate prototype using StockPilot's calculations and inventory actions.
 The regular app, private beta, scanner and Claude owner experiment keep their own entry points.
 The checked-in Worker has no public route, no owner origin and voice disabled.
@@ -31,6 +31,13 @@ for the other 25 to reach $500 profit before shipping. The draft still has 30.
 Review and confirm the demo purchase, then reload. Only the original demo stock
 should remain. The sample dialogue is scripted to demonstrate the math.
 
+Check the regression cases in `src/ownerVoice/demo.test.ts`. With a controller
+purchase pending, a lamp sale must leave the purchase available for review.
+Changing transaction type, purchase name or sale SKU requires confirmation or
+discard first. A repeat of the same item and direction is treated as a correction.
+A $10 desk lamp with $5 desired profit and no expenses should target $15. Use
+the inventory SKU for a stock target and `DRAFT` for the whole pending lot.
+
 ## Review before any live trial
 
 Claude Code should check the same commit that Cowork retests. Inspect the API
@@ -50,11 +57,22 @@ this step. Any change needs fresh review and retest.
   checks structured inputs and computes results. No model tool confirms a draft.
   End the call, then review and manually confirm to change only in-memory demo stock.
   Review is essential because the model can still misunderstand speech.
-- The trial allows a single session creation attempt per approved trial ID, even if
-  the provider fails. No automatic retry. The browser requests closure after three
-  minutes or on exit. This timer is **not a provider spending cap**. A connected
-  client can issue further commands and duration and delegated model charges can vary.
-  Disabling new sessions does not terminate an existing one.
+- Each approved trial ID permits one session creation attempt, including failures.
+  The browser closes on exit or after three minutes. Independently, before returning
+  the SDP answer the Worker stores the provider session ID and arms a Durable Object
+  alarm due three minutes from the creation request. A missing ID or scheduling
+  failure prevents connection. With a known ID, a failed setup attempts immediate closure.
+- At the deadline the Worker attaches to that session, sends `session.close` and waits
+  for `session.closed`. The sideband can replay recent audio and transcript events. The
+  Worker ignores those events and keeps no recording. It retries failed shutdowns,
+  including after new sessions are disabled. It removes the stored session ID after
+  confirmation or the last retry and keeps the admission flag and shutdown status.
+  An already-ended session may no longer accept an attachment. Treat unconfirmed
+  closure as unresolved until provider usage is checked. Keep credentials available
+  for shutdown. Never retry by issuing another session.
+- The alarm is a best-effort time limit. Delivery, network, shutdown and billing
+  delays can extend charges. Delegated requests are billed separately. Keep this
+  experiment out of the zero-budget beta.
 
 ## Owner decisions still required
 
@@ -64,8 +82,12 @@ this step. Any change needs fresh review and retest.
    Do not reuse the scanner configuration. Verify unauthenticated requests are
    blocked on the page and both voice routes before adding credentials.
 2. Confirm model access, billing and acceptable exposure separately with Luis.
-   If a hard dollar ceiling is required, first implement and verify server-enforced
-   session controls. The scanner's Anthropic budget does not apply to this trial.
+   Before a paid trial, verify the dedicated project's monthly limit has **Enforce
+   a hard limit** enabled at the owner-approved amount. An alert alone allows
+   continued requests. Verify a small prepaid balance with automatic recharge
+   disabled. If either control is unavailable, leave voice off and report the gap.
+   Billing enforcement can lag and prepaid balances can go negative. The scanner's
+   Anthropic budget is separate. No purchases or account changes during review.
    Luis sets a dedicated project key as the Worker secret `OPENAI_API_KEY` and an
    independent random 32-byte pass encoded as 64 lowercase hexadecimal characters
    as `VOICE_PASS`. Never put either in a Vite variable. Rotate the pass for a new trial.
@@ -80,6 +102,15 @@ this step. Any change needs fresh review and retest.
    in review. Check speaker echo, backgrounding, VoiceOver, Home Screen, termination
    and actual usage. Report discrepancies without audio, keys or personal data.
 
-Provider references: [WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc),
-[delegation](https://developers.openai.com/api/docs/guides/live-delegation) and
-[session events](https://developers.openai.com/api/docs/guides/live-conversations).
+## API checks
+
+The [Live session creation reference](https://developers.openai.com/api/reference/resources/live/methods/create)
+lists `parallel_tool_calls` under delegated Responses configuration and `strict` on
+each function tool. The [server controls guide](https://developers.openai.com/api/docs/guides/voice-server-controls)
+documents closing over the [sideband](https://developers.openai.com/api/reference/resources/live/sideband-websocket).
+See also [WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc),
+[delegation](https://developers.openai.com/api/docs/guides/live-delegation),
+[project spend enforcement](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform),
+[prepaid billing](https://help.openai.com/en/articles/8264644-setting-up-and-managing-prepaid-api-billing)
+and [Cloudflare alarm retries](https://developers.cloudflare.com/durable-objects/api/alarms/).
+These contracts were checked against documentation and mocks only.

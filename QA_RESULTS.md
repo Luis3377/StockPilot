@@ -5,6 +5,19 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Owner voice retest after Cowork review
+
+Included PR #22 at `f2c84b9`. Both typechecks, the owner build, 855 app tests,
+93 Worker tests, eight Chromium owner checks and Wrangler packaging dry run passed.
+The fresh beta build excluded the trial controls and endpoints. Three new draft
+and stock-target regressions failed before the changes and passed afterward.
+
+The local Cloudflare runtime shortened the alarm for testing. Three concurrent
+requests created one simulated session. After a simulated 503, the Worker retried
+the sideband attachment, sent a close request without a browser, received the
+acknowledgement and removed the session ID. No live API, credentials or spending.
+The shutdown timing, model behavior, provider limits and real phone remain unverified.
+
 ## 2026-12-26 — Owner-only voice prototype
 
 - App and Worker typechecks passed. 843 app tests and 91 Worker tests passed.
@@ -21,6 +34,14 @@ Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile o
 - All calls simulated. No live AI, provider billing, physical device, microphone,
   interruption quality, VoiceOver, deployment or authenticated origin was tested.
   See [the independent review guide](docs/OWNER_VOICE.md).
+
+## 2026-12-26 — PR #22 review fixes
+
+The new unit cases reproduced SP-052 on `4bdb23e`. The previous local phone build
+also reproduced SP-051 and the $2 total. After the changes, typecheck, 840 unit
+tests and all 26 conversation browser checks passed. Two new tests cover focus
+and resize with duplicate SKUs and a quantity clarification preserving $100.
+Chromium desktop and phone sizes used simulated speech. Real Safari remains open.
 
 ## 2026-12-26 — SP-050 quantity retry on PR #22
 

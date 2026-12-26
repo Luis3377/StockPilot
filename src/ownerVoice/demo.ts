@@ -19,7 +19,7 @@ function stock(data: AppData) {
 export class Demo {
   private data = addItem(addItem(emptyData(), { name: 'Desk lamp', quantity: 6, unitCost: 10 }).data,
     { name: 'Game controller', quantity: 4, unitCost: 15 }).data;
-  private pending?: { preview: Preview; next: AppData };
+  private pending?: { preview: Preview; next: AppData; identity: string };
   comparison?: Preview;
   blocked = false;
   get items() { return stock(this.data); }
@@ -36,11 +36,20 @@ export class Demo {
 
   run(name: string, raw: string) {
     const edit = name === 'purchase' || name === 'sale';
-    if (edit) this.blocked = true;
-    if (name !== 'inventory') this.comparison = undefined;
     const args = argumentsFor(name, raw);
-    if (!args) return { error: 'Unsupported request or invalid values. Clarify the details.' };
+    if (!args) {
+      if (edit) this.blocked = true;
+      return { error: 'Unsupported request or invalid values. Clarify the details.' };
+    }
     if (name === 'inventory') return { items: this.items, draft: this.draft, correctionNeeded: this.blocked };
+    // A different item or direction is a new transaction. Reject it before
+    // changing even the review state of the original draft.
+    const identity = name === 'purchase' ? String(args.name).trim().toLowerCase() : String(args.sku);
+    if (edit && this.pending && (this.pending.preview.kind !== name || this.pending.identity !== identity)) {
+      return { error: 'I kept the current draft. End the call and confirm or discard it before starting another transaction.' };
+    }
+    if (edit) this.blocked = true;
+    this.comparison = undefined;
     // The shared tool schema has checked the primitive type of every field used below.
     const { quantity, amount, feePercent, fees, shipping, desiredProfit } = args as Record<string, number>;
     const total = name === 'target' ? 0 : args.basis === 'each' ? multiplyMoney(amount, quantity) : amount;
@@ -50,11 +59,11 @@ export class Demo {
         const item = { name: String(args.name).trim(), quantity, unitCost: exactPerUnit(total, quantity), purchaseDate: todayISO() };
         const result = addItem(this.data, item);
         if (multiplyMoney(result.item.unitCost, quantity) !== total) return { error: 'Cannot split that total exactly.' };
-        this.pending = { next: result.data, preview: { kind: name, name: item.name, quantity, total } };
+        this.pending = { identity, next: result.data, preview: { kind: name, name: item.name, quantity, total } };
         this.blocked = false;
         return { unsaved: this.draft };
       }
-      const lot = name === 'target' || (name === 'what_if' && args.sku === 'DRAFT');
+      const lot = (name === 'target' || name === 'what_if') && args.sku === 'DRAFT';
       const item = this.data.items.find(i => i.sku === args.sku);
       const source = lot ? this.draft : item;
       if (!source || (lot && (this.blocked || this.draft?.kind !== 'purchase'))) return { error: 'Check the stock SKU or prepare a purchase first.' };
@@ -80,7 +89,7 @@ export class Demo {
       if (name === 'sale') {
         const next = recordSale(this.data, { itemId: item!.id, quantity, salePrice: revenue, priceMode: 'total',
           fees: f.fees, shipping, saleDate: todayISO() }).data;
-        this.pending = { next, preview };
+        this.pending = { identity, next, preview };
         this.blocked = false;
         return { unsaved: preview };
       }

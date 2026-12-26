@@ -9,7 +9,7 @@ const sale = { sku: 'SP-0001', quantity: 2, amount: 25, basis: 'each', ...expens
 it('solves the pallet example to the cent, keeps all 30 in the purchase and applies only on explicit confirmation', () => {
   const demo = new Demo();
   demo.run('purchase', JSON.stringify(order));
-  demo.run('target', JSON.stringify({ quantity: 25, desiredProfit: 500, ...expenses }));
+  demo.run('target', JSON.stringify({ sku: 'DRAFT', quantity: 25, desiredProfit: 500, ...expenses }));
   expect(demo.comparison).toMatchObject({ targetEach: 45.98, profit: 500.06, cost: 500 });
   demo.run('what_if', JSON.stringify({ ...sale, quantity: 25, amount: 45.97, sku: 'DRAFT' }));
   expect(demo.comparison!.profit).toBeLessThan(500);
@@ -64,4 +64,42 @@ it('waits for completion, handles repeated events only once and ignores cancelle
   expect(send.mock.calls[0][0].item.call_id).toBe('d');
   expect(send.mock.calls[1][0].type).toBe('response.create');
   expect(d.draft?.kind).toBe('sale');
+});
+
+it('keeps the original purchase reviewable when a different transaction is attempted', () => {
+  const d = new Demo();
+  d.run('purchase', JSON.stringify(order));
+  const first = d.draft;
+  expect(d.run('sale', JSON.stringify(sale)).error).toMatch(/discard/i);
+  expect(d.run('purchase', JSON.stringify({ ...order, name: 'Cameras' })).error).toMatch(/discard/i);
+  expect(d.draft).toEqual(first);
+  expect(d.confirm()).toBe(true);
+  expect(d.items[0].quantity).toBe(6);
+  expect(d.items.at(-1)?.name).toBe('Electronics');
+  expect(d.run('sale', JSON.stringify(sale)).unsaved?.kind).toBe('sale');
+});
+
+it('allows corrections to the same sale but refuses a different SKU or purchase until discard', () => {
+  const d = new Demo();
+  d.run('sale', JSON.stringify(sale));
+  expect(d.run('sale', JSON.stringify({ ...sale, sku: 'SP-0002' })).error).toMatch(/discard/i);
+  expect(d.run('purchase', JSON.stringify(order)).error).toMatch(/discard/i);
+  expect(d.draft).toMatchObject({ kind: 'sale', name: 'Desk lamp', quantity: 2 });
+  d.run('sale', JSON.stringify({ ...sale, quantity: 3 }));
+  expect(d.draft?.quantity).toBe(3);
+  d.discard();
+  expect(d.run('purchase', JSON.stringify(order)).unsaved?.name).toBe(order.name);
+});
+
+it('targets a profit on stock without reading or replacing a pending purchase', () => {
+  const d = new Demo();
+  const target = { sku: 'SP-0001', quantity: 1, desiredProfit: 5, fees: 0, feePercent: 0, shipping: 0 };
+  expect(d.run('target', JSON.stringify(target)).hypothetical).toMatchObject({ targetEach: 15, profit: 5, name: 'Desk lamp' });
+  d.run('purchase', JSON.stringify(order));
+  const before = d.draft;
+  expect(d.run('target', JSON.stringify({ ...target, feePercent: 10, shipping: 3 })).hypothetical)
+    .toMatchObject({ targetEach: 20, profit: 5, fees: 2 });
+  expect(d.run('target', JSON.stringify({ ...target, quantity: 7 })).error).toContain('Only 6');
+  expect(d.run('target', JSON.stringify({ ...target, sku: 'missing' })).error).toBeTruthy();
+  expect(d.draft).toEqual(before);
 });

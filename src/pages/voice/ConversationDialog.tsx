@@ -45,23 +45,21 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
   const speaking = audio.phase === 'speaking';
   const live = listening || speaking;
 
+  const latestId = history.at(-1)?.id;
+  const lastRevealed = useRef<number | undefined>(undefined);
   useLayoutEffect(() => {
     const log = transcript.current;
     const body = log?.closest<HTMLElement>('[data-dialog-body]');
-    if (!log || !body || (!history.length && !audio.interim)) return;
-    // The transcript and the dialog scroll independently. Keep the newest
-    // reply above the pinned draft even when the phone keyboard resizes it.
-    const reveal = () => {
-      log.scrollTop = log.scrollHeight;
-      const gap = log.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom;
-      body.scrollTop = Math.max(0, body.scrollTop + gap + 6);
-    };
-    reveal();
-    const resize = new ResizeObserver(reveal);
-    resize.observe(body);
-    resize.observe(log);
-    return () => resize.disconnect();
-  }, [history, audio.interim, audio.phase]);
+    if (!log || !body || (!audio.interim && lastRevealed.current === latestId)) return;
+    lastRevealed.current = latestId;
+    // Only new speech or a new exchange moves the log. Leave the outer scroll
+    // position alone while someone is using the picker or another body control.
+    log.scrollTop = log.scrollHeight;
+    if (body.contains(document.activeElement) && !log.contains(document.activeElement)) return;
+    const bottom = body.getBoundingClientRect().bottom;
+    const gap = log.getBoundingClientRect().bottom - bottom;
+    body.scrollTop = Math.max(0, body.scrollTop + gap + 6);
+  }, [latestId, audio.interim]);
 
   const selected = data.items.find(i => i.id === session.itemId);
   const sale = draft?.kind === 'sale' ? draft : null;
