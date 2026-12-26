@@ -4,19 +4,28 @@ _Last updated: 2026-12-25 (RC2 retested by Cowork; release candidate 3 ready on 
 
 ## Where things stand
 
-- **Release candidate 3 is ready, not deployed** (`claude/beta-rc-3`, from `claude/beta-rc-2` @
-  `52a9558`): fixes Cowork's RC2 retest findings, SP-034 (a refused form gave no visible sign),
-  SP-035 (switch labels wrapped on computers), SP-036 (last night's backup called "today"), its
-  smaller notes and the same causes elsewhere (SP-037 to SP-040). Every release check passed
-  (`QA_RESULTS.md`, RC3): unit 740 (×3 time zones), worker 88, browser 483/0/0, upgrade check,
-  version guard, beta build, paid-AI refusal. Deploying it needs the owner's "go" for a named commit.
+- **Release candidate 3 is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
+  Cloudflare Access): build **`020e760-my4qxexo`**, commit `020e760e7d777a2977c357b6e6ba8bb2bdde6739`
+  (`claude/beta-rc-3`), deployed 2026-12-26 19:15 UTC after the owner's "go" and approval (run
+  51988986908; new deployment `d0efa57c.stockpilot-beta.pages.dev`). It fixes Cowork's RC2 retest
+  findings, SP-034 (a refused form gave no visible sign), SP-035 (switch labels wrapped on
+  computers), SP-036 (last night's backup called "today"), its smaller notes and the same causes
+  elsewhere (SP-037 to SP-040).
+- **Checked by Claude** (`QA_RESULTS.md`, 2026-12-26): every release check on a clean checkout of the
+  approved commit (unit 740, ×3 time zones; worker 88; browser 483/0/0; upgrade check from the Oct
+  28 release and from RC2; version guard; beta build; paid-AI refusal); `beta` moved by
+  fast-forward; the uploaded files are the checked artifact; signed out, every address `302`s to
+  the sign-in; the deployed files show Beta, build `020e760-my4qxexo`, no AI; production unchanged.
+- **Cowork's RC3 retest (2026-12-26): PASS.** Private, right build, figures identical, SP-034 to
+  SP-039 fixed. One new finding, SP-041 (an unsaved Max Bid plan is lost without warning), which
+  the project lead put in RC4. Not covered yet: a real iPhone, the update notice in an old tab,
+  the Payouts switches with imported reports (on the RC4 testing checklist). No testers invited.
 - **Cowork's RC2 retest (2026-12-25):** SP-018 to SP-033 confirmed fixed on the live beta; the
   baseline records unchanged.
 - **Owner-only AI test prepared, not deployed** (`claude/ai-owner-test` = RC3 + the AI work):
   audit, costs, a separate Worker config with AI switched off, $10 safeguards. See
   `docs/AI_OWNER_TEST.md` on that branch.
-- **Release candidate 2 is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
-  Cloudflare Access): build **`f5261ab-my3espgm`**, commit `f5261ab16a393763756829a4297cc1df7a830e8a`
+- **Release candidate 2 was in the private beta until RC3 replaced it** (2026-12-26): build **`f5261ab-my3espgm`**, commit `f5261ab16a393763756829a4297cc1df7a830e8a`
   (`claude/beta-rc-2`), deployed 2026-12-25 20:24 UTC after the owner's "go" and approval (run
   51839463873; new deployment `fd8b5dcf.stockpilot-beta.pages.dev`). It fixes everything the first
   beta's QA found (SP-018 to SP-027, its smaller observations as SP-032) and what turned up looking
@@ -29,16 +38,15 @@ _Last updated: 2026-12-25 (RC2 retested by Cowork; release candidate 3 ready on 
   local build of the commit (apart from the build label); signed out, every address `302`s to the
   sign-in; the deployed files show Beta, build `f5261ab-my3espgm`, no AI. Database version 2, the
   backup format and stored records unchanged; nothing corrected silently.
-- **Not yet checked:** the live site after signing in. Cowork's Part 0 baseline was taken before
-  the deploy; Parts 1 to 7 are next (`docs/beta/COWORK_RC2_RETEST_HANDOFF.md`). No testers invited.
 - **Infrastructure: done 2026-12-24** by Claude Cowork and the owner
   (`docs/beta/COWORK_INFRA_HANDOFF.md`, findings folded into `docs/DEPLOYMENT.md`): production gate
   on `github-pages`; Zero Trust Free (team `stockpilot-beta`, One-time PIN); Pages project
   `stockpilot-beta` (production branch `main`); Access on the main and every preview address (two
   applications, one shared policy with only the owner's email); Pages-only API token (expires
   **2027-03-24**); GitHub `beta` environment with reviewer, `beta`-only branch rule and both secrets.
-- **Branches on GitHub:** `beta` = `f5261ab` (what's deployed; a push to it deploys only after
-  approval). `claude/beta-rc-2` = RC2 (`f5261ab` + documentation-only commits; continue from it).
+- **Branches on GitHub:** `beta` = `020e760` (what's deployed; a push to it deploys only after
+  approval). `claude/beta-rc-3` = RC3 (`020e760` + documentation-only commits; continue from it).
+  `claude/beta-rc-2` = RC2 (`f5261ab` + documentation-only commits).
   `claude/beta-rc-1` @ `4c938a7` (the first beta `d91e75b` + two docs commits). PR #17
   (`claude/beta-rc-2` → `claude/beta-rc-1`) and PR #16 are open, not merged.
 - **Default branch** `claude/stockpilot-prototype` @ `281d57b` (Oct 28) is what's live on GitHub
@@ -56,15 +64,15 @@ _Last updated: 2026-12-25 (RC2 retested by Cowork; release candidate 3 ready on 
 | 10 | Owner decisions of 2026-12-20: #16, deploy gate, beta tools, version guard, beta package | Done for everything Claude can do |
 | 11 | Owner decisions of 2026-12-24: Cloudflare beta with the version guard, AI off, $0, production and scanner Worker untouched | Release candidate done; infrastructure done (Cowork + owner) |
 | 12 | First beta deploy (owner's "go", 2026-12-25) | Done; tested by Cowork (SP-018 to SP-027 found) |
-| 13 | Release candidate 2 (QA fixes) deployed (owner's "go", 2026-12-25) | **Live** as `f5261ab-my3espgm`; Cowork retest Parts 1–7 next |
+| 13 | Release candidate 2 (QA fixes) deployed (owner's "go", 2026-12-25) | **Done**: live as `f5261ab-my3espgm` until 2026-12-26; Cowork retest passed |
 | 13 | Release candidate 2 (owner's brief, 2026-12-25): the QA's defects and polish, same root causes elsewhere, expanded tests | **Ready** on `claude/beta-rc-2`; deploy waits for the owner's "go" |
-| 14 | RC2 retest (Cowork) → release candidate 3 (SP-034 to SP-040); AI audit, costs and the owner-only AI test (owner's brief, 2026-12-25) | **Ready**: `claude/beta-rc-3` and `claude/ai-owner-test`; nothing deployed |
+| 14 | RC2 retest (Cowork) → release candidate 3 (SP-034 to SP-040); AI audit, costs and the owner-only AI test (owner's brief, 2026-12-25) | **RC3 deployed 2026-12-26** (`020e760-my4qxexo`); `claude/ai-owner-test` ready, not deployed |
 
 ## Next step
 
-1. **Owner:** review RC3 (its pull request) and, if happy, give the "go" for a named RC3 commit to
-   replace RC2 in the private beta. Claude then reruns the checks on it and moves `beta` by
-   fast-forward; the owner approves the run. Cowork retests SP-034 to SP-039 afterwards.
+1. **Claude:** RC4 on `claude/beta-rc-4` (the clearer damaged-backup message, a restore test in a
+   clean browser with lots, payouts and closed months, SP-041). Its deploy waits for the feedback
+   form's link and the owner's "go".
 2. **Owner:** the decisions below (feedback form first), then checklist part B (own use, iPhone,
    feedback form linked) and the "go" to invite testers.
 3. **Owner, when ready:** the AI decisions in `docs/AI_OWNER_TEST.md` and `docs/AI_AUDIT.md` §4
