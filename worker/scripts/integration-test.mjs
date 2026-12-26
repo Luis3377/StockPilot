@@ -192,8 +192,11 @@ try {
   const chunked = await streamUpload(created.code, { totalBytes: 100 * 1024 * 1024 });
   await new Promise((r) => setTimeout(r, 500));
   // The Worker answers 413 and closes the connection; the client may see the answer or, if it
-  // was still sending, a reset. Either way the Worker's own log must show why it refused.
-  const answered = (chunked.status === 413 && chunked.text.includes('image_too_large')) || /ECONNRESET|EPIPE/.test(chunked.text);
+  // was still sending, a reset. `wrangler dev`'s proxy can also report that reset itself, as a 500
+  // "Network connection lost" (seen once in CI, 2026-12-26, with the Worker's refusal in its log).
+  // Either way the Worker's own log must show why it refused.
+  const proxyLostConnection = chunked.status === 500 && chunked.text.includes('Network connection lost');
+  const answered = (chunked.status === 413 && chunked.text.includes('image_too_large')) || /ECONNRESET|EPIPE/.test(chunked.text) || proxyLostConnection;
   check(
     'an oversized upload with no Content-Length is refused before it finishes',
     answered && chunked.sent < 100 * 1024 * 1024 && output.slice(logMark).includes('"evt":"upload_rejected","reason":"too_large"'),
