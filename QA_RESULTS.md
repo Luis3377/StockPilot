@@ -5,6 +5,141 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Review of voice conversation mode (`d4a1126`, PR #21), read only
+
+ChatGPT's `codex/voice-conversation` = `dc5925d` + two commits. Reviewed by Claude without editing
+the voice files; run on a clean checkout of `d4a1126`.
+
+| Check | Result |
+| --- | --- |
+| `npm run check`, `npm run test:tz`, Worker tests | Pass: 821 unit tests (and 821 in each of Chicago, Los Angeles, Tokyo), Worker 88 |
+| Full browser suite (`CI=1`, desktop + iPhone 13, 4 workers) | Pass: 521 passed, 0 failed, 0 flaky, 21 skipped, 18 min |
+| Standard (production) build | No speech recognition, speech playback or conversation code |
+| About 70 turns through the conversation engine (fees, corrections, what-ifs, stock, dates, currencies) | Every amount exact; details below |
+| iPhone 13 layout after six turns, stand-in speech | Draft card 16 of 88 px visible above the reply box (SP-049) |
+| Live regions while the microphone is open | Status line and interim words change (SP-048) |
+| Transcript past 8 exchanges | No entry added from the 9th turn; all entries rewritten (SP-047) |
+
+- **Money and percentage fees:** a spoken percentage is shown as an amount and needs "Use fee" or
+  "yes" (13.25% of 35.00 → 4.64; 50% of 10.05 → 5.03, rounded half-up without float error). A price or
+  quantity change after a percentage fee asks to confirm both; "cancel change" keeps both originals.
+  Over 100%, or "dollars … percent", is refused. Fixed fee amounts and percentages don't mix silently.
+- **Corrections:** "make it 25" asks "25 items or $25.00?" (Cowork's blocker, ChatGPT's SP-044); a
+  bare number with a draft is never applied without saying what changed. A new purchase while a draft
+  exists is refused ("I kept the draft unchanged"), never swapped in.
+- **Stale or late speech:** every microphone and speech callback checks a generation counter that
+  each stop, pause, interrupt, typed key, choice, Review, close or app switch moves on. The app's
+  voice never overlaps the microphone (it reopens 350 ms after playback ends). Only local voices
+  read replies, so reply text isn't sent to a speech service.
+- **Saving:** no voice code writes a record. "Save", "confirm", "looks good" and "review" only say
+  "Tap Review… Nothing has been saved." Review opens the existing item or sale form, which saves only
+  when the person confirms there.
+- **SP-042 and SP-043:** fixed and confirmed.
+- **Filed for PR #21:** SP-047 to SP-050 (`BUG_TRACKER.md`). None changes a record.
+
+## 2026-12-26 — Owner AI test merged with the beta (`dc5925d`, RC4 + voice entry)
+
+`claude/ai-owner-test` merged `beta` (only `CHANGELOG.md` conflicted; both sections kept) and the
+records branch `claude/rc4-voice-docs`. Run on the merge, nothing calling a real AI service:
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Pass: 780 unit tests (774 from the beta + the AI test's own) |
+| Worker tests | Pass: 125 (88 + the AI test's limits, pause, usage report and blind grading) |
+| Browser specs: assistant, scanner (mocked AI), voice, beta tools, clean-browser restore, leaving unsaved forms (desktop + iPhone 13) | Pass: 99 passed, 1 skipped (phone-only) |
+| `scripts/beta-ai-guard-check/run.sh` (10 real builds) | Pass: every beta build still refuses paid AI |
+| Owner AI build (`--mode aiowner`) | Builds; no speech-recognition code in it (voice appears only in beta builds) |
+
+## 2026-12-26 — RC4 + voice entry live (`dc5925d`): Claude's checks after the deploy, and a review of the voice commit
+
+The deploy happened before Claude's usual rerun on the deployed commit, so these ran afterwards, on a
+clean checkout of `dc5925d`.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` (typecheck, unit tests, build) | Pass: 774 unit tests |
+| `npm run test:tz` (Chicago, Los Angeles, Tokyo) | Pass: 774 in each |
+| Worker tests | Pass: 88 |
+| Full browser suite (`CI=1`, desktop + iPhone 13, 4 workers) | Pass: 505 passed, 0 failed, 0 flaky, 21 skipped (the usual desktop- or phone-only tests), 18 min. All 10 voice tests passed |
+| Standard (production) build from `dc5925d` | No speech-recognition code and no voice parser. The button's label is in the bundle but never shown (`CHANNEL === 'beta'`) |
+| Microphone, beta build, with a stand-in speech engine | Opening the window doesn't start the microphone. Start starts it; hiding the app, Esc while listening, and a result each stop it; a late "end" changes nothing. No page errors |
+| Run 52005618614 (run 4, approved by Luis3377) | Build and deploy jobs succeeded. Deploy log: "Feedback link inserted (1 place(s) in 1 file(s))". Neither log nor the artifact (51 files) holds a Google Form address; the artifact holds the stand-in once; `version.json` says `dc5925d-my4vwefl` |
+| Signed out | `stockpilot-beta.pages.dev`, its `/version.json`, the new deployment `a5f8bec8` and the old `d0efa57c` all answer `302` (sign-in) |
+
+**Review of the voice commit (`4e327ff..dc5925d`), read only** (ChatGPT is working in those files):
+
+- **Money:** amounts go through `parseMoneyInput`. Ambiguous number words ("one twenty", "twelve fifty",
+  "fifteen hundred"), comma decimals, cents without dollars, and a currency other than the one in
+  Settings are refused. A purchase total is split into a unit cost only when unit × quantity gives the
+  total back to the cent (3 for 10 → 3.3333 each, 10.00 total), and the item form shows that unit cost
+  unrounded. A sale's spoken amount goes to the sale form as a total, never recalculated. About 35
+  phrases tried: no wrong amount.
+- **Dates:** only a trailing "today" or "yesterday", on the local calendar (`addDays(todayISO(), -1)`);
+  anything else ("tomorrow", "on Monday", a date) is refused. No UTC date conversion.
+- **`hasDraft` in `Dialog.tsx`:** the item and sale forms opened from voice always ask "Discard what
+  you’ve typed?", even untouched or cleared. Intended (a dictated draft is work), but it departs from
+  SP-038 (a cleared form closes at once) and says "typed" for spoken words. Note only. The item form's
+  effect doesn't list `draft` among its dependencies; it works because the dialog reopens. Note only.
+- **Microphone:** none requested on opening; stopping clears the handlers first, so late events are
+  ignored; it stops when the app is hidden, the window closes or the page changes; errors offer the
+  keyboard microphone or typing.
+- **Saving:** voice never writes a record. Drafts open the existing item and sale forms, which save only
+  when the person confirms and keep their checks (closed months, stock, future dates).
+- **Accessibility:** the voice window passes axe (in `e2e/voice.spec.ts`). Filed: **SP-042** (S3: the
+  preview probably isn't read out by screen readers, because the live region appears with its text)
+  and **SP-043** (S4: hints for other currencies and over-large cents point at the wrong thing;
+  listening stops silently when the app is hidden).
+- **Lessons:** the voice button is hidden while practicing, and no lesson step points at it.
+
+## 2026-12-26 — Voice entry on top of RC4
+
+- 25 parser tests passed. Includes local yesterday across January 1, total vs each, cent precision, non-dollar settings, malformed amounts, fees and shipping.
+- Chromium 158 with Playwright via a local executable override. 10 voice tests across desktop and iPhone-sized Chromium, six existing unsaved-form tests and the mobile Reseller width sweep at 320–430 px passed. The desktop copy of the phone-only sweep skipped by design. Two desktop voice tests timed out when run alongside the unit suite, then passed unchanged with a single browser worker. The previous, shorter voice run passed 8/8.
+- Simulated speech results, blocked permission, unsupported browser fallback, stop and late callback, collector restrictions, sale review, profit and item lookup. The 320 px draft also passed the included axe checks.
+- An existing intent-mapping unit test timed out under concurrent load. The full suite passed 774/774 on the single-worker rerun. No test timeout or assertion was changed.
+- Physical voice recognition, iPhone Safari, Home Screen and live beta verification remain open. See [voice retest](docs/beta/VOICE_RETEST.md).
+
+## 2026-12-26 — Release candidate 4 `claude/beta-rc-4`: release checks (deployed later the same day as part of `dc5925d`)
+
+RC3 + the damaged-backup message (`c04a170`), SP-041 (`697b59e`), the feedback link added at deploy
+time (`492fa30`) and documentation. App and test code are final at `697b59e`; nothing under `src/` or
+`e2e/` changed after it. Checks on a clean checkout of `630ac81` (`npm ci`), except the full browser
+suite, which ran on `697b59e` (same app and test code).
+
+| Check | Result |
+| --- | --- |
+| `npm run check` (typecheck, unit tests, build) | **749 passed** (was 740: damaged backup, `hasUnsavedWork`, the feedback-link script) |
+| `npm run test:tz` (Chicago, Los Angeles, Tokyo) | **749 passed** in each |
+| `npm run test:worker` | **88 passed** (Worker unchanged from RC3) |
+| Full browser suite (`CI=1`, 2 workers, desktop 1366×900 + iPhone 13), on `697b59e` | **495 passed, 0 failed, 0 flaky**, 21 skipped (17.4 min). Was 483: + the damaged-backup test, the clean-browser restore drill and the 4 SP-041 tests, on both projects |
+| Layout specs with GitHub's fonts (`FONTCONFIG_FILE=scripts/ci-fonts/fonts.conf`): layout, segmented-labels, form-problems, leave-unsaved | **38 passed**, 8 skipped |
+| Upgrade check from the Oct 28 release (`claude/stockpilot-prototype`) and from RC3 (`020e760`) | **Passed** both: no differences |
+| Version guard (`scripts/version-guard-check/run.sh`) | **Passed** |
+| Paid-AI refusal (`scripts/beta-ai-guard-check/run.sh`) | **Passed** |
+| Beta build as the workflow now makes it (stand-in feedback address) + its AI-off check | OK: `version.json` present, scanner address unset; the stand-in in one file (the main script) |
+| Feedback-link step on that build (`scripts/feedback-link/insert.mjs`, made-up Google Form link) | Inserted in 1 place, no stand-in left; served: **Send feedback** opens the link, the welcome note points to Settings, no errors |
+| The same with no link set | Stand-in removed; no Send feedback button; the welcome note says to reply to the invitation |
+| The same with a link that isn't a Google Form's | **Refused**, exit 1, files unchanged (the deploy would stop) |
+| `SP-041` tests with the fix removed | 6 of 8 fail (the two "leaves without asking" cases pass either way, as they should) |
+
+**Clean-browser restore drill** (`e2e/restore-drill.spec.ts`): a business with bulk lots, a bought
+Max Bid plan, eBay reports with payouts, a count and two closed months is restored in one browser,
+photos are added, a backup is downloaded, and a brand-new browser context restores it from the
+welcome screen. Every stored record, the settings (apart from the last-backup time), the text of
+15 screens and the photo pixels match; a sale in a closed month is refused; the original is
+untouched. 10/10 with `--repeat-each=5` on both projects.
+
+**Feedback link, privacy:** the build log and the artifact carry only
+`https://feedback.invalid/stockpilot-beta-form` (it can't resolve). The real link comes from the
+`beta` environment's secret, set by Cowork with the owner's OK on 2026-12-26, and is written into
+the files only in the deploy job, after approval. Its log prints counts only. The link isn't in the
+repository. The forms are still closed: until they're published (checklist B4a), **Send feedback**
+leads to Google's "not published" page.
+
+Not checkable from this session: the live site signed in, a real iPhone, the update notice from a
+tab left open on RC3, Payouts switches with imported reports by a person. Those are Cowork's RC4
+retest (`docs/beta/COWORK_RC4_RETEST_HANDOFF.md`) and Luis (iPhone).
+
 ## 2026-12-26 — Cowork's RC3 retest on the live beta: PASS
 
 Claude Cowork, in Luis's browser, following `docs/beta/COWORK_RC3_RETEST_HANDOFF.md` on build
@@ -61,6 +196,22 @@ production branch: main`, and wrangler uploaded 51 files (46 new, 5 unchanged) t
 
 Not checkable from this session: the live site after signing in. That's Cowork's RC3 retest
 (`docs/beta/COWORK_RC3_RETEST_HANDOFF.md`).
+
+## 2026-12-25 — AI audit and the owner-only AI test (`claude/ai-owner-test`, on RC3 @ `020e760`)
+
+No real AI request, deploy, credential or change to the live scanner Worker. AI answers came from
+mocks in the browser and a fake Anthropic API on this machine.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | **746/746** (RC3's 740 + 6 for the owner build guard), build OK |
+| `npm run test:worker` | **107/107** (88 + 19 for the new safeguards); **113/113** on 2026-12-26 with the AI-account-limit tests (each documented refusal; they fail without the change) |
+| `npm run test:owner-test` (the owner Worker in workerd via `wrangler dev`, fake AI): as shipped AI is off and nothing reaches the AI; switched on locally: scan and AI answer work, per-code cap, other codes unaffected, pause/resume through the admin tool, "Check code" while paused, per-minute limit across codes, usage by code and purpose, configured model | **19/19**; **21/21** on 2026-12-26 (adds the workspace spend limit, 400, and a billing error, 402, through the real SDK) |
+| `npm run test:integration` (the live scanner's local-runtime check, on the new Worker code) | **Passed** |
+| Owner build in a browser (`playwright.ai-owner.config.ts`, desktop + iPhone 13) | **8/8**; **10/10** on 2026-12-26 (adds the AI account at its limit) |
+| Browser specs the change touches, standard config (scanner, assistant, beta readiness and tools, layout, navigation, install) | **146 passed**, 8 skipped |
+| `npm run build:ai-owner` / with another AI address / with the beta channel | OK / **refused** / **refused** (by the beta rule) |
+| `scripts/beta-ai-guard-check/run.sh` | **Passed** |
 
 ## 2026-12-25 — Beta release candidate 3 `claude/beta-rc-3` (app code final at `6737a47`)
 

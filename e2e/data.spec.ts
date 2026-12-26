@@ -118,6 +118,27 @@ test('an invalid backup file is rejected without changing data', async ({ page }
   await expect(dialog.getByRole('button', { name: 'Replace my data' })).toBeDisabled();
 });
 
+test('a backup that was cut short is refused in plain words, and another file can then be chosen', async ({ page }) => {
+  await onboard(page, 'Reseller');
+  await addItem(page, { name: 'Safe item' });
+  await nav(page, 'Settings');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
+  const whole = readFileSync(await download.path());
+  await page.getByRole('button', { name: 'Restore from backup' }).click();
+  const dialog = page.getByTestId('restore-dialog');
+  // An interrupted download or copy: the first half of a real backup.
+  await dialog.getByTestId('restore-file').setInputFiles({ name: 'stockpilot-backup.json', mimeType: 'application/json', buffer: whole.subarray(0, Math.floor(whole.length / 2)) });
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toHaveText('We couldn’t open this backup. The file may be incomplete or damaged. Please choose another StockPilot backup.');
+  await expect(alert).not.toContainText('JSON');
+  await expect(dialog.getByRole('button', { name: 'Replace my data' })).toBeDisabled();
+  // The whole file is accepted straight after, and the message goes.
+  await dialog.getByTestId('restore-file').setInputFiles({ name: 'stockpilot-backup.json', mimeType: 'application/json', buffer: whole });
+  await expect(dialog).toContainText('1 item');
+  await expect(alert).toBeHidden();
+  await expect(dialog.getByRole('button', { name: 'Replace my data' })).toBeEnabled();
+});
+
 test('demo data is clearly labeled and kept separate from real data', async ({ page }) => {
   await onboard(page, 'Reseller');
   await addItem(page, { name: 'My real item' });

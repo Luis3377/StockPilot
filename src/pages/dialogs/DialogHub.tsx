@@ -10,8 +10,13 @@ import { LotFormDialog, type BidLotPrefill } from './LotFormDialog';
 import { LotEditDialog } from './LotEditDialog';
 import { CrashProbe, ErrorBoundary } from '../../ui/ErrorBoundary';
 import { FormError } from '../ErrorScreens';
+import { VoiceDialog } from '../voice/VoiceDialog';
+import type { ItemDraft } from '../../domain/voice';
+import { CHANNEL } from '../../lib/buildInfo';
 
 interface DialogApi {
+  voice(): void;
+  reviewPurchase(draft: ItemDraft): void;
   addItem(): void;
   /** Add Item with the AI scanner highlighted (only offered when the scanner is enabled). */
   scanItem(): void;
@@ -37,7 +42,8 @@ interface DialogApi {
 const Ctx = createContext<DialogApi | null>(null);
 
 type Open =
-  | { kind: 'item'; itemId: string | null; scan?: boolean }
+  | { kind: 'voice' }
+  | { kind: 'item'; itemId: string | null; scan?: boolean; draft?: ItemDraft }
   | { kind: 'sale'; itemId: string | null; saleId: string | null; prefill?: SalePrefill }
   | { kind: 'payouts' }
   | { kind: 'stock'; itemId: string; mode: StockMode }
@@ -65,6 +71,8 @@ export function DialogHub({ children }: { children: ReactNode }) {
 
   const api = useMemo<DialogApi>(
     () => ({
+      voice: () => setOpen({ kind: 'voice' }),
+      reviewPurchase: draft => setOpen({ kind: 'item', itemId: null, draft }),
       addItem: () => setOpen({ kind: 'item', itemId: null }),
       scanItem: () => setOpen({ kind: 'item', itemId: null, scan: true }),
       editItem: (itemId) => setOpen({ kind: 'item', itemId }),
@@ -89,7 +97,9 @@ export function DialogHub({ children }: { children: ReactNode }) {
       {/* A form that fails to render is replaced by a message; closing it (or opening another) tries again. */}
       <ErrorBoundary area="form" resetKey={open} fallback={(error) => <FormError error={error} onClose={close} />}>
       {open && <CrashProbe area="dialog" />}
+      {CHANNEL === 'beta' && open?.kind === 'voice' && <VoiceDialog onClose={close} />}
       <ItemFormDialog
+        draft={open?.kind === 'item' ? open.draft : undefined}
         open={open?.kind === 'item'}
         itemId={open?.kind === 'item' ? open.itemId : null}
         scan={open?.kind === 'item' && Boolean(open.scan)}

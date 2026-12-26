@@ -19,6 +19,8 @@ import { parseNumberInput } from '../../domain/numbers';
 
 /** Values to start a new sale with (e.g. from an eBay order in payout reconciliation). The user still checks and saves it. */
 export interface SalePrefill {
+  voice?: boolean;
+  otherExpenses?: number;
   quantity?: number;
   /** Total for the quantity. */
   total?: number;
@@ -87,7 +89,7 @@ function initial(sale: Sale | undefined, itemId: string | null, askingPrice: num
       fees: prefill.fees ? prefill.fees.toFixed(2) : '',
       feeMode: 'amount',
       shipping: prefill.shipping ? prefill.shipping.toFixed(2) : '',
-      otherExpenses: '',
+      otherExpenses: prefill.otherExpenses ? prefill.otherExpenses.toFixed(2) : '',
       saleDate: prefill.saleDate ?? todayISO(),
       notes: prefill.notes ?? '',
       dateException: '',
@@ -245,8 +247,9 @@ export function SaleFormDialog({ open, itemId, saleId, prefill, onClose, onAddIt
     <Dialog
       open={open}
       onClose={onClose}
+      hasDraft={prefill?.voice}
       title={sale ? 'Edit sale' : 'Record a sale'}
-      description={sale ? 'Stock and profit update automatically when you save.' : 'Stock goes down automatically when you save.'}
+      description={prefill?.voice ? 'Check the item, total and expenses before recording this sale.' : sale ? 'Stock and profit update automatically when you save.' : 'Stock goes down automatically when you save.'}
       size="lg"
       dismissOnBackdrop={false}
       testId="sale-form"

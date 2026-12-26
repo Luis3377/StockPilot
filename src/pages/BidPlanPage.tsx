@@ -38,7 +38,8 @@ import { BidForm } from './bids/BidForm';
 import { BidResults } from './bids/BidResults';
 import { BidPurchaseDialog } from './bids/BidPurchaseDialog';
 import { LearnCard } from './bids/LearnCard';
-import { draftFromPlan, isDirty, toBidInput, type BidDraft } from './bids/bidDraft';
+import { draftFromPlan, hasUnsavedWork, isDirty, toBidInput, type BidDraft } from './bids/bidDraft';
+import { useLeaveQuestion } from '../ui/LeaveQuestion';
 
 export const STATUS_TONES: Record<BidPlanStatus, Tone> = { draft: 'accent', purchased: 'good', passed: 'neutral', lost: 'warn' };
 
@@ -83,6 +84,8 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
 
   const locked = plan !== null && plan.status !== 'draft';
   const dirty = !locked && isDirty(draft, plan);
+  // Going to another screen with work not saved asks first, as the dialogs do (SP-041).
+  const leaveQuestion = useLeaveQuestion(!locked && hasUnsavedWork(draft, plan));
   const { input, typing } = toBidInput(draft);
   // Format problems show as you type; "required" ones only after trying to save.
   const live = { ...bidPlanErrors(input), ...typing };
@@ -168,6 +171,7 @@ function PlanEditor({ plan }: { plan: BidPlan | null }) {
 
   return (
     <>
+      {leaveQuestion}
       <Link to="/inventory/bids" className="mb-3 inline-flex items-center gap-1 text-sm text-ink-2 hover:text-ink">
         <ArrowLeft className="size-4" /> Max bid plans
       </Link>

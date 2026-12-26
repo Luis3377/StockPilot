@@ -111,6 +111,8 @@ export function verifyBackup(file: BackupFile, text: string): BackupCheck {
   try {
     parsed = parseBackup(text);
   } catch (e) {
+    // Shown after "checking it found a problem: …", about the file just saved, not one being chosen.
+    if (e instanceof Error && e.message === UNREADABLE_BACKUP) return { ok: false, problems: ['the saved file couldn’t be read back (it may be incomplete)'] };
     return { ok: false, problems: [e instanceof Error ? e.message : 'The file could not be read back.'] };
   }
   const problems = [...parsed.problems];
@@ -119,6 +121,12 @@ export function verifyBackup(file: BackupFile, text: string): BackupCheck {
   return { ok: problems.length === 0, problems };
 }
 
+/**
+ * A chosen file that can't be read at all: usually cut short (an interrupted download, copy or
+ * sync) or not a backup. Says what to do instead of naming the file format.
+ */
+export const UNREADABLE_BACKUP = 'We couldn’t open this backup. The file may be incomplete or damaged. Please choose another StockPilot backup.';
+
 const isImageDataUrl = (v: unknown): v is string => typeof v === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(v);
 
 export function parseBackup(text: string): ParsedBackup {
@@ -126,7 +134,7 @@ export function parseBackup(text: string): ParsedBackup {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new DomainError("This file isn't a StockPilot backup (it isn't valid JSON).");
+    throw new DomainError(UNREADABLE_BACKUP);
   }
   if (typeof raw !== 'object' || raw === null || (raw as { format?: unknown }).format !== BACKUP_FORMAT) {
     throw new DomainError("This file isn't a StockPilot backup.");

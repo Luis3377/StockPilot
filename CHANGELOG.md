@@ -4,7 +4,58 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
-## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; in the private beta since 2026-12-26 as build `020e760-my4qxexo`)
+## [Unreleased] — owner-only AI test, `claude/ai-owner-test` (on top of the beta, `dc5925d`: RC4 + voice entry; not deployed, AI off)
+
+For the owner only. The private beta and production are unchanged and have no AI.
+
+### Added
+- **Owner AI test build** (`npm run build:ai-owner`): an "AI test" badge, AI calls only to its own
+  address, served by its own Worker (`worker/wrangler.owner-test.toml`, AI switched off).
+- **Worker safeguards for a $10 monthly budget:** an allowance per invite code, a per-minute limit
+  across all codes, an emergency pause (`admin.mjs pause` / `resume`), and a usage report by code,
+  purpose and day with warnings. Off unless set.
+- Clear messages in the app when AI is paused, a code's monthly allowance is used, or too many
+  requests arrive at once (that one can be retried).
+- Sonnet 5.6 and Opus 5.6 can be chosen; the owner test uses Sonnet 5.6.
+- **Blind grading for the model comparison** (`worker/scripts/compare-models.ts --expected`, then
+  `--grade`; plan in `docs/AI_MODEL_COMPARISON.md`). Expected answers are fixed before the run, the
+  answers are graded as A, B, C without model names, and the agreed rules pick the cheapest model
+  that meets them. Tooling only: the comparison hasn't been run (it costs money and needs Luis's OK).
+- **When the AI account can't pay** (its spending limit or the organization's is reached, or the
+  credit is used up), scans and AI answers say so plainly, without "Try again", charge nothing and
+  give the scan back. Before, they said the AI service had a problem, or was busy, and to retry.
+
+### Fixed
+- A 5.6 model's answer that stops before matching the required format is now reported as an
+  unusable answer instead of being read.
+
+## [Unreleased] — voice entry, `codex/voice-entry-beta` (on top of RC4 @ `4e327ff`; in the private beta since 2026-12-26 as build `dc5925d-my4vwefl`, with RC4)
+
+- **Talk to StockPilot** on Overview and Inventory prepares editable purchase and sale drafts, finds items by name or SKU and answers supported questions. Browser speech recognition is optional. The paid scanner stays off.
+
+## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; in the private beta since 2026-12-26 as part of build `dc5925d-my4vwefl`, with voice entry)
+
+Database version (2), backup format and stored records are unchanged.
+
+### Changed
+- **A damaged or incomplete backup file** is now refused with "We couldn’t open this backup. The file
+  may be incomplete or damaged. Please choose another StockPilot backup." instead of "it isn't valid
+  JSON". Another file can be chosen straight away.
+- **The beta's feedback link** is added when the beta is deployed, from a GitHub secret, so it never
+  appears in the public build log or build files. With it, Settings → Feedback & problems → Send
+  feedback opens the feedback form, and the welcome note points there.
+
+### Fixed
+- **Leaving an unsaved Max Bid plan** (another screen, Back, reload) now asks "Discard what you’ve
+  typed?", like the forms in dialogs. Keep editing keeps everything typed. An untouched or cleared
+  form, and a saved plan without changes, leave without asking (SP-041).
+
+### Tests
+- A restore into a completely clean browser: a business with bulk lots, payouts, two closed months
+  and photos is backed up, restored in a new browser from the welcome screen, and compared record by
+  record, screen by screen and pixel by pixel; closed months stay closed.
+
+## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; in the private beta on 2026-12-26 as build `020e760-my4qxexo`, replaced the same day by `dc5925d-my4vwefl`)
 
 Fixes from Cowork's retest of RC2 and what turned up looking for the same causes. Database version
 (2), backup format and stored records are unchanged.

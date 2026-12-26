@@ -5,8 +5,9 @@ export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_V
 export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
 export const BUILT_AT: string = typeof __BUILT_AT__ === 'string' ? __BUILT_AT__ : '';
 
-/** 'beta' on the private beta site; 'production' everywhere else. */
-export const CHANNEL: 'beta' | 'production' = import.meta.env.VITE_CHANNEL === 'beta' ? 'beta' : 'production';
+/** 'beta' on the private beta site, 'ai-owner' on the owner-only AI test, 'production' everywhere else. */
+export const CHANNEL: 'beta' | 'ai-owner' | 'production' =
+  import.meta.env.VITE_CHANNEL === 'beta' ? 'beta' : import.meta.env.VITE_CHANNEL === 'ai-owner' ? 'ai-owner' : 'production';
 
 /** The beta feedback form, when one is configured for this build. Only https links are used. */
 export const FEEDBACK_URL: string | null = (() => {

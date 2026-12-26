@@ -48,6 +48,12 @@ export class UsageLedger extends DurableObject<Env> {
   usage(now: number, limits: Limits) {
     return this.core.usage(now, limits);
   }
+  pause(reason: string, now: number) {
+    return this.core.pause(reason, now);
+  }
+  resume() {
+    return this.core.resume();
+  }
 }
 
 export default {
