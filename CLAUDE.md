@@ -50,13 +50,14 @@ approval; never create or push `beta` without the owner's explicit "go".
   Both were pushed on 2026-12-24 with the owner's OK. The owner approved `d91e75b` for the first
   beta deploy (2026-12-25). Every beta deploy needs the owner's "go" for a named commit, then
   their approval of the run.
-- **Beta release candidate 2 (newest line, deployed):** `claude/beta-rc-2` = `claude/beta-rc-1` @
-  `4c938a7` + the fixes from the first beta's QA (SP-018 to SP-033). Continue from it. The owner
-  approved `f5261ab` (2026-12-25); `beta` points at it (build `f5261ab-my3espgm`). The retest is
-  `docs/beta/COWORK_RC2_RETEST_HANDOFF.md`. Move `beta` only by fast-forward, never force.
-- **Beta release candidate 3 (newest line, not deployed):** `claude/beta-rc-3` = `claude/beta-rc-2`
-  @ `52a9558` + the fixes from Cowork's RC2 retest (SP-034 to SP-040). Continue from it. Deploying
-  it needs the owner's "go" for a named commit, like every beta deploy.
+- **Beta release candidate 2:** `claude/beta-rc-2` = `claude/beta-rc-1` @ `4c938a7` + the fixes
+  from the first beta's QA (SP-018 to SP-033). Deployed 2026-12-25 as `f5261ab` (build
+  `f5261ab-my3espgm`), replaced by RC3. Move `beta` only by fast-forward, never force.
+- **Beta release candidate 3 (newest line, deployed):** `claude/beta-rc-3` = `claude/beta-rc-2`
+  @ `52a9558` + the fixes from Cowork's RC2 retest (SP-034 to SP-040). Continue from it. The owner
+  approved `020e760` (2026-12-26); `beta` points at it (build `020e760-my4qxexo`, run 51988986908).
+  The retest is `docs/beta/COWORK_RC3_RETEST_HANDOFF.md`. Every beta deploy needs the owner's "go"
+  for a named commit, then their approval of the run.
 - **Owner AI test (not deployed, paid AI off):** `claude/ai-owner-test` = RC3 + the AI audit, the
   owner-only AI build (`npm run build:ai-owner`) and a separate Worker config
   (`worker/wrangler.owner-test.toml`, Worker `stockpilot-ai-owner-test`, ships with AI switched off).

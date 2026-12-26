@@ -4,15 +4,14 @@ _Written 2026-12-26 by Claude Code, for Claude Cowork working in Luis's browser,
 It contains no credentials, account IDs or email addresses. Keep the report the same way: the
 repository is public._
 
-> **Draft until the deploy finishes.** The `{{…}}` placeholders below (deploy date, build, run,
-> deployment address) are filled in once Luis has approved the run and the deploy has been checked.
-> Don't start this pass before then.
+> **Ready (2026-12-26).** RC3 is deployed and Claude Code's checks after the deploy passed
+> (`QA_RESULTS.md`, "Release candidate 3 deployed").
 
 ## Status
 
-- **Deployed {{DEPLOYED}}** with Luis's "go" and approval: commit
-  `020e760e7d777a2977c357b6e6ba8bb2bdde6739` (`claude/beta-rc-3`), build **`{{BUILD}}`**,
-  GitHub run {{RUN}}, new deployment address `{{DEPLOY_ADDR}}`. Claude Code's checks before and
+- **Deployed 2026-12-26, 19:15 UTC** with Luis's "go" and approval: commit
+  `020e760e7d777a2977c357b6e6ba8bb2bdde6739` (`claude/beta-rc-3`), build **`020e760-my4qxexo`**,
+  GitHub run 51988986908, new deployment address `https://d0efa57c.stockpilot-beta.pages.dev`. Claude Code's checks before and
   after the deploy are in `QA_RESULTS.md`.
 - RC3 changes no stored records and no data code; it fixes what the RC2 retest found
   (`BUG_TRACKER.md` SP-034 to SP-039).
@@ -41,20 +40,21 @@ anything differs from this document, **[STOP]** and report what you saw.
 
 In the beta, outside demo mode, write down: Overview **Inventory cost**, **Items in stock** and the
 number of items; Sales & Profit → **All time** **Revenue**, **Net profit** and the number of sales;
-the number of counts in Count Check's history. (If you did this before the deploy, use those.)
+the number of counts in Count Check's history. (If you did this before the deploy, use those:
+Cowork recorded this baseline on RC2 before the deploy, on 2026-12-26.)
 
 ## Part 1. Signed out: everything must ask for the sign-in
 
 [COWORK] In a clean browser, open `https://stockpilot-beta.pages.dev`, `/version.json`,
-`/manifest.webmanifest`, the new deployment's address `{{DEPLOY_ADDR}}`, the RC2 one
+`/manifest.webmanifest`, the new deployment's address `https://d0efa57c.stockpilot-beta.pages.dev`, the RC2 one
 `https://fd8b5dcf.stockpilot-beta.pages.dev`, and `https://check-790.stockpilot-beta.pages.dev`.
 [CHECK] All show the sign-in page. Otherwise **[STOP]**.
 
 ## Part 2. Signed in: the new build and the old records
 
 1. [CHECK] An open beta tab from before shows **"A new version is available"**; reload it.
-2. [CHECK] `/version.json` shows `"build":"{{BUILD}}"`. Settings → About shows
-   "Version 0.1.0 (build {{BUILD}}) · Private beta". Beta label in the header.
+2. [CHECK] `/version.json` shows `"build":"020e760-my4qxexo"`. Settings → About shows
+   "Version 0.1.0 (build 020e760-my4qxexo) · Private beta". Beta label in the header.
 3. [CHECK] **No AI anywhere** (no "Scan with AI", no AI scanner settings, no "Explain with AI").
 4. [CHECK] Every Part 0 figure is **exactly the same**. Any difference: **[STOP]**.
 
