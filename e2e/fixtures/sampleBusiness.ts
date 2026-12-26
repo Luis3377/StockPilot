@@ -41,7 +41,7 @@ function monthOf(date: string) {
 }
 
 /** Decides every checklist step of a finished month (acknowledging issues, with reasons) and closes it. */
-function closeWholeMonth(data: AppData, settings: Settings, month: string, today: string): AppData {
+export function closeWholeMonth(data: AppData, settings: Settings, month: string, today: string): AppData {
   let d = data;
   for (const s of closeChecklist(d, settings, month, today).steps) {
     const attention = s.issues.some((i) => i.severity === 'attention');

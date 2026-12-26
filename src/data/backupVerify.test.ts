@@ -65,7 +65,7 @@ describe('verifyBackup: every backup is read back as Restore would before it cou
     const data = startLedger(buildDemoData());
     const settings = defaultSettings();
     const file = createBackup('real', settings, data, []);
-    expect(verifyBackup(file, JSON.stringify(file).slice(0, 500))).toEqual({ ok: false, problems: ["This file isn't a StockPilot backup (it isn't valid JSON)."] });
+    expect(verifyBackup(file, JSON.stringify(file).slice(0, 500))).toEqual({ ok: false, problems: ['the saved file couldn’t be read back (it may be incomplete)'] });
   });
 });
 
