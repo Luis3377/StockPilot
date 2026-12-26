@@ -1,26 +1,35 @@
 # Project status
 
-_Last updated: 2026-12-26 (release candidate 4 ready on `claude/beta-rc-4`, not deployed; RC3 live in the private beta; owner-only AI test on `claude/ai-owner-test`)_
-
-## Voice entry development branch · 2026-12-26
-
-`codex/voice-entry-beta` builds on RC4 (`4e327ff`). The private beta adds **Talk to StockPilot** for English
-purchase and sale drafts, inventory lookup and answers calculated from records. The browser can handle
-speech, with typed input and keyboard dictation as fallbacks. No paid AI or service changes.
-Before release, check the branch against the latest beta, get the owner's go for the named candidate,
-retain the GitHub beta approval and run both the RC4 retest and [voice retest](docs/beta/VOICE_RETEST.md).
-Physical microphone and iPhone checks remain open.
+_Last updated: 2026-12-26 (RC4 + voice entry live in the private beta as build `dc5925d-my4vwefl`; ChatGPT building a voice conversation mode on its own branch; owner-only AI test on `claude/ai-owner-test`)_
 
 ## Where things stand
 
-- **Release candidate 4 is ready, not deployed** (`claude/beta-rc-4` = RC3 + the RC4 changes): the
-  damaged-backup message ChatGPT and Cowork asked for, SP-041 fixed (leaving an unsaved Max Bid plan
-  asks first), a browser test restoring a business with lots, payouts and closed months into a clean
-  browser, and the feedback form's link added only in the approval-gated deploy job, from the
-  secret `BETA_FEEDBACK_URL` (set on `beta` by Cowork with the owner's OK, 2026-12-26), so it never
-  appears in the public log or build files. Release checks in `QA_RESULTS.md`; retest guide
-  `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`. The deploy waits for the owner's "go" for a named commit.
-- **Release candidate 3 is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
+- **RC4 + voice entry is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
+  Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
+  (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by
+  ChatGPT), deployed 2026-12-26 20:42 UTC by run 52005618614 (run 4), approved by Luis3377; new
+  deployment `a5f8bec8.stockpilot-beta.pages.dev`. The feedback link went in at deploy time ("Feedback
+  link inserted"); neither log nor the artifact holds it. **Skipped before this deploy:** Claude's
+  rerun of the release checks on the deployed commit and the RC4 guide's Part 0, so the update
+  notice couldn't be checked on it.
+- **Checked after the deploy.** Cowork, live: the build; saved figures identical to the baseline;
+  signed out goes to the sign-in; Send feedback with the right link; the damaged-backup wording;
+  SP-041 asks, keeps and discards, and an untouched form leaves; a typed voice purchase and sale in
+  demo mode (profit up exactly 6.00). Claude, on `dc5925d`: unit tests 774 in three time zones,
+  Worker 88, the full browser suite (505 passed, 0 failed, 0 flaky, 21 skipped), the deploy and build logs and the artifact (no form link, every address
+  still `302`s signed out), and a review of the voice commit (`QA_RESULTS.md`): no money or date
+  defect found; SP-042 (previews probably not read out by screen readers, S3) and SP-043 (small
+  wording gaps, S4) filed for the voice branch.
+- **Voice entry** ("Talk to StockPilot", beta only, English): turns a spoken or typed sentence into a
+  purchase or sale draft that opens in the normal item or sale form, finds items, and answers
+  questions with the rule-based engine. It never saves by itself, and refuses anything ambiguous.
+  Still open: a real microphone and a real iPhone (`docs/beta/VOICE_RETEST.md`). ChatGPT is building a
+  conversation mode on a separate branch and leaves `beta` alone while testing; until it's
+  finished, Claude stays out of `src/pages/voice` and `src/domain/voice*`.
+- **RC4** (`claude/beta-rc-4` @ `4e327ff`: the damaged-backup message, SP-041, a clean-browser restore
+  test, the feedback link at deploy time) is part of what's live. Its release checks (on `630ac81`,
+  same app code) are in `QA_RESULTS.md`; retest guide `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`.
+- **Release candidate 3 was live in the private beta** (2026-12-26, 19:15 to 20:42 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`020e760-my4qxexo`**, commit `020e760e7d777a2977c357b6e6ba8bb2bdde6739`
   (`claude/beta-rc-3`), deployed 2026-12-26 19:15 UTC after the owner's "go" and approval (run
   51988986908; new deployment `d0efa57c.stockpilot-beta.pages.dev`). It fixes Cowork's RC2 retest
@@ -60,8 +69,10 @@ Physical microphone and iPhone checks remain open.
   `stockpilot-beta` (production branch `main`); Access on the main and every preview address (two
   applications, one shared policy with only the owner's email); Pages-only API token (expires
   **2027-03-24**); GitHub `beta` environment with reviewer, `beta`-only branch rule and both secrets.
-- **Branches on GitHub:** `beta` = `020e760` (what's deployed; a push to it deploys only after
-  approval). `claude/beta-rc-3` = RC3 (`020e760` + documentation-only commits; continue from it).
+- **Branches on GitHub:** `beta` = `dc5925d` (what's deployed; a push to it deploys only after
+  approval). `codex/voice-entry-beta` = `dc5925d` (ChatGPT). `claude/beta-rc-4` = RC4 (`4e327ff`).
+  `claude/rc4-voice-docs` = these records, from `dc5925d` (start new work from `dc5925d`).
+  `claude/beta-rc-3` = RC3 (`020e760` + documentation-only commits).
   `claude/beta-rc-2` = RC2 (`f5261ab` + documentation-only commits).
   `claude/beta-rc-1` @ `4c938a7` (the first beta `d91e75b` + two docs commits). PR #17
   (`claude/beta-rc-2` → `claude/beta-rc-1`) and PR #16 are open, not merged.
@@ -70,7 +81,7 @@ Physical microphone and iPhone checks remain open.
 - **The first beta** (`d91e75b-my2j3v2t`, deployed 2026-12-25 05:19 UTC) and its QA by Cowork:
   private, Beta, no AI, arithmetic exact; ten defects and twelve observations, all fixed in RC2.
 - Not done, by the owner's limits: no merges, no production change, no paid AI, scanner Worker
-  untouched, no testers invited, no forms published, no expenses.
+  untouched, no testers invited, no forms published, no expenses. Production is still `281d57b`.
 
 ## Phase plan
 
@@ -87,12 +98,16 @@ Physical microphone and iPhone checks remain open.
 
 ## Next step
 
-1. **Owner:** the "go" for a named RC4 commit (proposed in `QA_RESULTS.md`, RC4 entry), then
-   approval of the run. **Before the deploy, Cowork keeps a beta tab open on RC3** (the update-notice
-   check, `docs/beta/COWORK_RC4_RETEST_HANDOFF.md` step 0.2). After it, Cowork's RC4 retest.
-2. **Owner:** publish and open both feedback forms before inviting anyone (checklist B4a), then the
-   rest of checklist part B (own use, iPhone) and the "go" to invite testers.
-3. **Owner, when ready:** the AI decisions in `docs/AI_OWNER_TEST.md` and `docs/AI_AUDIT.md` §4
+1. **Cowork and Luis, on `dc5925d`:** the rest of the RC4 retest (the guide's "Status" lists what's
+   left: the clean-browser restore by hand, Back and saved plans for SP-041, Payouts with the sample
+   reports, the phone) and the voice checklist with a real microphone and a real iPhone.
+2. **Before the next beta deploy** (ChatGPT's conversation mode, or anything else): the owner's "go"
+   for a named commit; Claude reruns the release checks on that commit; Cowork keeps a beta tab open
+   beforehand, so the update notice is finally checked.
+3. **Owner:** publish and open both feedback forms before inviting anyone (checklist B4a); the About
+   wording for dictation (decision 10); then the rest of checklist part B and the "go" to invite
+   testers.
+4. **Owner, when ready:** the AI decisions in `docs/AI_OWNER_TEST.md` and `docs/AI_AUDIT.md` §4
    (branch `claude/ai-owner-test`); first, Cowork's read-only account check
    (`docs/beta/COWORK_AI_ACCOUNT_CHECK_HANDOFF.md` on that branch).
 
@@ -160,6 +175,14 @@ Actions only the owner can take (sign-in, payment details, credentials, approval
    `claude/ai-owner-test`), write its expiry date here so it's renewed in time.
 9. Later: authorization for the top-down merges and the production deploy
    (`docs/INTEGRATION_PLAN.md`, `docs/RELEASE_CHECKLIST.md` part D).
+10. **Settings → About says "your records never leave this device"**, but with Talk to StockPilot's
+   microphone, the browser or keyboard may send what's said (item names, prices) to its own speech
+   service. The voice window and the tester guide say so; About doesn't. Proposed beta-only wording (Claude, 2026-12-26):
+   "No AI model is used for insights, and StockPilot never sends your records anywhere. If you use
+   the microphone in Talk to StockPilot, your browser or phone keyboard turns your speech into text
+   and may send what you say, such as item names and prices, to its own speech service (for
+   example Google's in Chrome or Apple's in Safari). Typing sends nothing." The production build keeps
+   today's sentence (it has no voice). Not changed yet: waiting for the owner's OK and ChatGPT's voice branch.
 
 **Important for any release:** never roll back the live site to the Oct 28 version once users
 have the new one. The old code would delete the new kinds of records on its next save (with the
@@ -170,6 +193,17 @@ version guard, it can't open them at all).
 _None._
 
 ## Session log
+
+### Session (RC4 + voice live) — 2026-12-26
+- RC4 went live together with ChatGPT's voice entry (`dc5925d`, run 52005618614, approved by the
+  owner) before Claude's rerun on the deployed commit and before the RC4 guide's Part 0.
+- Afterwards, on a clean checkout of `dc5925d`: every unit and Worker test, the full browser suite,
+  the production build (no voice code), the microphone lifecycle, the run's logs and artifact (no
+  form link), signed-out answers. Read-only review of the voice commit: SP-042 and SP-043 filed for the
+  voice branch, no fix by Claude (ChatGPT is working in those files).
+- Records brought up to date on `claude/rc4-voice-docs` (from `dc5925d`). `beta` merged into
+  `claude/ai-owner-test` (only `CHANGELOG.md` conflicted). Proposed About wording for dictation
+  (decision 10).
 
 ### Session 1 (RC2 deploy) — 2026-12-25
 - Cowork's Part 0 baseline (read on `d91e75b`, made-up records) and the owner's "go" for

@@ -52,7 +52,9 @@ problem with a workaround · **S4** minor polish.
 | SP-038 | Esc asked "Discard what you’ve typed?" after the typing had been deleted again | S4 | Forms | Fixed (`89e9cd3`) |
 | SP-039 | Timer start and closed-month dates used the browser's 12/25/2026 format | S4 | Wording / Dates | Fixed (`2a2ee2c`) |
 | SP-040 | Worker budget test waited a fixed 20 ms; failed once in three runs on a busy machine | S2 | Tests | Fixed (`6737a47`) |
-| SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Fixed in RC4 (`697b59e`, `claude/beta-rc-4`); retest pending |
+| SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Fixed in RC4 (`697b59e`); confirmed live on `dc5925d` by Cowork (asks, keeps, discards; untouched leaves). Back, saved plans and phone still to retest |
+| SP-042 | Voice: the preview of a purchase, sale, answer or search is probably not read out by screen readers | S3 | Voice / Accessibility | Open: for the voice branch (ChatGPT); confirm with VoiceOver or NVDA |
+| SP-043 | Voice: misleading hints for other currencies and over-large cents, and listening stops silently when the app is hidden | S4 | Voice | Open: for the voice branch (ChatGPT) |
 
 ## Details
 
@@ -573,3 +575,29 @@ problem with a workaround · **S4** minor polish.
 - **Limits:** Safari on iPhone doesn't ask on reload or closing the tab (no browser does it there).
   A link opened in a new tab isn't asked about (nothing is lost).
 
+### SP-042 — Voice: previews probably aren't read out by screen readers
+- **Found:** 2026-12-26, Claude Code's review of `dc5925d` (voice entry), from the code.
+- **Where:** `src/pages/voice/VoiceDialog.tsx`: the result area is
+  `{result && <div aria-live="polite">…</div>}`, so the live region is created together with its
+  content. Most screen readers announce changes inside a live region that already exists, not one
+  that appears with its text. Help messages are `role="alert"` and are announced. The purchase,
+  sale, answer and search previews are not.
+- **Expected:** after Preview, a screen reader user hears the draft ("New item · 3 × lamps · $45.00
+  total…") or the answer without hunting for it.
+- **Suggested fix:** keep the live region always rendered (empty until there's a result), and put
+  the result inside it. Confirm with VoiceOver (iPhone, Mac) or NVDA (Windows).
+- **Not fixed by Claude:** ChatGPT is working in `src/pages/voice` (conversation mode).
+
+### SP-043 — Voice: three small wording gaps
+- **Found:** 2026-12-26, Claude Code's review of `dc5925d`, reproduced with the parser.
+- "I bought a lamp for 10 euros" or "… 12 pounds" gets "Try “for 45 total at a garage sale
+  yesterday”…", the hint about where it was bought, instead of saying to give the amount without a
+  currency. Only "$" and "dollars" get the currency hint. "5 dollars and 100 cents" gets the same
+  misleading hint. All of them are refused, so nothing wrong is saved.
+- If the app is hidden while listening (another app, the lock screen), listening stops, which is
+  right, but nothing says so: the note goes back to the privacy text. Suggested: "Listening stopped
+  when you left the app."
+- For the record, not a defect: a name that starts with a number word is read as a quantity ("I
+  bought eight track player for 20" → 8 × "track player"), and "I bought lamps for 10" → 1 ×
+  "lamps". The preview shows the quantity before anything is saved.
+- **Not fixed by Claude:** ChatGPT is working in those files.

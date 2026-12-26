@@ -4,15 +4,25 @@ _Written 2026-12-26 by Claude Code, for Claude Cowork working in Luis's browser,
 It contains no credentials, account IDs, email addresses or the feedback form's link. Keep the
 report the same way: the repository is public._
 
-> **Draft: RC4 is not deployed.** It is deployed only after Luis's "go" for a named commit and his
-> approval of the run. Claude Code then fills in the placeholders below (`<build>`, `<run>`,
-> `<deployment>`) and says it's ready. **Before the deploy, do step 0.2** (keep a tab open on
-> RC3): it's the only way to check the update notice.
+> **Deployed 2026-12-26, together with voice entry** (`codex/voice-entry-beta`, one commit on top of
+> RC4 `4e327ff`): build **`dc5925d-my4vwefl`**, approved by Luis. Claude Code's pre-deploy rerun and
+> Part 0 didn't happen before it, so **step 2.1 (the update notice) can't be checked on this
+> deploy**: keep a tab open before the next one. Voice has its own checklist,
+> `docs/beta/VOICE_RETEST.md`. What Cowork has already checked is under "Status".
 
 ## Status
 
-- **Proposed:** commit `<commit>` (`claude/beta-rc-4`), build `<build>`, GitHub run `<run>`, new
-  deployment address `https://<deployment>.stockpilot-beta.pages.dev`. Not deployed yet.
+- **Deployed 2026-12-26, 20:42 UTC:** commit `dc5925d04225b793c0428420c389e349456035ea` (`beta`,
+  `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + voice entry), build
+  **`dc5925d-my4vwefl`**, GitHub run 52005618614 (run 4, approved by Luis3377), new deployment
+  address `https://a5f8bec8.stockpilot-beta.pages.dev`. The deploy log says "Feedback link
+  inserted (1 place(s) in 1 file(s))"; the build log and the run's artifact hold only the stand-in.
+- **Already checked by Cowork on the live beta (2026-12-26):** the build; Part 0 figures identical
+  to the RC2/RC3 baseline; signed out goes to the sign-in; Send feedback present with the right link;
+  the damaged-backup wording (3.1); SP-041 asks, keeps and discards, and an untouched form leaves
+  without asking (4.1–4.3, 4.5). **Still to do:** 2.1 (not possible on this deploy, see above), 3.2–3.4
+  (the clean-browser restore by hand), 4.4 and 4.6–4.8, 5.3, Part 6 (Payouts with the sample
+  reports), 7.3, Part 8 (real iPhone, Luis) and the voice checklist.
 - RC4 = RC3 + a plain message for a damaged backup, SP-041 (an unsaved Max Bid plan is lost without
   warning), a restore test in a clean browser (automated), and the feedback form's link added at
   deploy time from the secret `BETA_FEEDBACK_URL`. No stored record, database version (2) or backup
@@ -56,7 +66,7 @@ screenshots showing an email, a code or the form's link. If anything differs fro
 ## Part 1. Signed out: everything must ask for the sign-in
 
 [COWORK] In a clean browser, open `https://stockpilot-beta.pages.dev`, `/version.json`,
-`/manifest.webmanifest`, the new deployment's address `https://<deployment>.stockpilot-beta.pages.dev`,
+`/manifest.webmanifest`, the new deployment's address `https://a5f8bec8.stockpilot-beta.pages.dev`,
 the RC3 one `https://d0efa57c.stockpilot-beta.pages.dev`, and `https://check-790.stockpilot-beta.pages.dev`.
 [CHECK] All show the sign-in page. Otherwise **[STOP]**.
 
@@ -64,8 +74,9 @@ the RC3 one `https://d0efa57c.stockpilot-beta.pages.dev`, and `https://check-790
 
 1. [CHECK] **The tab from step 0.2:** switch to another tab for 5 minutes or more, then back (or
    leave it up to 30 minutes). It shows **"A new version is available"**. Reload it from the notice.
-2. [CHECK] `/version.json` shows `"build":"<build>"`. Settings → About shows
-   "Version 0.1.0 (build <build>) · Private beta". Beta label in the header.
+   _Not checkable for `dc5925d`: no tab was kept open on RC3. Do it at the next deploy._
+2. [CHECK] `/version.json` shows `"build":"dc5925d-my4vwefl"`. Settings → About shows
+   "Version 0.1.0 (build dc5925d-my4vwefl) · Private beta". Beta label in the header.
 3. [CHECK] **No AI anywhere** (no "Scan with AI", no AI scanner settings, no "Explain with AI").
 4. [CHECK] Every Part 0 figure is **exactly the same**. Any difference: **[STOP]**.
 
