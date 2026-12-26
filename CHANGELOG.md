@@ -6,6 +6,7 @@ All notable user-visible changes to StockPilot. Format follows
 
 ## [Unreleased] — Voice conversation follow-ups
 
+- If a sale exceeds stock, you can retry the quantity after an invalid reply without starting over. The original price basis stays in place.
 - Longer conversations keep the seven most recent exchanges intact when the eighth slot rolls over. The new exchange enters the transcript once.
 - A pinned summary keeps the current purchase or sale and its total above the reply box, even while the conversation compares hypothetical prices.
 - Voice conversation now asks for a count when it recognizes an uncounted plural such as “lamps”. After “How many did you sell?”, it accepts “make it two”. Other ambiguous corrections still require clarification. Currency, date and playback messages are more specific.

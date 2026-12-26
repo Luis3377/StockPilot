@@ -246,13 +246,13 @@ export function respond(s: Session, input: string, ctx: Context): Session {
     .replace(/^(?:hey stock ?pilot|stock ?pilot|okay|ok|please|hey) /i, '');
   if (!text || text.length > 400) return { ...s, reply: 'Try one short sentence at a time.' };
   if (/^(?:repeat|say that again|repeat that)$/i.test(text)) return s;
-  // Only interpret an unlabelled number as a count after a direct count question.
-  if (s.countRequested || s.pending?.kind === 'quantity') {
+  // Keep the count question open across invalid replies until summary() checks
+  // the revised stock. A newer clarification (e.g. a fee) takes precedence.
+  if (!s.clarification && (s.countRequested || s.pending?.kind === 'quantity')) {
     const count = voiceCount(text.replace(/^(?:actually |no |sorry )+/i, '')
       .replace(/^(?:make (?:it|that)|there were|change (?:the )?quantity to|quantity|I (?:sold|bought)) /i, '')
       .replace(/ (?:items?|units?)$/i, ''));
-    if (count) return changeQuantity({ ...s, countRequested: false }, count, ctx);
-    if (s.countRequested) s = { ...s, countRequested: false };
+    if (count) return changeQuantity(s, count, ctx);
   }
   if (/^(?:help|what can (?:I say|you do))$/i.test(text)) {
     return { ...s, reply: s.draft ? 'Try “change quantity to two”, “it was 40 total”, or “review”.' : 'Try “I bought two lamps”, “find lamps”, or “how much profit did I make this month?”' };

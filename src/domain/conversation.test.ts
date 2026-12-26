@@ -225,3 +225,42 @@ describe('SP-050 contextual replies', () => {
     expect(next.draft).toEqual(s.draft);
   });
 });
+
+describe('SP-050 over-stock quantity retries', () => {
+  const stock = { ...ctx, data: withItem({ name: 'lamp', quantity: 6 }).data };
+
+  it('accepts a valid count after a dollar amount without changing the sale total', () => {
+    const original = respond(welcome, 'I sold ten lamps for 100 total', stock);
+    expect(original.reply).toContain('Only 6 available');
+    const rejected = respond(original, '$2', stock);
+    expect(rejected.reply).toContain('positive whole quantity');
+    expect(rejected.draft).toEqual(original.draft);
+    expect(reviewable(rejected, stock)).toBe(false);
+
+    const corrected = respond(rejected, '2', stock);
+    expect(corrected.draft).toMatchObject({ kind: 'sale', quantity: 2, total: 100 });
+    expect(reviewable(corrected, stock)).toBe(true);
+    expect(respond(corrected, 'make it 3', stock).choices).toContain('Price');
+  });
+
+  it('keeps asking after multiple bad answers and another excessive count, preserving each pricing', () => {
+    let s = respond(welcome, 'I sold ten lamps for 10 each with 4 fees', stock);
+    for (const answer of ['0', '1.5', 'seven', '$2', 'sorry']) {
+      s = respond(s, answer, stock);
+      expect(reviewable(s, stock)).toBe(false);
+    }
+    const corrected = respond(s, 'make it two', stock);
+    expect(corrected.draft).toMatchObject({ quantity: 2, total: 20, fees: 4 });
+    expect(reviewable(corrected, stock)).toBe(true);
+  });
+
+  it('does not let a number bypass an intervening fee confirmation', () => {
+    const original = respond(welcome, 'I sold ten lamps for 100 total', stock);
+    const fee = respond(original, 'fees were 10 percent', stock);
+    const stillAsking = respond(fee, '2', stock);
+    expect(stillAsking.draft).toEqual(original.draft);
+    expect(stillAsking.clarification?.kind).toBe('fee');
+    const corrected = respond(respond(stillAsking, 'yes', stock), '2', stock);
+    expect(corrected.draft).toMatchObject({ quantity: 2, total: 100, fees: 10 });
+  });
+});

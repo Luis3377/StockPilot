@@ -41,6 +41,7 @@ Test on the exact development commit. Use fictional demo inventory. Cancel after
 1. On a narrow phone in demo mode, say “I bought lamps”, “two”, “40 total”. Ask “What if I sell them for 35 each?” then “What about 100 total?” Verify that the reply projects 60 profit and the pinned purchase still shows two lamps for 40 total. Review should show 20 per unit. Cancel.
 2. Continue past ten turns in another conversation. Check VoiceOver announces the latest reply once per turn. Record transcript repetition separately from duplicate speech caused by app playback.
 3. Use a demo item with two units. Try selling three, then say “make it two” after the quantity question. Check that it corrects the count and preserves the pricing basis. Outside a count question, “make it two” should ask whether two is a count or amount.
+   - With six lamps on hand, say “I sold ten lamps for 100 total”, then “$2”. Review should stay disabled. Reply “2” and verify two lamps for 100 total with Review enabled. Cancel.
 4. Check a correction of “12 pounds total” and a date of “tomorrow”. Confirm the draft stays unchanged and the message explains why. Try voice control for the visible Listening button and interrupt playback with another app.
 5. SP-048 remains open. With iPhone VoiceOver and speakers, check whether the microphone hears announcements or partial transcripts and whether two voices speak the same response. Pause immediately if speech feeds back. Test Safari and Home Screen separately. No outside invitations until SP-047 through SP-049 are resolved and verified.
 

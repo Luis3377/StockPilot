@@ -626,3 +626,8 @@ explicitly. It also explains rejected currencies and future dates. The microphon
 accessible name includes its visible listening label, and interrupted playback gets a
 different message from a missing local voice. See `src/domain/conversation.test.ts`
 and `e2e/conversation.spec.ts`.
+
+Cowork found a retry regression in `df9dc44`. After “Only 6 available”, an invalid
+answer such as “$2” cleared the quantity question, leaving a valid “2” stuck in
+the rejection path. The question now stays active until the stock check succeeds.
+Fee and price confirmations take precedence. Unit and browser tests cover the retry.

@@ -5,6 +5,13 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — SP-050 quantity retry on PR #22
+
+Two new tests reproduced the dead end on `df9dc44`. After the fix all 831 unit tests passed,
+including the intervening fee confirmation and repeated invalid count cases. A local beta build
+passed the targeted Playwright test on desktop and phone-sized Chromium. With six lamps in
+stock, “$2” kept Review disabled. “2” then enabled Review for two lamps at 100 total.
+
 ## 2026-12-26 — Voice follow-ups from d4a1126
 
 - SP-047, SP-049 and SP-050 on `codex/voice-followups`. Seven new unit cases failed on the original commit. The updated voice suites passed 79/79. TypeScript and the local regular and beta builds passed.

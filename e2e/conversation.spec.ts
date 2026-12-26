@@ -249,3 +249,20 @@ test('a short phone shows the last what-if reply above the pinned draft', async 
   await expect(chat(page).getByTestId('pinned-draft')).toContainText('$90.00 total');
   await expect(chat(page).getByTestId('pinned-draft')).toBeInViewport({ ratio: 1 });
 });
+
+test('a rejected currency reply does not trap the over-stock quantity prompt', async ({ page }) => {
+  await onboard(page);
+  await nav(page, 'Inventory');
+  await addItem(page, { name: 'Lamp', quantity: 6 });
+  await openChat(page);
+  const review = chat(page).getByRole('button', { name: 'Review sale' });
+  await send(page, 'I sold ten lamps for 100 total');
+  await expect(chat(page)).toContainText('Only 6 available');
+  await send(page, '$2');
+  await expect(chat(page)).toContainText('Please say a positive whole quantity');
+  await expect(review).toBeDisabled();
+  await send(page, '2');
+  await expect(chat(page).getByTestId('pinned-draft')).toContainText('2 ×');
+  await expect(chat(page).getByTestId('pinned-draft')).toContainText('$100.00 total');
+  await expect(review).toBeEnabled();
+});
