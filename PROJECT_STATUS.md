@@ -22,9 +22,11 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   on the same commit. After: feedback link inserted, no form address in either log or the artifact,
   every address `302`s signed out, production untouched (`QA_RESULTS.md`). Cowork kept a tab open on
   `dc5925d`, so the update notice can finally be checked.
-- **Voice follow-ups (PR #22, `codex/voice-followups`), not deployed:** fixes for SP-047, SP-049 and
-  SP-050, under review on `4bdb23e`. SP-048 (screen reader announcements while listening) stays open
-  for a real-device check.
+- **Voice follow-ups (PR #22, `codex/voice-followups`), not deployed:** Claude's review of `4bdb23e`
+  confirms SP-047, SP-049, SP-050 and Cowork's dead end fixed (full suite 529 passed, 0 failed), and
+  asks for one more change: SP-051 (S3, new in PR #22: on phones the window jumps back and hides the
+  item picker). SP-052 (S3, already live: "two total" as a count answer changes the price) belongs in
+  the same commit. SP-048 stays open for a real-device check.
 - **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
   (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by

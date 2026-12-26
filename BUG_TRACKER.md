@@ -62,6 +62,8 @@ problem with a workaround · **S4** minor polish.
 | SP-048 | Voice conversation: screen reader announcements happen while the microphone is open, and replies are spoken twice | S3 | Voice / Accessibility | Open, live in `d4a1126`; needs a real screen reader check |
 | SP-049 | Voice conversation on phones: the unsaved draft card slides out of view while Review stays available | S3 | Voice / Layout | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
 | SP-050 | Voice conversation: small wording gaps and a label mismatch | S4 | Voice | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
+| SP-051 | Voice conversation on phones: the window jumps back to the transcript and hides the item picker you scrolled to | S3 | Voice / Layout | Open: new on PR #22 (`4bdb23e`), not deployed |
+| SP-052 | Voice conversation: answering "How many did you sell?" with "two total" changes the sale price instead | S3 | Voice / Drafts | Open: live in `d4a1126`; for PR #22 |
 
 ## Details
 
@@ -694,3 +696,33 @@ and the sale review browser test cover the fix. See `docs/beta/VOICE_RETEST.md`.
   available".
 - For the record: a spoken percentage fee is a percentage of the sale total, not of shipping charged
   to the buyer. The reply says so ("10% of the $60.00 sale total is $6.00"), so nothing is hidden.
+
+### SP-051 — Voice conversation on phones: the window jumps back and hides the item picker
+- **Found:** 2026-12-26, Claude Code's review of PR #22 (`4bdb23e`), iPhone 13 profile, beta build, stand-in speech.
+- **Where:** `src/pages/voice/ConversationDialog.tsx`: the new layout effect that keeps the latest
+  reply above the pinned draft scrolls the dialog body every time `history`, `audio.interim` or
+  **`audio.phase`** changes, and whenever the body resizes.
+- **Repro:** two items named "brass lamp" (SKUs BL-1 and BL-2). Say "I sold 2 brass lamps for 60 total"
+  ("Which SKU did you sell? Choose it below…"). Start the microphone, scroll down to "Confirm inventory
+  item", tap it. Tapping pauses the microphone, so the phase changes; the body jumps back to the top and
+  the focused picker ends up under the footer (picker 579–623 px, reply box at 503). The same happens
+  when listening times out after 15 s. On `d4a1126` (live) the picker stays where it was (330–374 px).
+- **Not a data risk:** saying the SKU works, and Review shows the values. It makes the choice the reply
+  asks for hard to make on a phone.
+- **Suggested fix:** reveal the newest reply only when an exchange or interim words are added, not on
+  a phase change; and don't move the body while focus is inside it (outside the transcript). Also on
+  both builds: right after "Choose it below", the picker is below the footer.
+
+### SP-052 — Voice conversation: "two total" as an answer to "How many did you sell?" changes the price
+- **Found:** 2026-12-26, Claude Code's review of PR #22; the same on `d4a1126` (live).
+- **Repro:** 6 lamps in stock. "I sold ten lamps for 100 total" → "Only 6 available. How many did you
+  sell?" → "two total" → the reply repeats "Only 6 available. How many did you sell?", but the sale total
+  is now $2.00 → "2" → "Selling 2 for $2.00 total would give you $18.00 loss." "2 total" and "two each"
+  ($20.00 total) do the same. The reply that applies the change doesn't mention it.
+- **Not saved:** the next reply, the draft card and the Review form show $2.00; nothing is saved
+  without Review.
+- **Suggested fix:** while the count question is open, ask "2 items or $2.00?" (the existing number
+  clarification) for "N total" or "N each" without a currency, and say what changed whenever a price
+  changes ("I changed the total to $2.00. Only 6 available…").
+- For the record (S4): "I bought the boots for 40" gives "I have 1 boots"; the new plural check counts
+  "the" as a quantity.

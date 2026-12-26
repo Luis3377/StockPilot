@@ -5,6 +5,23 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Review of the voice follow-ups (`4bdb23e`, PR #22), read only
+
+ChatGPT's `codex/voice-followups` = `d4a1126` + two commits (`df9dc44`, `4bdb23e`). Reviewed without
+editing the voice files, on a clean checkout of `4bdb23e`. Not deployed.
+
+| Check | Result |
+| --- | --- |
+| Voice unit tests (conversation, quick entry) | Pass: 82 (Cowork: 831 in all, typecheck clean) |
+| Full browser suite (`CI=1`, desktop + iPhone 13, 4 workers) | Pass: 529 passed, 0 failed, 0 flaky, 21 skipped, 19.3 min. `close.spec.ts:61` passed on both projects |
+| SP-047, transcript past 8 exchanges | Fixed: turns 9 and 10 add and remove one entry each, no existing entry rewritten |
+| SP-049, iPhone 13 after six turns and two what-ifs | Fixed: a pinned line above the reply box shows the real draft (3 × lamps, $25.00) while the replies show the what-if; no sideways scroll at 320 px with a long name |
+| SP-050 | Fixed: "make it 2" after the count question; "I bought lamps" asks how many; "12 pounds" and "tomorrow" say why; the button's name includes "Listening…"; playback errors no longer say "no local voice" |
+| Cowork's dead end (6 lamps, "sold ten … 100 total", "$2", "2") | Fixed: 2 × lamps, $100.00 total, Review enabled. The count question stays open through several wrong answers; a fee question takes precedence |
+| Money (fees, what-ifs, cents, currencies) | Unchanged: the same results as the `d4a1126` review |
+| SP-048 | Still open (interim words inside the live log; needs a real screen reader) |
+| New | SP-051 (S3, new here: the window jumps back and hides the item picker on phones); SP-052 (S3, already live: "two total" as a count answer changes the price) |
+
 ## 2026-12-26 — Voice conversation (`d4a1126`) deployed to the beta: release checks and post-deploy checks
 
 The owner's go for `d4a1126`, private beta only, was relayed by Cowork (Luis, 4:12 PM Central). The
