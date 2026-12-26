@@ -5,6 +5,29 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Voice conversation (`d4a1126`) deployed to the beta: release checks and post-deploy checks
+
+The owner's go for `d4a1126`, private beta only, was relayed by Cowork (Luis, 4:12 PM Central). The
+full suite and unit runs on `d4a1126` were from the review earlier the same day (below); these are the
+release checks on a clean checkout of `d4a1126` just before the push, and the checks after it.
+
+| Check | Result |
+| --- | --- |
+| Upgrade check: data saved by the Oct 28 release, and by `dc5925d`, opened here | Pass both: no differences |
+| Version guard (old release vs this build, two tabs) | Pass |
+| Every beta build refuses paid AI (`scripts/beta-ai-guard-check/run.sh`) | Pass |
+| Feedback-link insert step: tests, and on a workflow-equivalent beta build | 5/5; inserts the link, removes the stand-in when unset, refuses a bad link |
+| Layout, conversation, voice and label specs with the CI fonts (DejaVu Sans) | 43 passed, 7 skipped (single-project tests) |
+| `beta` fast-forward | `dc5925d..d4a1126`, no force; `dc5925d` is an ancestor of `d4a1126` |
+| Run 52017081053 (run 5), build job | Pass: 821 unit tests, beta build. Artifact: 50 files (same list as a local build), no form address, the stand-in once; `version.json` build `d4a1126-my4zfjnw` |
+| Deploy job | Waited for review; **approved by Luis3377 in GitHub**, not by Claude. Deployed 22:23 UTC. Log: "Feedback link inserted (1 place(s) in 1 file(s))", new deployment `a7350b1f`; no form address in either log |
+| Signed out | `stockpilot-beta.pages.dev`, `/version.json`, `/manifest.webmanifest`, `a7350b1f`, `a5f8bec8` (previous) and `d0efa57c` (older) all answer `302` (sign-in) |
+| GitHub deployment record (environment `beta`) | `d4a1126`, success, `https://stockpilot-beta.pages.dev` |
+| Production | `claude/stockpilot-prototype` still `281d57b`; last Pages run Oct 28 |
+
+Left for Cowork: the update notice in the tab kept open on `dc5925d`, the build shown in Settings and
+the baseline figures.
+
 ## 2026-12-26 — Review of voice conversation mode (`d4a1126`, PR #21), read only
 
 ChatGPT's `codex/voice-conversation` = `dc5925d` + two commits. Reviewed by Claude without editing
@@ -77,6 +100,19 @@ clean checkout of `dc5925d`.
   and **SP-043** (S4: hints for other currencies and over-large cents point at the wrong thing;
   listening stops silently when the app is hidden).
 - **Lessons:** the voice button is hidden while practicing, and no lesson step points at it.
+## 2026-12-26 — Cowork voice corrections on PR #21
+
+- Before changes, 17 new cases failed on `643da89`. After changes, 72/72 focused unit tests passed. The full app check passed with 821 tests, TypeScript and the regular build. The final combined quantity and price confirmation was also covered by the focused rerun.
+- Local beta build used the placeholder feedback URL and no scanner URL. On desktop and phone-sized Chromium, 22/22 voice tests passed in the first run. A second run on the updated build passed 10/10 focused tests, including the new live-region and background microphone checks. The two runs overlap.
+- Verified that an ambiguous correction leaves the existing draft and blocks Review. Checked unit price versus total, changes before pricing, sales at a rate, article and possessive handling, a dozen, and fee confirmation including changes to the sale total.
+- Playwright simulated audio. The accessibility check verifies that the preview region persists in the DOM. Physical speech and screen-reader output still need independent testing. See [the retest guide](docs/beta/VOICE_RETEST.md).
+
+## 2026-12-26 — Voice conversation on top of voice entry
+
+- All 793 app unit tests passed with one worker, including 19 new conversation tests and the 25 quick voice tests. The draft remains unsaved during corrections, profit comparisons, duplicate matches and spoken confirmation.
+- Local beta build with a placeholder feedback URL passed. Version file present and the scanner URL unset. Voice-only development branch with no deployment or account changes.
+- Playwright with a local Chromium 158 executable, one worker. The initial desktop and phone-sized voice run passed 18/18. After adding resale comparisons, all eight conversation checks passed again. These include simulated recognition and playback, late events after pause, local voice fallback, review without saving, and an axe scan at 320 px.
+- The tests simulate the speech APIs. Actual microphone recognition, voice quality, echo, iPhone Safari and Home Screen behavior are still open. Use [the physical device retest](docs/beta/VOICE_RETEST.md).
 
 ## 2026-12-26 — Voice entry on top of RC4
 

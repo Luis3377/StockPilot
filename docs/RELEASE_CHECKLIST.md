@@ -69,6 +69,16 @@ logs; the feedback form's link goes in only at deploy time)
 | R14 | The feedback link: the secret `BETA_FEEDBACK_URL` set on the `beta` environment (B4); then your **"go" for a named RC4 commit**, and the deploy steps as R6. The deploy job's log should say "Feedback link inserted" | Owner → Claude | Done 2026-12-26: deployed together with voice entry as `dc5925d` (build `dc5925d-my4vwefl`, run 52005618614, approved by the owner); the log says "Feedback link inserted" |
 | R15 | Retest of RC4 on the live beta (`docs/beta/COWORK_RC4_RETEST_HANDOFF.md`; keep a tab open on RC3 before the deploy). Also covers what earlier retests couldn't: **a real iPhone** (Safari and the Home Screen app, `docs/MANUAL_TESTS_IOS.md`); **the update notice** in a tab left open on the older version (open the beta before the deploy, keep the tab, check it says "A new version is available" after); **the Payouts switches** (Sales & Profit → Payouts) with eBay reports imported (demo mode has none: import the sample reports in a practice or test setup, never real data) | Cowork + Owner | Partly done: Cowork checked the build, figures, sign-in, feedback link, the damaged-backup message and SP-041 on the live beta. The update notice can't be checked on this deploy (no tab was kept open on RC3): do it before the next one. Voice: `docs/beta/VOICE_RETEST.md` |
 
+**Voice conversation** (`codex/voice-conversation`, PR #21, `d4a1126` = `dc5925d` + spoken
+back-and-forth, corrections, percentage fees and what-ifs)
+
+| # | Item | Who | Status |
+| --- | --- | --- | --- |
+| R16 | Claude's independent review and Cowork's test pass on the same commit; findings filed | Claude, Cowork | Done 2026-12-26: approved; SP-047 to SP-050 filed for PR #22 (`QA_RESULTS.md`) |
+| R17 | Full browser suite and unit runs on the commit; upgrade check (Oct 28 release and `dc5925d`), version guard, paid-AI refusal, feedback-link step, layout specs with CI's fonts | Claude | Done 2026-12-26, all passed |
+| R18 | Your **"go" for the named commit**; `beta` fast-forwarded, the build passes, the run waits for your approval in GitHub | Owner → Claude | Done 2026-12-26: go relayed by Cowork; run 52017081053 (run 5) approved by the owner; build `d4a1126-my4zfjnw`, deployment `a7350b1f`; log says "Feedback link inserted"; every address `302`s signed out |
+| R19 | Retest on the live beta: the update notice (tab kept open on `dc5925d`), baseline figures, the voice retest (`docs/beta/VOICE_RETEST.md`) with a real microphone and iPhone, SP-048 with a real screen reader | Cowork, Owner | Open |
+
 ## B. Go / no-go before inviting testers
 
 | # | Item | Who | Status |

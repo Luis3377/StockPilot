@@ -4,11 +4,20 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
-## [Unreleased] — voice entry, `codex/voice-entry-beta` (on top of RC4 @ `4e327ff`; in the private beta since 2026-12-26 as build `dc5925d-my4vwefl`, with RC4)
+## [Unreleased] — voice conversation, `codex/voice-conversation` (PR #21, on top of `dc5925d`; in the private beta since 2026-12-26 as build `d4a1126-my4zfjnw`)
+
+- Ambiguous corrections now ask whether the number is a count or a price. Review stays disabled until the question is resolved. You can correct a count while the price is still missing.
+- Both voice modes understand “a dozen” and “at 10 each”. Sale matching handles “my”, “our” and “the”. Conversation mode confirms a percentage fee against the sale total and checks again if that total changes.
+- The quick preview updates an existing screen-reader region. Voice input explains when leaving the app paused it. Currency and cent errors now explain how to enter the amount.
+- The private beta voice dialog now offers spoken turn-taking, typing, interruption, price and quantity corrections, expense updates and follow-up questions.
+- Compare possible resale prices while reviewing a purchase. The original purchase stays in the draft until the user explicitly saves it in the normal form.
+- Spoken replies use an available local English voice. Browser recognition may use its own speech service. There is no new backend or paid AI dependency.
+
+## [Unreleased] — voice entry, `codex/voice-entry-beta` (on top of RC4 @ `4e327ff`; in the private beta 2026-12-26 as build `dc5925d-my4vwefl`, with RC4, until the voice conversation build replaced it the same day)
 
 - **Talk to StockPilot** on Overview and Inventory prepares editable purchase and sale drafts, finds items by name or SKU and answers supported questions. Browser speech recognition is optional. The paid scanner stays off.
 
-## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; in the private beta since 2026-12-26 as part of build `dc5925d-my4vwefl`, with voice entry)
+## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; in the private beta since 2026-12-26, first as part of build `dc5925d-my4vwefl`, now inside `d4a1126-my4zfjnw`)
 
 Database version (2), backup format and stored records are unchanged.
 

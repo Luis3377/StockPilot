@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 // Browser support varies, especially in installed web apps. Keep typing and
 // keyboard dictation available even if permission or the speech service fails.
-interface Recognition {
+export interface Recognition {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
@@ -16,8 +16,12 @@ type Recognizer = new () => Recognition;
 const browser = window as Window & { SpeechRecognition?: Recognizer; webkitSpeechRecognition?: Recognizer };
 const fallback = 'Use your keyboard mic or type instead.';
 
+export function speechEngine() {
+  return browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+}
+
 export function useDictation(onText: (value: string) => void) {
-  const Engine = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
+  const Engine = speechEngine();
   const active = useRef<Recognition | null>(null);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState('');
@@ -30,7 +34,8 @@ export function useDictation(onText: (value: string) => void) {
 
   useEffect(() => {
     const hide = () => {
-      if (document.hidden) {
+      if (document.hidden && active.current) {
+        setError('Listening stopped when you left the app.');
         cancel();
         setListening(false);
       }

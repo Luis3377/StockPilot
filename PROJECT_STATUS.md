@@ -1,10 +1,31 @@
 # Project status
 
-_Last updated: 2026-12-26 (RC4 + voice entry live in the private beta as build `dc5925d-my4vwefl`; ChatGPT building a voice conversation mode on its own branch; owner-only AI test on `claude/ai-owner-test`)_
+_Last updated: 2026-12-26 (voice conversation live in the private beta as build `d4a1126-my4zfjnw`; PR #22, voice follow-ups, under review; owner-only AI test on `claude/ai-owner-test`)_
+
+## Review before beta deployment
+
+For Codex branches, get Claude Code’s independent review and Cowork’s test pass on the
+same candidate commit before asking Luis to approve deployment. Resolve findings and
+have both reviewers check the revised commit. Only Luis can authorize the release.
+Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
 
 ## Where things stand
 
-- **RC4 + voice entry is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
+- **Voice conversation is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
+  Cloudflare Access): build **`d4a1126-my4zfjnw`**, commit `d4a1126287efeafd846199689e059cd837fb9ca9`
+  (`beta` = `codex/voice-conversation`, PR #21 = `dc5925d` + spoken back-and-forth, corrections,
+  percentage fees, resale what-ifs and the SP-042 to SP-045 fixes), deployed 2026-12-26 22:23 UTC by
+  run 52017081053 (run 5); new deployment `a7350b1f.stockpilot-beta.pages.dev`. The owner's go for
+  `d4a1126`, private beta only, was relayed by Cowork from his chat (4:12 PM Central); `beta` was
+  fast-forwarded from `dc5925d` (no force) and the run waited until **Luis3377 approved it in
+  GitHub**. Before the push: Claude's review and full release checks on `d4a1126`, Cowork's test pass
+  on the same commit. After: feedback link inserted, no form address in either log or the artifact,
+  every address `302`s signed out, production untouched (`QA_RESULTS.md`). Cowork kept a tab open on
+  `dc5925d`, so the update notice can finally be checked.
+- **Voice follow-ups (PR #22, `codex/voice-followups`), not deployed:** fixes for SP-047, SP-049 and
+  SP-050, under review on `4bdb23e`. SP-048 (screen reader announcements while listening) stays open
+  for a real-device check.
+- **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
   (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by
   ChatGPT), deployed 2026-12-26 20:42 UTC by run 52005618614 (run 4), approved by Luis3377; new
@@ -24,12 +45,10 @@ _Last updated: 2026-12-26 (RC4 + voice entry live in the private beta as build `
   purchase or sale draft that opens in the normal item or sale form, finds items, and answers
   questions with the rule-based engine. It never saves by itself, and refuses anything ambiguous.
   Still open: a real microphone and a real iPhone (`docs/beta/VOICE_RETEST.md`).
-- **Voice conversation mode is ready for review, not deployed:** ChatGPT's `codex/voice-conversation`
-  (PR #21) = `dc5925d` + two commits, final commit `d4a1126`: spoken back-and-forth, corrections,
-  percentage fees and resale what-ifs, plus the SP-042 and SP-043 fixes. Claude's read-only review
-  (`QA_RESULTS.md`): approve for the private beta; SP-047 to SP-050 filed for follow-up (none changes
-  a record). Cowork's test pass is on the same commit. Until ChatGPT's branch is merged, Claude stays
-  out of `src/pages/voice` and `src/domain/voice*`.
+- **Voice conversation review** (`QA_RESULTS.md`): Claude approved `d4a1126` for the private beta and
+  filed SP-047 to SP-050 (none changes a record). Replies are read by a voice on the device; the
+  browser's speech recognition may use its own service. While ChatGPT's voice branches are open,
+  Claude stays out of `src/pages/voice` and `src/domain/voice*`.
 - **RC4** (`claude/beta-rc-4` @ `4e327ff`: the damaged-backup message, SP-041, a clean-browser restore
   test, the feedback link at deploy time) is part of what's live. Its release checks (on `630ac81`,
   same app code) are in `QA_RESULTS.md`; retest guide `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`.
@@ -73,9 +92,10 @@ _Last updated: 2026-12-26 (RC4 + voice entry live in the private beta as build `
   `stockpilot-beta` (production branch `main`); Access on the main and every preview address (two
   applications, one shared policy with only the owner's email); Pages-only API token (expires
   **2027-03-24**); GitHub `beta` environment with reviewer, `beta`-only branch rule and both secrets.
-- **Branches on GitHub:** `beta` = `dc5925d` (what's deployed; a push to it deploys only after
-  approval). `codex/voice-entry-beta` = `dc5925d` (ChatGPT). `claude/beta-rc-4` = RC4 (`4e327ff`).
-  `claude/rc4-voice-docs` = these records, from `dc5925d` (start new work from `dc5925d`).
+- **Branches on GitHub:** `beta` = `d4a1126` (what's deployed; a push to it deploys only after
+  approval). `codex/voice-conversation` = `d4a1126` (PR #21); `codex/voice-followups` = PR #22 (not
+  deployed); `codex/voice-entry-beta` = `dc5925d`. `claude/beta-rc-4` = RC4 (`4e327ff`).
+  `claude/rc4-voice-docs` = these records, merged with `d4a1126` (start new work from `beta`).
   `claude/beta-rc-3` = RC3 (`020e760` + documentation-only commits).
   `claude/beta-rc-2` = RC2 (`f5261ab` + documentation-only commits).
   `claude/beta-rc-1` @ `4c938a7` (the first beta `d91e75b` + two docs commits). PR #17
@@ -102,15 +122,12 @@ _Last updated: 2026-12-26 (RC4 + voice entry live in the private beta as build `
 
 ## Next step
 
-1. **Cowork and Luis, on `dc5925d`:** the rest of the RC4 retest (the guide's "Status" lists what's
-   left: the clean-browser restore by hand, Back and saved plans for SP-041, Payouts with the sample
-   reports, the phone) and the voice checklist with a real microphone and a real iPhone.
-2. **Before the next beta deploy** (proposed: `d4a1126`, voice conversation, a fast-forward of `beta`):
-   the owner's "go" for that named commit; Claude reruns the release checks on it; Cowork keeps a beta
-   tab open beforehand, so the update notice is finally checked. If ChatGPT fixes SP-047 to SP-049
-   first, the review and Cowork's pass are redone on the new commit. After the deploy, Claude merges
-   `beta` into `claude/rc4-voice-docs` (these records; no app code) and reconciles `BUG_TRACKER.md`
-   (both branches added SP-042 and SP-043 rows; the Worker test flake is SP-046, not SP-044).
+1. **Cowork, on `d4a1126`:** the update notice in the tab kept open on `dc5925d`; the baseline figures;
+   the rest of the RC4 retest (the guide's "Status" lists what's left); the voice checklist with a real
+   microphone and a real iPhone (Luis), including SP-048 with VoiceOver on the speaker.
+2. **PR #22 (voice follow-ups):** Claude's review and Cowork's pass on the same final commit, then the
+   owner's go for that named commit, Claude's release checks, the fast-forward and his approval of the
+   run. Cowork keeps a tab open on `d4a1126` beforehand.
 3. **Owner:** publish and open both feedback forms before inviting anyone (checklist B4a); the About
    wording for dictation (decision 10); then the rest of checklist part B and the "go" to invite
    testers.
@@ -200,6 +217,17 @@ version guard, it can't open them at all).
 _None._
 
 ## Session log
+
+### Session (voice conversation live) — 2026-12-26
+- Owner's go for `d4a1126`, private beta only, relayed by Cowork. Release checks on a clean checkout
+  (upgrade from the Oct 28 release and from `dc5925d`, version guard, paid-AI refusal, feedback-link
+  step, layout specs with CI fonts): all passed. `beta` fast-forwarded `dc5925d..d4a1126` (no force).
+- Run 52017081053 (run 5): build passed; the deploy job waited until Luis3377 approved it in GitHub.
+  Post-deploy: "Feedback link inserted", no form address in logs or artifact, every address `302`s
+  signed out, production still `281d57b`.
+- Merged `beta` into these records and reconciled `BUG_TRACKER.md` (SP-042 to SP-045 live; SP-046 is
+  the Worker test; SP-047 to SP-050 for PR #22).
+- Started the read-only review of PR #22 (`4bdb23e`).
 
 ### Session (RC4 + voice live) — 2026-12-26
 - RC4 went live together with ChatGPT's voice entry (`dc5925d`, run 52005618614, approved by the

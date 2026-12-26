@@ -53,13 +53,15 @@ problem with a workaround · **S4** minor polish.
 | SP-039 | Timer start and closed-month dates used the browser's 12/25/2026 format | S4 | Wording / Dates | Fixed (`2a2ee2c`) |
 | SP-040 | Worker budget test waited a fixed 20 ms; failed once in three runs on a busy machine | S2 | Tests | Fixed (`6737a47`) |
 | SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Fixed in RC4 (`697b59e`); confirmed live on `dc5925d` by Cowork (asks, keeps, discards; untouched leaves). Back, saved plans and phone still to retest |
-| SP-042 | Voice: the preview of a purchase, sale, answer or search is probably not read out by screen readers | S3 | Voice / Accessibility | Fixed on PR #21 (`d4a1126`), confirmed in Claude's review; real screen reader check pending |
-| SP-043 | Voice: misleading hints for other currencies and over-large cents, and listening stops silently when the app is hidden | S4 | Voice | Fixed on PR #21 (`d4a1126`), confirmed in Claude's review |
+| SP-042 | Voice: the preview of a purchase, sale, answer or search is probably not read out by screen readers | S3 | Voice / Accessibility | Fixed, live in the beta since 2026-12-26 (`d4a1126`, run 5); real screen reader check pending |
+| SP-043 | Voice: misleading hints for other currencies and over-large cents, and listening stops silently when the app is hidden | S4 | Voice | Fixed, live in the beta since 2026-12-26 (`d4a1126`, run 5) |
+| SP-044 | A bare correction can multiply a purchase or sale quantity | S2 | Voice / Drafts | Fixed, live in the beta since 2026-12-26 (`d4a1126`, run 5) |
+| SP-045 | Price phrasing, count changes before price and possessives can block matching | S3 | Voice / Drafts | Fixed, live in the beta since 2026-12-26 (`d4a1126`, run 5) |
 | SP-046 | Worker integration check failed once in CI: the dev server's proxy reported a refused upload as a 500 | S4 | Tests / AI backend | Fixed (test only), `claude/rc4-voice-docs` |
-| SP-047 | Voice conversation: from the 9th exchange, screen readers get no new reply (or the whole log again) | S3 | Voice / Accessibility | Open: for PR #21 (ChatGPT) |
-| SP-048 | Voice conversation: screen reader announcements happen while the microphone is open, and replies are spoken twice | S3 | Voice / Accessibility | Open: for PR #21; needs a real screen reader check |
-| SP-049 | Voice conversation on phones: the unsaved draft card slides out of view while Review stays available | S3 | Voice / Layout | Open: for PR #21 |
-| SP-050 | Voice conversation: small wording gaps and a label mismatch | S4 | Voice | Open: for PR #21 |
+| SP-047 | Voice conversation: from the 9th exchange, screen readers get no new reply (or the whole log again) | S3 | Voice / Accessibility | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
+| SP-048 | Voice conversation: screen reader announcements happen while the microphone is open, and replies are spoken twice | S3 | Voice / Accessibility | Open, live in `d4a1126`; needs a real screen reader check |
+| SP-049 | Voice conversation on phones: the unsaved draft card slides out of view while Review stays available | S3 | Voice / Layout | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
+| SP-050 | Voice conversation: small wording gaps and a label mismatch | S4 | Voice | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
 
 ## Details
 
@@ -611,6 +613,26 @@ problem with a workaround · **S4** minor polish.
 - **Fixed on PR #21** (`d4a1126`): euros, pounds and yen get the currency hint; over-large cents get
   their own hint; leaving the app while dictating says "Listening stopped when you left the app."
   Confirmed in Claude's review.
+
+### SP-042 and SP-043 — Quick entry review (ChatGPT’s note on the fix)
+Claude Code flagged these on `dc5925d` in `claude/rc4-voice-docs`. The preview and its live
+region used to mount together. The region now exists before Preview. The parser gives
+specific guidance for an unsupported currency or malformed cents. Backgrounding a live
+microphone now explains why it stopped. See `e2e/voice.spec.ts`, `e2e/conversation.spec.ts`
+and `src/domain/voice.test.ts`. Physical VoiceOver or NVDA testing remains open.
+
+### SP-044 — Ambiguous counts
+Cowork reproduced this on `643da89`. “Make it 40” after selling one lamp for 30
+changed the count to 40 because the count pattern ran before the price pattern.
+The draft now remains intact and Review is disabled until clarification. Tests cover
+sufficient inventory, multiple items, spoken numbers, explicit units and cancellation
+in `src/domain/conversation.test.ts` and `e2e/conversation.spec.ts`.
+
+### SP-045 — Missing details across turns
+On `643da89`, “at 10 each” was stored as part of the item, a count edit before the price
+was dropped, and “my Nintendo 64” failed to match Nintendo 64. Shared price and count
+parsing and a clarification step now handle these cases. The two voice unit suites
+and the sale review browser test cover the fix. See `docs/beta/VOICE_RETEST.md`.
 
 ### SP-046 — Worker integration check: a refused upload reported as a 500 by the dev server
 - **Found:** 2026-12-26, CI run 52009925899 (`scanner-backend`), on a documentation-only commit whose

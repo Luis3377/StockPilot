@@ -14,6 +14,28 @@ Try Safari and the Home Screen app separately. Each has its own records. Also tr
 6. Try a duplicate name, a sale above available stock and a malformed price. Confirm there is no silent selection, quantity change or save. Check that a sale is unavailable in Collector mode with selling disabled.
 7. Confirm the paid scanner remains off. Voice entry must not invoke the scanner Worker. Speech can use the browser or keyboard provider. Use only fictional examples.
 
+## Conversation mode on top of voice entry
+
+Use only on a build containing **Voice conversation**. Keep every save in demo mode.
+
+1. Open **Talk to StockPilot** → **Voice conversation**. Confirm that opening it leaves the microphone off. Choose **Start voice** and check the microphone indicator, spoken responses and turn-taking. Without a local English voice, expect text and a paused microphone.
+2. Say “I bought five controllers,” “100 dollars,” “total,” and “actually 90 total.” The assistant asks for the missing amount and pricing basis, then shows 5 at 18 each. Ask “what if I sell them for 35 each?” and “what about 25 each with 5 shipping and 4 fees?” Expected profit is 85, then 26. The draft remains a purchase for 90.
+3. Say “save it.” The mic should pause after the reply, with nothing saved. Tap **Review item**, check 18 per unit, cancel and discard. Confirm no inventory changes.
+4. Find a unique demo item by name. Say “I sold it for 50,” “shipping was 5,” then “fees were 4.” Check the draft and projected profit. Review and cancel. In a fresh conversation ask for this month’s profit, then “what about last month?” Check against the same periods in the app.
+5. Tap **Interrupt** during playback. Test “pause,” typing mid-turn, switching apps, starting over and cancelling with a draft. Check the device microphone indicator and confirm the app stays paused after a return. Log any self-echo, truncated answer, repeated permission prompt or turn that needs a tap.
+6. Verify denial and keyboard fallback, and test Safari and the Home Screen icon separately. Report real-device results separately from simulated browser tests.
+
+## Cowork regression pass for PR #21
+
+Test on the exact development commit. Use fictional demo inventory. Cancel after review.
+
+1. Buy one lamp for 20. Say “make it 25” and “make that 25” in separate attempts. The original quantity and total stay unchanged. Review stays disabled. Choose Price and check one at 25. Repeat with an in-stock sale of one for 30, then “make it 40.” Verify a single sale for 40.
+2. Buy five controllers for 100 total. Say “make it 90”, choose Price and then Total. Verify five at 18. Repeat with three lamps for 45 total and “I bought 50.” Try Keep original and confirm three at 15. Verify “there were four” keeps the total at 45 and shows 11.25 each.
+3. Buy two lamps without a price. Say “make it three”, then “quantity”, then “45 total”. Verify three at 15. If you give the price before choosing quantity, confirm the combined proposal before review.
+4. Try “I sold 3 shirts at 10 each” and “I bought a dozen shirts for 60 total” in both modes. Check 30 in revenue and 12 units at 5. Check “I sold my Nintendo 64” followed by a price against a matching demo item.
+5. For a sale of 60, say “fees were 10 percent.” Confirm 6, then change the total to 75. Cancel the proposed change and check that both original amounts remain. Repeat and accept both to get 75 and 7.50.
+6. Check quick previews with VoiceOver or NVDA. Look for a clear explanation when giving euros, 100 cents, or leaving the app while listening. Separate screen-reader and physical phone results from browser simulations.
+
 ## Report
 
 Include pass, failure or unavailable for each step. Report any unexpected save, mismatched amount, lost draft or microphone that remains active immediately. Compare time and corrections for one manual purchase and one spoken purchase. No deployment, tester invitations or spending are part of this retest.

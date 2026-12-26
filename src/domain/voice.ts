@@ -47,7 +47,7 @@ function integer(words: string): number | null {
   return n + (ten + 2) * 10 + unit;
 }
 
-function readAmount(text: string) {
+export function readAmount(text: string) {
   const raw = text.match(/^\$?\s*(?:\d[\d,]*(?:\.\d{1,2})?|\.\d{1,2})(?=\s|$)/)?.[0];
   const words = !raw && text.match(numberPrefix)?.[0];
   const value = raw ? parseMoneyInput(raw) : words ? integer(words) : null;
@@ -66,7 +66,7 @@ function readAmount(text: string) {
 const platforms = ['eBay', 'Facebook Marketplace', 'Marketplace', 'Mercari', 'Poshmark', 'Whatnot', 'Etsy', 'Depop', 'Amazon'];
 const platformPattern = new RegExp(' on (' + platforms.join('|') + ')(?= |$)', 'i');
 
-function expenses(text: string) {
+export function expenses(text: string) {
   const values: { fees?: number; shipping?: number; otherExpenses?: number } = {};
   while (text) {
     const amount = readAmount(text.replace(/^(?:with|and|plus)\s+/i, ''));
@@ -79,6 +79,23 @@ function expenses(text: string) {
     text = amount.tail.slice(label[0].length).trim();
   }
   return values;
+}
+
+export function voiceCount(raw: string): number | null {
+  if (/^(?:a|one) dozen$/i.test(raw)) return 12;
+  const count = /^\d+$/.test(raw) ? parseNumberInput(raw) : integer(raw);
+  return count && count >= 1 && count <= 999999 ? count : null;
+}
+
+// Only treat "at" as a price separator when an amount follows it.
+// "at a garage sale" and "at Goodwill" stay purchase sources.
+export function normalizeVoicePrice(command: string): string {
+  if (/ for /i.test(command)) return command;
+  return command.replace(/ at (.+)$/i, (original, tail) => readAmount(tail) ? ' for ' + tail : original);
+}
+
+export function voiceCountPrefix(what: string): string {
+  return what.match(/^(?:(?:a|one) dozen|\d+|an?|the)\b/i)?.[0] ?? what.match(numberPrefix)?.[0] ?? '';
 }
 
 export function parseVoice(raw: string, currency: string, today = todayISO(), priceBasis?: 'each' | 'total'): VoiceResult {
@@ -95,7 +112,7 @@ export function parseVoice(raw: string, currency: string, today = todayISO(), pr
   }
 
   const sale = action[1].toLowerCase() === 'sold';
-  let body = action[2];
+  let body = normalizeVoicePrice(action[2]);
   if (currency !== 'USD' && /\$|\b(?:dollars?|bucks?)\b/i.test(body)) {
     return help('Your currency is ' + currency + '. Use amounts without a currency symbol in that currency.');
   }
@@ -112,15 +129,22 @@ export function parseVoice(raw: string, currency: string, today = todayISO(), pr
   const parts = body.split(/ for /i);
   if (parts.length !== 2) return help('Say one price after “for”, for example “I bought two lamps for 30 total”.');
   const [what, price] = parts;
-  const count = what.match(/^(?:\d+|an?|the)\b/i)?.[0] ?? what.match(numberPrefix)?.[0];
-  const quantity = !count || /^(?:an?|the)$/i.test(count) ? 1 : /^\d+$/.test(count) ? parseNumberInput(count) : integer(count);
-  let name = what.slice(count?.length ?? 0).trim();
+  const count = voiceCountPrefix(what);
+  const quantity = !count || /^(?:an?|the)$/i.test(count) ? 1 : voiceCount(count);
+  let name = what.slice(count.length).trim();
+  if (sale) name = name.replace(/^(?:my|our|the) /i, '');
   if (!quantity || quantity > 999999 || (count && !what.startsWith(count + ' ')) ||
       !name || /^[-+.$\d,]|^(?:minus|negative|half|point|a dozen|dozen|thousand|million|couple|several)\b/i.test(name) ||
       /\b(?:and|plus|yesterday|tomorrow|today|bought|sold|for|from|at|on)\b|[$€£¥]/i.test(name)) {
     return help('Use one item name and a positive whole quantity, like “3 Xbox controllers”. Put the date last.');
   }
+  if (/^[€£¥]|\b(?:euros?|pounds?|yen|EUR|GBP|JPY)\b/i.test(price.split(/ (?:from|at) /i)[0])) {
+    return help('Your currency is ' + currency + '. Give the amount without a currency name or symbol.');
+  }
   const amount = readAmount(price);
+  if ((!amount || /\bcents?\b/i.test(amount.tail.split(/ (?:from|at) /i)[0])) && /\bcents?\b/i.test(price)) {
+    return help('Use 0 to 99 cents, or say the amount with a decimal point, like 5.25.');
+  }
   if (!amount) return help('Check the price. Use digits with a period for cents, like 12.50.');
   const mode = amount.tail.match(/^(each|apiece|per item|total|in total|altogether)\b/i);
   if (quantity > 1 && !mode && !priceBasis) {
