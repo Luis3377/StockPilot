@@ -4,6 +4,10 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — Private beta voice entry
+
+- **Talk to StockPilot** on Overview and Inventory prepares editable purchase and sale drafts, finds items by name or SKU and answers supported questions. Browser speech recognition is optional. The paid scanner stays off.
+
 ## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; not deployed)
 
 Database version (2), backup format and stored records are unchanged.

@@ -23,8 +23,10 @@ import { ScanPanel } from './ScanPanel';
 import { assignSource, guessSourceType, linkToSession, recordedSourceId, resolveSource } from '../../domain/sourcing';
 import { SourceField, TripField, type SourceDraft } from '../sourcing/SourceField';
 import { parseNumberInput, wholeNumberError } from '../../domain/numbers';
+import type { ItemDraft } from '../../domain/voice';
 
 interface Props {
+  draft?: ItemDraft;
   open: boolean;
   itemId: string | null;
   /** Opened from "Scan with AI": highlight the scanner. */
@@ -103,7 +105,7 @@ function AiLabel({ text, on }: { text: string; on: boolean }) {
   );
 }
 
-export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
+export function ItemFormDialog({ open, itemId, scan = false, draft, onClose }: Props) {
   const data = useAppState((s) => s.data);
   const settings = useAppState((s) => s.settings);
   const toast = useToast();
@@ -139,10 +141,17 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
   // nothing typed straight after opening is overwritten.
   useLayoutEffect(() => {
     if (open) {
-      setSource(sourceDraft());
-      setForm(initialState(item, settings.defaultLowStockThreshold));
+      const start = initialState(item, settings.defaultLowStockThreshold);
+      if (draft && !itemId) {
+        const { source, name, quantity, unitCost, condition, purchaseDate } = draft;
+        setSource({ text: source, type: guessSourceType(source), sessionId: '' });
+        setForm({ ...start, name, quantity: String(quantity), unitCost: moneyText(unitCost), condition, purchaseDate });
+      } else {
+        setSource(sourceDraft());
+        setForm(start);
+      }
       setErrors({});
-      setShowMore(Boolean(item));
+      setShowMore(Boolean(item || draft));
       setApplyCostToSales(true);
       setThresholdTouched(false);
       setAiFilled(new Set());
@@ -349,8 +358,9 @@ export function ItemFormDialog({ open, itemId, scan = false, onClose }: Props) {
     <Dialog
       open={open}
       onClose={close}
+      hasDraft={Boolean(draft)}
       title={item ? 'Edit item' : 'Add an item'}
-      description={item ? item.sku : 'Only the name, quantity and cost are required.'}
+      description={item ? item.sku : draft ? 'Check the quantity, cost per item and purchase details before adding.' : 'Only the name, quantity and cost are required.'}
       size="lg"
       dismissOnBackdrop={false}
       testId="item-form"
