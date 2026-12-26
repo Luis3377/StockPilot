@@ -32,10 +32,12 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      # The feedback form's link is a repository variable (Settings → Variables), not a secret.
+      # Built with a stand-in for the feedback form's link: this log and the artifact below are
+      # public (the repository is), so the real link goes in only in the deploy job, after approval
+      # (scripts/feedback-link/insert.mjs).
       - run: npm run build:beta
         env:
-          VITE_FEEDBACK_URL: ${{ vars.BETA_FEEDBACK_URL }}
+          VITE_FEEDBACK_URL: https://feedback.invalid/stockpilot-beta-form
       - name: Check the AI scanner is off and the version file exists
         # The scanner is switched on only by VITE_SCAN_API_URL; the build itself also refuses it.
         run: |
@@ -67,6 +69,14 @@ jobs:
         with:
           name: dist-beta
           path: dist-beta
+      # The feedback form's tester link, from the secret BETA_FEEDBACK_URL (on the `beta` environment
+      # or the repository): only here, never in a log or the artifact. Not set: the stand-in is
+      # removed and the beta has no Send feedback button. A link that isn't a Google Form's stops
+      # the deploy. Prints counts only.
+      - name: Put the feedback form's link into the build
+        env:
+          BETA_FEEDBACK_URL: ${{ secrets.BETA_FEEDBACK_URL }}
+        run: node scripts/feedback-link/insert.mjs dist-beta
       # Direct Upload projects don't show or set their production branch in the dashboard, and an
       # upload with --branch main to a project whose production branch isn't main would land on a
       # preview address instead of stockpilot-beta.pages.dev. Read both from the project first and

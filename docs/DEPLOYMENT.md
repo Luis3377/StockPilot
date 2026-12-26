@@ -28,7 +28,7 @@ approval; Cowork can do the clicking around it (see the Cowork handoff).
 | 4 | **Protect the main and preview addresses** with Access (Cloudflare's documented flow, section 3), allow only your email, and **check both in a private window** | Cloudflare → Pages project → Settings | Cowork; you receive the code | 10 min | $0 |
 | 5 | Create an API token that can only deploy Pages | Cloudflare → My Profile → API Tokens | **you** (credential) | 3 min | $0 |
 | 6 | Create the GitHub **`beta`** environment: you as required reviewer, `beta` branch only, the two Cloudflare secrets. **Must exist before any `beta` branch is pushed** | GitHub → Settings → Environments | Cowork creates it; **you** paste the secrets | 5 min | $0 |
-| 7 | Feedback form (script provided, `docs/beta/FEEDBACK_FORM.md`) and its tester link for `BETA_FEEDBACK_URL`. Can follow later | Google Forms, GitHub → Variables | you | 5 min | $0 |
+| 7 | Feedback form (script provided, `docs/beta/FEEDBACK_FORM.md`) and its tester link for the secret `BETA_FEEDBACK_URL`. Can follow later | Google Forms, GitHub → Environments → `beta` | you | 5 min | $0 |
 | 8 | Say **"go"** for the first beta deploy, then, after your own test, for inviting testers | here | **you** | — | — |
 
 **Done on 2026-12-24:** items 1–6 (Cowork's report). Open: item 7 (feedback form; the script is
@@ -192,9 +192,14 @@ checked, before StockPilot is ever uploaded.** Until then the project holds only
    - Required reviewers: **Luis3377**. Prevent self-review: off.
    - Deployment branches and tags: **Selected branches and tags** → add the branch `beta`.
    - Environment secrets: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID`.
-   - Later, optional: repository variable `BETA_FEEDBACK_URL` (Settings → Secrets and variables →
-     Actions → **Variables**) = the feedback form's tester link. Without it, the app shows no
-     feedback link.
+   - Later: environment **secret** `BETA_FEEDBACK_URL` on `beta` (same page, Environment secrets →
+     Add secret) = the feedback form's **tester** link. A secret, not a variable: the repository is
+     public, so a variable would show in the build log, and anything given to the build lands in
+     its public artifact. The build uses a stand-in; the deploy job, after your approval, puts the
+     real link in (`scripts/feedback-link/insert.mjs`, which accepts only a Google Form's tester
+     link and prints no link). Without it, the app shows no feedback button and the welcome note
+     asks testers to reply to their invitation. Never put the link in the code, the docs or a
+     commit.
 
 ## 4. Deploying a beta version (after you say "go")
 

@@ -51,7 +51,7 @@ export default defineConfig(({ mode }) => {
     // if it grows past that.
     build: { chunkSizeWarningLimit: 900 },
     test: {
-      include: ['src/**/*.test.ts'],
+      include: ['src/**/*.test.ts', 'scripts/**/*.test.mjs'],
       environment: 'node',
     },
   };

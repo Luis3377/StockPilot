@@ -208,6 +208,8 @@ it. So it must exist, with its reviewer, before Claude Code ever pushes a `beta`
    They start closed to responses; he opens them when testers are invited.
 2. [LUIS-OK] [COWORK] Settings → Secrets and variables → Actions → **Variables** → New repository
    variable `BETA_FEEDBACK_URL` = the feedback form's **tester** link (`https://…`). Not a secret.
+   _(Superseded 2026-12-26: it's now a **secret** on the `beta` environment, so the link never appears
+   in the public build log or artifact; `docs/DEPLOYMENT.md`, section 3 step 5.)_
 
 ## What Luis does himself (summary)
 
