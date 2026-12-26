@@ -30,6 +30,14 @@ interface DialogProps {
 
 const DialogContext = createContext<{ requestClose: () => void } | null>(null);
 
+/** The question before typing is thrown away: dialogs (SP-023) and form pages (SP-041) ask it in the same words. */
+export const DISCARD_QUESTION = {
+  title: 'Discard what you’ve typed?',
+  detail: 'Nothing in this form has been saved yet.',
+  discard: 'Discard',
+  keep: 'Keep editing',
+} as const;
+
 /**
  * The dialog's Cancel button: asks before discarding typing, like Esc and ✕. Use it in a footer in
  * place of a Button that calls onClose.
@@ -280,17 +288,17 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
           <div className="animate-fade-in absolute inset-0 z-10 flex items-end justify-center bg-black/30 p-4 sm:items-center">
             <div role="alertdialog" aria-modal="true" aria-labelledby={askId} aria-describedby={`${askId}-d`} className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-pop" data-testid="discard-confirm">
               <h3 id={askId} className="text-base font-semibold text-ink">
-                Discard what you’ve typed?
+                {DISCARD_QUESTION.title}
               </h3>
               <p id={`${askId}-d`} className="mt-1 text-sm text-ink-2">
-                Nothing in this form has been saved yet.
+                {DISCARD_QUESTION.detail}
               </p>
               <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <Button variant="danger" onClick={() => onCloseRef.current()} data-testid="discard-yes">
-                  Discard
+                  {DISCARD_QUESTION.discard}
                 </Button>
                 <Button ref={keepRef} variant="primary" onClick={keepEditing} data-testid="discard-no">
-                  Keep editing
+                  {DISCARD_QUESTION.keep}
                 </Button>
               </div>
             </div>

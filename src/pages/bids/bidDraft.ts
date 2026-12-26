@@ -166,3 +166,30 @@ export function isDirty(draft: BidDraft, plan: BidPlan | null): boolean {
   const strip = (d: BidDraft) => ({ ...d, items: d.items.map(({ showMore: _m, scanOpen: _s, ...rest }) => rest) });
   return JSON.stringify(strip(draft)) !== JSON.stringify(strip(draftFromPlan(plan)));
 }
+
+/**
+ * Whether leaving the page would lose work, so it should ask first (SP-041). A saved plan: any
+ * change since it was saved. A new calculation: only what was actually entered. A field emptied
+ * again counts as left as it was (some start at 0), and an item or cost row added but never filled
+ * in doesn't count, so a form typed in and cleared leaves without asking, like the dialogs (SP-038).
+ */
+export function hasUnsavedWork(draft: BidDraft, plan: BidPlan | null): boolean {
+  if (plan) return isDirty(draft, plan);
+  const start = draftFromPlan(null);
+  const blank = newBidItem();
+  const filled = <T extends object>(row: T, empty: Partial<T>) =>
+    Object.entries(row).some(([k, v]) => k in empty && (typeof v === 'string' ? v.trim() !== '' && v !== (empty as Record<string, unknown>)[k] : Array.isArray(v) && v.length > 0));
+  const blanksAsStart = (value: unknown, initial: unknown): unknown => {
+    if (typeof value === 'string') return value.trim() === '' ? initial : value;
+    if (value && typeof value === 'object' && !Array.isArray(value) && initial && typeof initial === 'object')
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, blanksAsStart(v, (initial as Record<string, unknown>)[k])]));
+    return value;
+  };
+  const entered: BidDraft = {
+    ...(blanksAsStart({ ...draft, items: [], fixedCosts: [], adjustments: [] }, { ...start, items: [], fixedCosts: [], adjustments: [] }) as BidDraft),
+    items: draft.items.filter((it) => filled(it, { name: '', quantity: blank.quantity, unitValue: '', category: '', condition: '', notes: '', aiFields: [] })),
+    fixedCosts: draft.fixedCosts.filter((c) => filled(c, { label: '', amount: '' })),
+    adjustments: draft.adjustments,
+  };
+  return isDirty(entered, null);
+}
