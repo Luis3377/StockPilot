@@ -53,9 +53,13 @@ problem with a workaround · **S4** minor polish.
 | SP-039 | Timer start and closed-month dates used the browser's 12/25/2026 format | S4 | Wording / Dates | Fixed (`2a2ee2c`) |
 | SP-040 | Worker budget test waited a fixed 20 ms; failed once in three runs on a busy machine | S2 | Tests | Fixed (`6737a47`) |
 | SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Fixed in RC4 (`697b59e`); confirmed live on `dc5925d` by Cowork (asks, keeps, discards; untouched leaves). Back, saved plans and phone still to retest |
-| SP-042 | Voice: the preview of a purchase, sale, answer or search is probably not read out by screen readers | S3 | Voice / Accessibility | Open: for the voice branch (ChatGPT); confirm with VoiceOver or NVDA |
-| SP-043 | Voice: misleading hints for other currencies and over-large cents, and listening stops silently when the app is hidden | S4 | Voice | Open: for the voice branch (ChatGPT) |
-| SP-044 | Worker integration check failed once in CI: the dev server's proxy reported a refused upload as a 500 | S4 | Tests / AI backend | Fixed (test only), `claude/rc4-voice-docs` |
+| SP-042 | Voice: the preview of a purchase, sale, answer or search is probably not read out by screen readers | S3 | Voice / Accessibility | Fixed on PR #21 (`d4a1126`), confirmed in Claude's review; real screen reader check pending |
+| SP-043 | Voice: misleading hints for other currencies and over-large cents, and listening stops silently when the app is hidden | S4 | Voice | Fixed on PR #21 (`d4a1126`), confirmed in Claude's review |
+| SP-046 | Worker integration check failed once in CI: the dev server's proxy reported a refused upload as a 500 | S4 | Tests / AI backend | Fixed (test only), `claude/rc4-voice-docs` |
+| SP-047 | Voice conversation: from the 9th exchange, screen readers get no new reply (or the whole log again) | S3 | Voice / Accessibility | Open: for PR #21 (ChatGPT) |
+| SP-048 | Voice conversation: screen reader announcements happen while the microphone is open, and replies are spoken twice | S3 | Voice / Accessibility | Open: for PR #21; needs a real screen reader check |
+| SP-049 | Voice conversation on phones: the unsaved draft card slides out of view while Review stays available | S3 | Voice / Layout | Open: for PR #21 |
+| SP-050 | Voice conversation: small wording gaps and a label mismatch | S4 | Voice | Open: for PR #21 |
 
 ## Details
 
@@ -588,6 +592,8 @@ problem with a workaround · **S4** minor polish.
 - **Suggested fix:** keep the live region always rendered (empty until there's a result), and put
   the result inside it. Confirm with VoiceOver (iPhone, Mac) or NVDA (Windows).
 - **Not fixed by Claude:** ChatGPT is working in `src/pages/voice` (conversation mode).
+- **Fixed on PR #21** (`d4a1126`): the quick preview's live region is always present; the
+  conversation transcript is an always-present `role="log"`. Confirmed in Claude's review.
 
 ### SP-043 — Voice: three small wording gaps
 - **Found:** 2026-12-26, Claude Code's review of `dc5925d`, reproduced with the parser.
@@ -602,8 +608,11 @@ problem with a workaround · **S4** minor polish.
   bought eight track player for 20" → 8 × "track player"), and "I bought lamps for 10" → 1 ×
   "lamps". The preview shows the quantity before anything is saved.
 - **Not fixed by Claude:** ChatGPT is working in those files.
+- **Fixed on PR #21** (`d4a1126`): euros, pounds and yen get the currency hint; over-large cents get
+  their own hint; leaving the app while dictating says "Listening stopped when you left the app."
+  Confirmed in Claude's review.
 
-### SP-044 — Worker integration check: a refused upload reported as a 500 by the dev server
+### SP-046 — Worker integration check: a refused upload reported as a 500 by the dev server
 - **Found:** 2026-12-26, CI run 52009925899 (`scanner-backend`), on a documentation-only commit whose
   code is identical to `dc5925d`, which passed the same check twice. It had passed in every earlier run.
 - **What happened:** "an oversized upload with no Content-Length is refused before it finishes" got
@@ -612,6 +621,54 @@ problem with a workaround · **S4** minor polish.
   proxy in front of the Worker; when the Worker closed the connection mid-upload, the proxy reported
   it as a 500 instead of passing on the 413 or a reset. The check accepted only those two.
 - **Not a product defect:** the deployed Worker has no such proxy, and no AI call or scan happened.
+- **Numbering:** first filed as SP-044 (commit `681ad10`); renumbered because ChatGPT's voice
+  conversation branch (PR #21) uses SP-044 and SP-045.
 - **Fix (test only):** `worker/scripts/integration-test.mjs` also accepts the proxy's 500 "Network
   connection lost". It still requires the Worker's own refusal in its log and the upload stopped
   well short of its size. Passed 4/4 runs locally.
+
+### SP-047 — Voice conversation: the transcript stops announcing new replies after 8 exchanges
+- **Found:** 2026-12-26, Claude Code's review of `d4a1126` (PR #21), measured in the beta build.
+- **Where:** `src/pages/voice/ConversationDialog.tsx` keeps the last 8 exchanges
+  (`slice(-8)`) and keys them by position (`key={index}`). From the 9th exchange no entry is added
+  to the `role="log"` region: React rewrites the text of all 8 existing entries in place (measured:
+  turns 1–8 add one entry each; turns 9 and 10 add none and change every entry's text).
+- **Effect:** depending on the screen reader, either the whole recent conversation is read again
+  on every turn, or the new reply isn't announced at all.
+- **Suggested fix:** give each exchange a stable id (a running counter) and key by it, so the oldest
+  entry is removed and the new one added.
+
+### SP-048 — Voice conversation: announcements while the microphone listens
+- **Found:** 2026-12-26, Claude Code's review of `d4a1126`, with stand-in speech in the beta build.
+- **What:** each time the microphone opens, the `role="status"` line changes to "Say “pause” to
+  stop listening.", and interim words appear inside the transcript's live region. Screen readers
+  announce both while the microphone listens; on a phone speaker, that speech may be transcribed as
+  the person's reply. Each reply is also spoken twice: by the app's voice and by the screen reader
+  reading the transcript.
+- **Risk:** confusing turns or a loop of "I kept the draft unchanged" for screen reader users. No
+  record can change without the review form, so nothing is saved by it.
+- **Suggested fix:** keep interim words out of the live region (`aria-hidden`), keep the status line
+  unchanged while listening, and let people turn off "read replies aloud" and "listen again after
+  each turn". Check with VoiceOver on an iPhone (speaker, not headphones) and NVDA.
+
+### SP-049 — Voice conversation on phones: the draft card is out of view
+- **Found:** 2026-12-26, Cowork noticed it; measured by Claude Code on the iPhone 13 profile.
+- **What:** after six turns, 16 of the "Unsaved purchase" card's 88 px are visible above the reply
+  box, while "Review item" is enabled. After a what-if ("what about 100 total"), the visible replies
+  show the what-if figures, and the card, which shows the real draft ($40 total), is the part hidden.
+- **Not a data risk:** the review form shows the real values before anything is saved.
+- **Suggested fix:** a one-line draft summary pinned just above the reply box (or the card above the
+  transcript), or a shorter transcript while a draft exists.
+
+### SP-050 — Voice conversation: small gaps
+- After "Only 2 available. How many did you sell?", "make it 2" asks "2 items or $2.00?" (a bare "2"
+  works).
+- "I bought lamps" (no count) becomes "1 lamps" after the price question, instead of asking how many.
+- Corrections with another currency ("12 pounds total") or "tomorrow" get the general "I kept the
+  draft unchanged" instead of the specific reason.
+- The microphone button's visible text ("Listening…") isn't part of its accessible name ("Pause
+  microphone"), so a voice-control user saying "tap Listening" fails (WCAG 2.5.3).
+- Any speech playback error, such as being interrupted by another app, says "No local English voice
+  available".
+- For the record: a spoken percentage fee is a percentage of the sale total, not of shipping charged
+  to the buyer. The reply says so ("10% of the $60.00 sale total is $6.00"), so nothing is hidden.
