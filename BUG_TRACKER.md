@@ -52,7 +52,7 @@ problem with a workaround · **S4** minor polish.
 | SP-038 | Esc asked "Discard what you’ve typed?" after the typing had been deleted again | S4 | Forms | Fixed (`89e9cd3`) |
 | SP-039 | Timer start and closed-month dates used the browser's 12/25/2026 format | S4 | Wording / Dates | Fixed (`2a2ee2c`) |
 | SP-040 | Worker budget test waited a fixed 20 ms; failed once in three runs on a busy machine | S2 | Tests | Fixed (`6737a47`) |
-| SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Open: in RC4 (`claude/beta-rc-4`) |
+| SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Fixed in RC4 (`697b59e`, `claude/beta-rc-4`); retest pending |
 
 ## Details
 
@@ -556,4 +556,20 @@ problem with a workaround · **S4** minor polish.
 - **Decision:** ChatGPT (project lead), 2026-12-26: in RC4, still S3. Reuse the dialogs' wording and
   behaviour; keep the typing when the person chooses to stay; no question for an untouched or fully
   cleared form; desktop and mobile tests.
+- **Fix (`697b59e`, `claude/beta-rc-4`):** leaving the calculator with unsaved work now asks the
+  dialogs' question, word for word ("Discard what you’ve typed?" / "Nothing in this form has been
+  saved yet.", Keep editing / Discard; the wording is now one shared constant, `DISCARD_QUESTION`).
+  A small guard (`src/lib/leaveGuard.ts`, installed before the router) catches in-app links, the
+  browser's Back and Forward (it puts the address back and asks), and reload or closing the tab (the
+  browser's own question). Keep editing or Esc stays with everything typed; Discard leaves. "Unsaved"
+  is `hasUnsavedWork` (`src/pages/bids/bidDraft.ts`): for a new plan, fields emptied again count as
+  untouched and blank rows are ignored, so an untouched or cleared form leaves without asking; for a
+  saved plan, any change. Saving, deleting and lessons move on without asking (they navigate in code,
+  which the guard doesn't intercept). Duplicate was already disabled while a plan has changes.
+- **Regression tests:** `e2e/leave-unsaved.spec.ts` (4 tests × desktop and iPhone 13: Cowork's steps
+  with Keep editing, Esc and Discard; Back and the page's own link; untouched and cleared forms;
+  saved plans and saving) and `src/pages/bids/bidDraft.test.ts` (4). With the fix removed, 6 of the 8
+  browser tests fail (the two "no question" cases pass either way, as they should).
+- **Limits:** Safari on iPhone doesn't ask on reload or closing the tab (no browser does it there).
+  A link opened in a new tab isn't asked about (nothing is lost).
 

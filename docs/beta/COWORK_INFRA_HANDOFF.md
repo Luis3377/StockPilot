@@ -206,10 +206,12 @@ it. So it must exist, with its reviewer, before Claude Code ever pushes a `beta`
 
 1. Luis creates the forms with `docs/beta/create-feedback-form.gs` (`docs/beta/FEEDBACK_FORM.md`).
    They start closed to responses; he opens them when testers are invited.
-2. [LUIS-OK] [COWORK] Settings → Secrets and variables → Actions → **Variables** → New repository
-   variable `BETA_FEEDBACK_URL` = the feedback form's **tester** link (`https://…`). Not a secret.
-   _(Superseded 2026-12-26: it's now a **secret** on the `beta` environment, so the link never appears
-   in the public build log or artifact; `docs/DEPLOYMENT.md`, section 3 step 5.)_
+2. [LUIS-OK] [COWORK] Settings → Environments → `beta` → Environment secrets → Add secret
+   `BETA_FEEDBACK_URL` = the feedback form's **tester** link. A **secret**, not a variable, so the link
+   never appears in the public build log or artifact (`docs/DEPLOYMENT.md`, section 3 step 5). Never
+   in a file, message or commit. _Done 2026-12-26 by Cowork, with Luis's OK._
+3. Before inviting testers: publish and open both forms, then check **Send feedback** on the live beta
+   (`docs/RELEASE_CHECKLIST.md`, B4a).
 
 ## What Luis does himself (summary)
 

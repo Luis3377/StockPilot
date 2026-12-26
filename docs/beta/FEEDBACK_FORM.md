@@ -4,7 +4,8 @@ _For the owner. Status: **created 2026-12-26** (Cowork, in Luis's Google account
 exist, **closed and unpublished**, responses going to a new spreadsheet. The tester link shows
 "This document is not published" until the forms are published and opened, which is intended
 until the beta starts. The link is kept out of this repository (it's public): it goes only into
-the GitHub secret `BETA_FEEDBACK_URL`._
+the GitHub secret `BETA_FEEDBACK_URL`, which Cowork set on the `beta` environment on 2026-12-26 with
+Luis's OK. The next beta deploy puts it in the app._
 
 ## How to create it (5 minutes, free)
 
