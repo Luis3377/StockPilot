@@ -55,8 +55,8 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | --- | --- | --- | --- |
 | R8 | `claude/beta-rc-3` = `claude/beta-rc-2` @ `52a9558` + the fixes, each with a test that failed first | Claude | Done: pushed; PR opened (see `PROJECT_STATUS.md`) |
 | R9 | `npm run check`, `npm run test:tz`, `npm run test:worker`, full browser suite, layout specs with CI's fonts, upgrade check, version guard, `build:beta`, paid-AI refusal | Claude | Done: `QA_RESULTS.md` 2026-12-25 (RC3) |
-| R10 | Your **"go" for a named RC3 commit** before anything is deployed; then the same deploy steps as R6 | Owner → Claude | Open. RC2 stays live until then |
-| R11 | Retest of the RC3 fixes on the live beta (SP-034 to SP-039; the RC2 checks still apply) | Cowork + Owner | Open, after R10 |
+| R10 | Your **"go" for a named RC3 commit** before anything is deployed; then the same deploy steps as R6 | Owner → Claude | Done 2026-12-26: `020e760`, build `020e760-my4qxexo`, run 51988986908 approved by Luis; checks in `QA_RESULTS.md` |
+| R11 | Retest of the RC3 fixes on the live beta (SP-034 to SP-039; the RC2 checks still apply) | Cowork + Owner | Done 2026-12-26: PASS; one new finding, SP-041 (`QA_RESULTS.md`) |
 
 ## B. Go / no-go before inviting testers
 

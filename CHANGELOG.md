@@ -25,7 +25,7 @@ For the owner only. The private beta and production are unchanged and have no AI
 - A 5.6 model's answer that stops before matching the required format is now reported as an
   unusable answer instead of being read.
 
-, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; not deployed)
+## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; in the private beta since 2026-12-26 as build `020e760-my4qxexo`)
 
 Fixes from Cowork's retest of RC2 and what turned up looking for the same causes. Database version
 (2), backup format and stored records are unchanged.
@@ -46,7 +46,7 @@ Fixes from Cowork's retest of RC2 and what turned up looking for the same causes
 - **Dates written the same way everywhere** (SP-039): the running timer's start and the close date
   in the assistant's answers now read like "Dec 25, 2026, 9:30 PM".
 
-## [Unreleased] — beta release candidate 2, `claude/beta-rc-2` (on top of `claude/beta-rc-1`; in the private beta since 2026-12-25 as build `f5261ab-my3espgm`)
+## [Unreleased] — beta release candidate 2, `claude/beta-rc-2` (on top of `claude/beta-rc-1`; in the private beta 2026-12-25 to 2026-12-26 as build `f5261ab-my3espgm`)
 
 Fixes from the post-deploy QA of the first beta (`d91e75b`) and the defects found looking for the
 same causes elsewhere. Database version (2), backup format and stored records are unchanged.
