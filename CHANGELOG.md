@@ -4,11 +4,11 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
-## [Unreleased] — Private beta voice entry
+## [Unreleased] — voice entry, `codex/voice-entry-beta` (on top of RC4 @ `4e327ff`; in the private beta since 2026-12-26 as build `dc5925d-my4vwefl`, with RC4)
 
 - **Talk to StockPilot** on Overview and Inventory prepares editable purchase and sale drafts, finds items by name or SKU and answers supported questions. Browser speech recognition is optional. The paid scanner stays off.
 
-## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; not deployed)
+## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; in the private beta since 2026-12-26 as part of build `dc5925d-my4vwefl`, with voice entry)
 
 Database version (2), backup format and stored records are unchanged.
 
@@ -30,7 +30,7 @@ Database version (2), backup format and stored records are unchanged.
   and photos is backed up, restored in a new browser from the welcome screen, and compared record by
   record, screen by screen and pixel by pixel; closed months stay closed.
 
-## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; in the private beta since 2026-12-26 as build `020e760-my4qxexo`)
+## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; in the private beta on 2026-12-26 as build `020e760-my4qxexo`, replaced the same day by `dc5925d-my4vwefl`)
 
 Fixes from Cowork's retest of RC2 and what turned up looking for the same causes. Database version
 (2), backup format and stored records are unchanged.

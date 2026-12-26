@@ -5,6 +5,47 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — RC4 + voice entry live (`dc5925d`): Claude's checks after the deploy, and a review of the voice commit
+
+The deploy happened before Claude's usual rerun on the deployed commit, so these ran afterwards, on a
+clean checkout of `dc5925d`.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` (typecheck, unit tests, build) | Pass: 774 unit tests |
+| `npm run test:tz` (Chicago, Los Angeles, Tokyo) | Pass: 774 in each |
+| Worker tests | Pass: 88 |
+| Full browser suite (`CI=1`, desktop + iPhone 13, 4 workers) | Pass: 505 passed, 0 failed, 0 flaky, 21 skipped (the usual desktop- or phone-only tests), 18 min. All 10 voice tests passed |
+| Standard (production) build from `dc5925d` | No speech-recognition code and no voice parser. The button's label is in the bundle but never shown (`CHANNEL === 'beta'`) |
+| Microphone, beta build, with a stand-in speech engine | Opening the window doesn't start the microphone. Start starts it; hiding the app, Esc while listening, and a result each stop it; a late "end" changes nothing. No page errors |
+| Run 52005618614 (run 4, approved by Luis3377) | Build and deploy jobs succeeded. Deploy log: "Feedback link inserted (1 place(s) in 1 file(s))". Neither log nor the artifact (51 files) holds a Google Form address; the artifact holds the stand-in once; `version.json` says `dc5925d-my4vwefl` |
+| Signed out | `stockpilot-beta.pages.dev`, its `/version.json`, the new deployment `a5f8bec8` and the old `d0efa57c` all answer `302` (sign-in) |
+
+**Review of the voice commit (`4e327ff..dc5925d`), read only** (ChatGPT is working in those files):
+
+- **Money:** amounts go through `parseMoneyInput`. Ambiguous number words ("one twenty", "twelve fifty",
+  "fifteen hundred"), comma decimals, cents without dollars, and a currency other than the one in
+  Settings are refused. A purchase total is split into a unit cost only when unit × quantity gives the
+  total back to the cent (3 for 10 → 3.3333 each, 10.00 total), and the item form shows that unit cost
+  unrounded. A sale's spoken amount goes to the sale form as a total, never recalculated. About 35
+  phrases tried: no wrong amount.
+- **Dates:** only a trailing "today" or "yesterday", on the local calendar (`addDays(todayISO(), -1)`);
+  anything else ("tomorrow", "on Monday", a date) is refused. No UTC date conversion.
+- **`hasDraft` in `Dialog.tsx`:** the item and sale forms opened from voice always ask "Discard what
+  you’ve typed?", even untouched or cleared. Intended (a dictated draft is work), but it departs from
+  SP-038 (a cleared form closes at once) and says "typed" for spoken words. Note only. The item form's
+  effect doesn't list `draft` among its dependencies; it works because the dialog reopens. Note only.
+- **Microphone:** none requested on opening; stopping clears the handlers first, so late events are
+  ignored; it stops when the app is hidden, the window closes or the page changes; errors offer the
+  keyboard microphone or typing.
+- **Saving:** voice never writes a record. Drafts open the existing item and sale forms, which save only
+  when the person confirms and keep their checks (closed months, stock, future dates).
+- **Accessibility:** the voice window passes axe (in `e2e/voice.spec.ts`). Filed: **SP-042** (S3: the
+  preview probably isn't read out by screen readers, because the live region appears with its text)
+  and **SP-043** (S4: hints for other currencies and over-large cents point at the wrong thing;
+  listening stops silently when the app is hidden).
+- **Lessons:** the voice button is hidden while practicing, and no lesson step points at it.
+
 ## 2026-12-26 — Voice entry on top of RC4
 
 - 25 parser tests passed. Includes local yesterday across January 1, total vs each, cent precision, non-dollar settings, malformed amounts, fees and shipping.
@@ -13,7 +54,7 @@ Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile o
 - An existing intent-mapping unit test timed out under concurrent load. The full suite passed 774/774 on the single-worker rerun. No test timeout or assertion was changed.
 - Physical voice recognition, iPhone Safari, Home Screen and live beta verification remain open. See [voice retest](docs/beta/VOICE_RETEST.md).
 
-## 2026-12-26 — Release candidate 4 `claude/beta-rc-4`: release checks (not deployed)
+## 2026-12-26 — Release candidate 4 `claude/beta-rc-4`: release checks (deployed later the same day as part of `dc5925d`)
 
 RC3 + the damaged-backup message (`c04a170`), SP-041 (`697b59e`), the feedback link added at deploy
 time (`492fa30`) and documentation. App and test code are final at `697b59e`; nothing under `src/` or

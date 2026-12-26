@@ -53,13 +53,19 @@ approval; never create or push `beta` without the owner's explicit "go".
 - **Beta release candidate 2:** `claude/beta-rc-2` = `claude/beta-rc-1` @ `4c938a7` + the fixes
   from the first beta's QA (SP-018 to SP-033). Deployed 2026-12-25 as `f5261ab` (build
   `f5261ab-my3espgm`), replaced by RC3. Move `beta` only by fast-forward, never force.
-- **Beta release candidate 4 (newest line, not deployed):** `claude/beta-rc-4` = `claude/beta-rc-3`
-  + the damaged-backup message, SP-041, a clean-browser restore test and the feedback link inserted
-  at deploy time from the secret `BETA_FEEDBACK_URL` (never put the link in the repository: it's
-  public). Continue from it. Retest guide: `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`.
-- **Beta release candidate 3 (deployed):** `claude/beta-rc-3` = `claude/beta-rc-2`
+- **What's live in the beta: RC4 + voice entry,** `beta` = `dc5925d` (build `dc5925d-my4vwefl`,
+  run 52005618614, approved 2026-12-26). `codex/voice-entry-beta` (ChatGPT) = `claude/beta-rc-4` @
+  `4e327ff` + "Talk to StockPilot". **Start new work from `dc5925d`.** ChatGPT is building a voice
+  conversation mode on a separate branch: until it's finished, stay out of `src/pages/voice` and
+  `src/domain/voice*`. Retest guides: `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`,
+  `docs/beta/VOICE_RETEST.md`.
+- **Beta release candidate 4:** `claude/beta-rc-4` = `claude/beta-rc-3` + the damaged-backup
+  message, SP-041, a clean-browser restore test and the feedback link inserted at deploy time from
+  the secret `BETA_FEEDBACK_URL` (never put the link in the repository: it's public). Live as part
+  of `dc5925d`.
+- **Beta release candidate 3:** `claude/beta-rc-3` = `claude/beta-rc-2`
   @ `52a9558` + the fixes from Cowork's RC2 retest (SP-034 to SP-040). The owner
-  approved `020e760` (2026-12-26); `beta` points at it (build `020e760-my4qxexo`, run 51988986908).
+  approved `020e760` (2026-12-26; build `020e760-my4qxexo`, run 51988986908), replaced the same day.
   The retest is `docs/beta/COWORK_RC3_RETEST_HANDOFF.md`. Every beta deploy needs the owner's "go"
   for a named commit, then their approval of the run.
 - **Owner AI test (not deployed, paid AI off):** `claude/ai-owner-test` = RC3 + the AI audit, the
