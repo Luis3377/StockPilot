@@ -16,8 +16,10 @@ _Last updated: 2026-12-25 (RC2 retested by Cowork; release candidate 3 ready on 
   28 release and from RC2; version guard; beta build; paid-AI refusal); `beta` moved by
   fast-forward; the uploaded files are the checked artifact; signed out, every address `302`s to
   the sign-in; the deployed files show Beta, build `020e760-my4qxexo`, no AI; production unchanged.
-- **Next check:** Cowork's RC3 retest on the live site (`docs/beta/COWORK_RC3_RETEST_HANDOFF.md`);
-  its Part 0 baseline was taken on RC2 before the deploy. No testers invited.
+- **Cowork's RC3 retest (2026-12-26): PASS.** Private, right build, figures identical, SP-034 to
+  SP-039 fixed. One new finding, SP-041 (an unsaved Max Bid plan is lost without warning), which
+  the project lead put in RC4. Not covered yet: a real iPhone, the update notice in an old tab,
+  the Payouts switches with imported reports (on the RC4 testing checklist). No testers invited.
 - **Cowork's RC2 retest (2026-12-25):** SP-018 to SP-033 confirmed fixed on the live beta; the
   baseline records unchanged.
 - **Owner-only AI test prepared, not deployed** (`claude/ai-owner-test` = RC3 + the AI work):
@@ -68,7 +70,9 @@ _Last updated: 2026-12-25 (RC2 retested by Cowork; release candidate 3 ready on 
 
 ## Next step
 
-1. **Cowork:** the RC3 retest on the live beta (`docs/beta/COWORK_RC3_RETEST_HANDOFF.md`).
+1. **Claude:** RC4 on `claude/beta-rc-4` (the clearer damaged-backup message, a restore test in a
+   clean browser with lots, payouts and closed months, SP-041). Its deploy waits for the feedback
+   form's link and the owner's "go".
 2. **Owner:** the decisions below (feedback form first), then checklist part B (own use, iPhone,
    feedback form linked) and the "go" to invite testers.
 3. **Owner, when ready:** the AI decisions in `docs/AI_OWNER_TEST.md` and `docs/AI_AUDIT.md` §4

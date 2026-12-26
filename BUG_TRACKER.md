@@ -52,6 +52,7 @@ problem with a workaround · **S4** minor polish.
 | SP-038 | Esc asked "Discard what you’ve typed?" after the typing had been deleted again | S4 | Forms | Fixed (`89e9cd3`) |
 | SP-039 | Timer start and closed-month dates used the browser's 12/25/2026 format | S4 | Wording / Dates | Fixed (`2a2ee2c`) |
 | SP-040 | Worker budget test waited a fixed 20 ms; failed once in three runs on a busy machine | S2 | Tests | Fixed (`6737a47`) |
+| SP-041 | An unsaved Max Bid plan is lost without warning when you go to another screen | S3 | Forms / Max Bid | Open: in RC4 (`claude/beta-rc-4`) |
 
 ## Details
 
@@ -542,3 +543,17 @@ problem with a workaround · **S4** minor polish.
 - **Fix:** the test waits until the 8 refused scans have answered, then checks that exactly 2 reached
   the AI. No fixed sleeps (project rule).
 - **Verified:** 5 runs in a row under load, 3 more afterwards: 88/88 each time.
+
+### SP-041 — An unsaved Max Bid plan is lost without warning
+- **Found:** 2026-12-26, Cowork's RC3 retest (live beta, build `020e760-my4qxexo`).
+- **Steps:** Inventory → Max Bid → New calculation. Type a lot name and a buyer's premium. Click
+  Smart Insights in the menu, then go back to Max Bid → New calculation.
+- **Expected:** the "Discard what you’ve typed?" question the dialogs ask (SP-023), or the typing
+  kept. **Actual:** the screen changes at once and everything typed is gone.
+- **Cause (Cowork, from the code):** the Max Bid calculator is a page, not a dialog, so the dialogs'
+  discard question doesn't apply. `BidPlanPage.tsx` works out that the form has unsaved changes but
+  nothing stops leaving the page, and its "Unsaved changes" note only shows for a plan saved before.
+- **Decision:** ChatGPT (project lead), 2026-12-26: in RC4, still S3. Reuse the dialogs' wording and
+  behaviour; keep the typing when the person chooses to stay; no question for an untouched or fully
+  cleared form; desktop and mobile tests.
+

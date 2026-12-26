@@ -5,6 +5,24 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Cowork's RC3 retest on the live beta: PASS
+
+Claude Cowork, in Luis's browser, following `docs/beta/COWORK_RC3_RETEST_HANDOFF.md` on build
+`020e760-my4qxexo`. Test-only: saving was done in demo mode; no settings changed.
+
+| Part | Result |
+| --- | --- |
+| 0. Baseline (on RC2, before the deploy) | Inventory cost $4,047.28; items in stock 39 units, 20 products; 21 items in Count Check; revenue $103.99; net profit $17.31; 4 sales; 1 count |
+| 1. Signed out | All six addresses (main, `/version.json`, `/manifest.webmanifest`, `d0efa57c.`, `fd8b5dcf.`, `check-790.`) redirect to the Access sign-in. Checked by signed-out requests, not a clean browser window |
+| 2. Signed in | Build `020e760-my4qxexo`; About text right; Beta label; no AI wording on Settings or the Overview; **every Part 0 figure identical**. The update notice wasn't checked (no RC2 tab was still open) |
+| 3. SP-034 to SP-039 | 3.1–3.4 pass. 3.5 pass for Count Check (labels and icon) and the Sales period switch at 1366 and 1024 px; the Payouts switch not checkable (demo has no imported reports). 3.6 pass, live: a backup from Dec 25, 2:46 PM, under 24 hours old, says "yesterday". 3.7 pass. 3.8 pass; the guide's expected text for `-2` was wrong (the sale form says "Must be at least 1.", as it should): corrected. 3.9 pass (an item with 4 in stock). 3.10–3.12 pass |
+| 4. Still works | 4.1 profit $15.15 shown, $15.15 expected (40 − 13.50 − 5.25 − 6.10). 4.2 no sideways scrolling at 390, 360 and 320 px for Count Check and Add item (an exact-width frame in desktop Chrome, not a phone). 4.3 all identical. 4.4 production loads, no Beta label, no `/version.json`, default branch still `281d57b` |
+| New finding | **SP-041 (S3):** an unsaved Max Bid plan is lost without warning when you go to another screen (`BUG_TRACKER.md`). ChatGPT (project lead) put it in RC4 |
+
+Not covered, carried to the RC4 testing checklist (`docs/RELEASE_CHECKLIST.md`, RC4 rows): a real
+iPhone, the update notice in a tab left open on the older version, and the Payouts switches with
+imported reports.
+
 ## 2026-12-26 — Release candidate 3 deployed to the private beta (`020e760`)
 
 Luis gave the "go" for `020e760e7d777a2977c357b6e6ba8bb2bdde6739` (`claude/beta-rc-3`) on
