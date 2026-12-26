@@ -27,6 +27,11 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   asks for one more change: SP-051 (S3, new in PR #22: on phones the window jumps back and hides the
   item picker). SP-052 (S3, already live: "two total" as a count answer changes the price) belongs in
   the same commit. SP-048 stays open for a real-device check.
+- **Owner-only live voice prototype (PR #23, `codex/owner-live-voice`, ChatGPT), not deployed, no key:**
+  Claude's read-only review of `f04f4cc`: not yet for a paid trial. It needs the page's allowed
+  events fixed at startup, a server-side close of the session, and pinned delegated-model cost settings
+  (`QA_RESULTS.md`). Doesn't touch the beta or its paid-AI guard. Any trial needs the owner's approval of
+  the exact commit, his key and his Access policy.
 - **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
   (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by

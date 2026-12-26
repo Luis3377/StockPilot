@@ -5,6 +5,40 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Review of the owner-only live voice prototype (`f04f4cc`, PR #23), read only
+
+ChatGPT's `codex/owner-live-voice` = `4bdb23e` + one commit: a separate Worker
+(`worker/wrangler.voice-owner.toml`) and page (`voice-lab/`) for a paid OpenAI voice trial with demo
+inventory only. Nothing deployed, no key exists. Reviewed without editing it, against OpenAI's current
+GPT-Live guides and API reference (WebRTC, delegation, session events, sideband).
+
+| Check | Result |
+| --- | --- |
+| Voice-lab build, unit tests (12), Worker typecheck and tests (91), concurrency trial (3 requests → 1 session) | Pass |
+| Voice-lab browser tests (desktop + phone) | Pass: 8 |
+| Beta paid-AI guard (`scripts/beta-ai-guard-check/run.sh`) | Pass |
+| Beta and standard builds of this commit | None of the owner-voice code, provider address or event names |
+| App code, workflows, `vite.config.ts`, scripts, dependencies | Unchanged; nothing in `src/` outside `src/ownerVoice` imports it; the scanner Worker doesn't import it |
+| Key-shaped strings in the commit or the voice-lab build | None (only the existing fake test key in the Worker integration test) |
+| API contract | Matches the docs: session endpoint and body, SDP answer, data channel label, lifecycle and transcript events, delegated function calls and how results are returned; `strict` and `parallel_tool_calls` are documented fields of delegated function tools |
+
+**Verdict: not yet for a paid trial.** What's in place is sound: the trial pass, the one-attempt claim,
+no retries, no provider errors relayed, SDP checks, a strict security policy on the page, voice off by
+default, no public address. Two documented controls are missing:
+
+1. **The page's data channel is unrestricted.** OpenAI's `client.data_channel.allowed_client_events`
+   (startup only) isn't set, so the connected page may send any client event, including
+   `session.update`, which can change the delegated model, reasoning effort, service tier, output
+   limit and tools (hosted ones included), and `response.create` in a loop. The page only needs
+   `response.item.create`, `response.create` and `session.close`.
+2. **Nothing on the server ends the session.** The three-minute limit is a browser timer, and the
+   docs state no maximum length for a WebRTC session. The create response returns `session.id`,
+   which the Worker drops; with it, the server can attach at `/v1/live/sessions/{id}/attach` with the
+   key and send `session.close`. A Durable Object alarm can do that at a fixed time (a few hours of
+   work with tests). The SDP answer should go back only once the alarm is stored.
+
+Conditions and suggestions: Claude's reply to Cowork (session log, 2026-12-26).
+
 ## 2026-12-26 — Review of the voice follow-ups (`4bdb23e`, PR #22), read only
 
 ChatGPT's `codex/voice-followups` = `d4a1126` + two commits (`df9dc44`, `4bdb23e`). Reviewed without
