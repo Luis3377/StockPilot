@@ -1,7 +1,11 @@
 # Beta feedback form: questions, process, privacy
 
-_For the owner. Status: **prepared, not created or published**. `create-feedback-form.gs` builds
-both forms in your Google account with responses **closed**; you open them when you're ready._
+_For the owner. Status: **created 2026-12-26** (Cowork, in Luis's Google account): both forms
+exist, **closed and unpublished**, responses going to a new spreadsheet. The tester link shows
+"This document is not published" until the forms are published and opened, which is intended
+until the beta starts. The link is kept out of this repository (it's public): it goes only into
+the GitHub secret `BETA_FEEDBACK_URL`, which Cowork set on the `beta` environment on 2026-12-26 with
+Luis's OK. The next beta deploy puts it in the app._
 
 ## How to create it (5 minutes, free)
 
@@ -12,10 +16,13 @@ both forms in your Google account with responses **closed**; you open them when 
    shared.
 3. Open **Execution log**. It lists, for each form, the **edit link** (yours) and the **tester
    link**. A response spreadsheet is created too.
-4. Look the forms over. When you're ready to start the beta, open each form → **Publish** (or
-   Responses → **Accepting responses** on). Send Claude the **tester link** of the feedback form:
-   it goes into `BETA_FEEDBACK_URL` (see `docs/DEPLOYMENT.md`), and the app's
-   **Settings → Feedback & problems → Send feedback** button opens it.
+4. Look the forms over. Store the feedback form's **tester link** as the **secret**
+   `BETA_FEEDBACK_URL` on the GitHub `beta` environment (`docs/DEPLOYMENT.md`, section 3 step 5),
+   never in a file, message or commit. The next beta deploy puts it behind the app's
+   **Settings → Feedback & problems → Send feedback** button.
+5. **Before inviting testers**, open each form → **Publish** and turn on Responses → **Accepting
+   responses**. Until then the button leads testers to Google's "not published" page. Check the
+   button on the live beta afterwards (`docs/RELEASE_CHECKLIST.md`, B3–B4).
 
 Forms are private: only people with the link can respond, only you see responses, and the form
 doesn't collect email addresses (testers add one only if they want a reply).

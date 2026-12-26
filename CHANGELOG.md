@@ -4,7 +4,7 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
-## [Unreleased] — owner-only AI test, `claude/ai-owner-test` (on top of `claude/beta-rc-3`; not deployed, AI off)
+## [Unreleased] — owner-only AI test, `claude/ai-owner-test` (on top of the beta, `dc5925d`: RC4 + voice entry; not deployed, AI off)
 
 For the owner only. The private beta and production are unchanged and have no AI.
 
@@ -29,7 +29,33 @@ For the owner only. The private beta and production are unchanged and have no AI
 - A 5.6 model's answer that stops before matching the required format is now reported as an
   unusable answer instead of being read.
 
-## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; in the private beta since 2026-12-26 as build `020e760-my4qxexo`)
+## [Unreleased] — voice entry, `codex/voice-entry-beta` (on top of RC4 @ `4e327ff`; in the private beta since 2026-12-26 as build `dc5925d-my4vwefl`, with RC4)
+
+- **Talk to StockPilot** on Overview and Inventory prepares editable purchase and sale drafts, finds items by name or SKU and answers supported questions. Browser speech recognition is optional. The paid scanner stays off.
+
+## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; in the private beta since 2026-12-26 as part of build `dc5925d-my4vwefl`, with voice entry)
+
+Database version (2), backup format and stored records are unchanged.
+
+### Changed
+- **A damaged or incomplete backup file** is now refused with "We couldn’t open this backup. The file
+  may be incomplete or damaged. Please choose another StockPilot backup." instead of "it isn't valid
+  JSON". Another file can be chosen straight away.
+- **The beta's feedback link** is added when the beta is deployed, from a GitHub secret, so it never
+  appears in the public build log or build files. With it, Settings → Feedback & problems → Send
+  feedback opens the feedback form, and the welcome note points there.
+
+### Fixed
+- **Leaving an unsaved Max Bid plan** (another screen, Back, reload) now asks "Discard what you’ve
+  typed?", like the forms in dialogs. Keep editing keeps everything typed. An untouched or cleared
+  form, and a saved plan without changes, leave without asking (SP-041).
+
+### Tests
+- A restore into a completely clean browser: a business with bulk lots, payouts, two closed months
+  and photos is backed up, restored in a new browser from the welcome screen, and compared record by
+  record, screen by screen and pixel by pixel; closed months stay closed.
+
+## [Unreleased] — beta release candidate 3, `claude/beta-rc-3` (on top of `claude/beta-rc-2` @ `52a9558`; in the private beta on 2026-12-26 as build `020e760-my4qxexo`, replaced the same day by `dc5925d-my4vwefl`)
 
 Fixes from Cowork's retest of RC2 and what turned up looking for the same causes. Database version
 (2), backup format and stored records are unchanged.

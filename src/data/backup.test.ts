@@ -27,7 +27,10 @@ describe('backup', () => {
   });
 
   it('rejects files that are not backups, or are invalid', () => {
-    expect(() => parseBackup('not json')).toThrow('valid JSON');
+    // Not JSON (cut short, damaged, or another kind of file): says what to do, not the file format.
+    for (const text of ['not json', '', '{"format":"stockpilot-backup","version":1,"data":{"items":[{"id":"a"', '\u0000\u0001PK'])
+      expect(() => parseBackup(text), JSON.stringify(text)).toThrow('We couldn’t open this backup. The file may be incomplete or damaged. Please choose another StockPilot backup.');
+    expect(() => parseBackup('not json')).not.toThrow(/JSON/);
     expect(() => parseBackup('{"hello":1}')).toThrow("isn't a StockPilot backup");
     expect(() => parseBackup(JSON.stringify({ format: 'stockpilot-backup', version: 99 }))).toThrow('newer version');
     const bad = { format: 'stockpilot-backup', version: 1, data: { items: [{ id: 'x', name: 'A', quantity: -1, unitCost: 1 }] } };

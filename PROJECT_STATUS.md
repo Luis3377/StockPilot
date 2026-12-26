@@ -1,9 +1,25 @@
 # Project status
 
-_Last updated: 2026-12-25 (RC2 retested by Cowork; release candidate 3 ready on `claude/beta-rc-3`, not deployed; owner-only AI test prepared on `claude/ai-owner-test`)_
+_Last updated: 2026-12-26 (release candidate 4 ready on `claude/beta-rc-4`, not deployed; RC3 live in the private beta; owner-only AI test on `claude/ai-owner-test`)_
+
+## Voice entry development branch · 2026-12-26
+
+`codex/voice-entry-beta` builds on RC4 (`4e327ff`). The private beta adds **Talk to StockPilot** for English
+purchase and sale drafts, inventory lookup and answers calculated from records. The browser can handle
+speech, with typed input and keyboard dictation as fallbacks. No paid AI or service changes.
+Before release, check the branch against the latest beta, get the owner's go for the named candidate,
+retain the GitHub beta approval and run both the RC4 retest and [voice retest](docs/beta/VOICE_RETEST.md).
+Physical microphone and iPhone checks remain open.
 
 ## Where things stand
 
+- **Release candidate 4 is ready, not deployed** (`claude/beta-rc-4` = RC3 + the RC4 changes): the
+  damaged-backup message ChatGPT and Cowork asked for, SP-041 fixed (leaving an unsaved Max Bid plan
+  asks first), a browser test restoring a business with lots, payouts and closed months into a clean
+  browser, and the feedback form's link added only in the approval-gated deploy job, from the
+  secret `BETA_FEEDBACK_URL` (set on `beta` by Cowork with the owner's OK, 2026-12-26), so it never
+  appears in the public log or build files. Release checks in `QA_RESULTS.md`; retest guide
+  `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`. The deploy waits for the owner's "go" for a named commit.
 - **Release candidate 3 is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`020e760-my4qxexo`**, commit `020e760e7d777a2977c357b6e6ba8bb2bdde6739`
   (`claude/beta-rc-3`), deployed 2026-12-26 19:15 UTC after the owner's "go" and approval (run
@@ -67,14 +83,15 @@ _Last updated: 2026-12-25 (RC2 retested by Cowork; release candidate 3 ready on 
 | 13 | Release candidate 2 (QA fixes) deployed (owner's "go", 2026-12-25) | **Done**: live as `f5261ab-my3espgm` until 2026-12-26; Cowork retest passed |
 | 13 | Release candidate 2 (owner's brief, 2026-12-25): the QA's defects and polish, same root causes elsewhere, expanded tests | **Ready** on `claude/beta-rc-2`; deploy waits for the owner's "go" |
 | 14 | RC2 retest (Cowork) → release candidate 3 (SP-034 to SP-040); AI audit, costs and the owner-only AI test (owner's brief, 2026-12-25) | **RC3 deployed 2026-12-26** (`020e760-my4qxexo`); `claude/ai-owner-test` ready, not deployed |
+| 15 | RC3 retest (Cowork, PASS) → release candidate 4 (damaged-backup message, SP-041, clean-browser restore test, feedback link at deploy time); AI model comparison plan (not run) | **RC4 ready** on `claude/beta-rc-4`; deploy waits for the owner's "go" |
 
 ## Next step
 
-1. **Claude:** RC4 on `claude/beta-rc-4` (the clearer damaged-backup message, a restore test in a
-   clean browser with lots, payouts and closed months, SP-041). Its deploy waits for the feedback
-   form's link and the owner's "go".
-2. **Owner:** the decisions below (feedback form first), then checklist part B (own use, iPhone,
-   feedback form linked) and the "go" to invite testers.
+1. **Owner:** the "go" for a named RC4 commit (proposed in `QA_RESULTS.md`, RC4 entry), then
+   approval of the run. **Before the deploy, Cowork keeps a beta tab open on RC3** (the update-notice
+   check, `docs/beta/COWORK_RC4_RETEST_HANDOFF.md` step 0.2). After it, Cowork's RC4 retest.
+2. **Owner:** publish and open both feedback forms before inviting anyone (checklist B4a), then the
+   rest of checklist part B (own use, iPhone) and the "go" to invite testers.
 3. **Owner, when ready:** the AI decisions in `docs/AI_OWNER_TEST.md` and `docs/AI_AUDIT.md` §4
    (branch `claude/ai-owner-test`); first, Cowork's read-only account check
    (`docs/beta/COWORK_AI_ACCOUNT_CHECK_HANDOFF.md` on that branch).
@@ -120,9 +137,9 @@ the owner's explicit approval.
 Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
 `docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:
 
-1. **Link the feedback form before inviting testers.** Without it, RC2's welcome note tells testers
-   to reply to their invitation (and Settings can copy diagnostics). Inviting before the form exists
-   is possible but feedback then arrives by email.
+1. **Publish and open the feedback forms before inviting testers** (checklist B4a). The forms exist
+   (closed) and their link is stored as a secret; RC4 puts it behind Send feedback. Until the forms
+   are published, the button shows Google's "not published" page.
 2. **Decimal commas:** RC2 refuses `12,50` with a clear message instead of guessing. Accepting
    European formats for EUR/GBP users would be a later product change (ROADMAP 1.14).
 3. **Future dates:** RC2 refuses dates after today for sales, purchases, bulk lots, logged time and

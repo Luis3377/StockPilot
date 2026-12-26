@@ -27,6 +27,22 @@ saved on this device, in this browser. That has two consequences:
 The AI scanner is **off** in this beta. StockPilot needs a connection to open; once it's open, it
 saves everything on your device.
 
+## Talk to StockPilot
+
+On Overview or Inventory, tap **Talk to StockPilot**. In a supported browser, choose
+**Start talking**. Otherwise, type or use your keyboard's microphone. Try one sentence
+in English at a time. For example, say “I bought three lamps for 45 total”, “Find lamps”,
+“I sold one lamp for 30 with 4 fees” or “How much profit did I make this month?”
+
+Tap **Preview**. Check the transcript, quantity, currency, date and fees. For a sale,
+confirm the inventory item. **Review item** or **Review sale** opens the editable form.
+Only the final **Add item** or **Record sale** saves anything. Use manual entry for
+multiple different products, split conditions and unsupported wording.
+
+StockPilot understands specific phrases and answers questions using its built-in rules.
+The browser or keyboard may send your voice to its speech provider. Use made-up examples
+for testing and avoid personal details. You can always type instead.
+
 ## The beta site
 
 The beta has its own address: **[beta address]**. It's private:
@@ -106,10 +122,12 @@ No form? Email: **[owner's reply email]**.
 
 ## Your privacy
 
-StockPilot has no accounts, no analytics and no tracking, and the AI scanner is off. Nothing you
-enter leaves your device unless you download or share a file yourself.
+StockPilot has no accounts, no analytics and no tracking, and the AI scanner is off. StockPilot keeps your
+inventory in this browser. It does not store a voice recording or send your transcript to an AI service.
 
-The only things that reach the internet are:
+The following features can use the internet.
+
+- **Optional dictation** may send audio to the browser or keyboard's speech provider.
 - the **sign-in** (your email address, handled by Cloudflare, the beta's host, to send your code);
 - a small **version check**: about every 30 minutes, StockPilot asks the beta site whether a newer
   version exists. It sends nothing about you or your records;

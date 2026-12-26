@@ -58,14 +58,26 @@ steps in `docs/beta/COWORK_INFRA_HANDOFF.md`, done with your OK. Status as of 20
 | R10 | Your **"go" for a named RC3 commit** before anything is deployed; then the same deploy steps as R6 | Owner → Claude | Done 2026-12-26: `020e760`, build `020e760-my4qxexo`, run 51988986908 approved by Luis; checks in `QA_RESULTS.md` |
 | R11 | Retest of the RC3 fixes on the live beta (SP-034 to SP-039; the RC2 checks still apply) | Cowork + Owner | Done 2026-12-26: PASS; one new finding, SP-041 (`QA_RESULTS.md`) |
 
+**Release candidate 4** (`claude/beta-rc-4`: a plain message for a damaged backup, a restore test in a
+clean browser with lots, payouts and closed months, SP-041, the feedback link kept out of public
+logs; the feedback form's link goes in only at deploy time)
+
+| # | Item | Who | Status |
+| --- | --- | --- | --- |
+| R12 | `claude/beta-rc-4` = `claude/beta-rc-3` + the changes, each with a test that failed first where it fixes something | Claude | Done: pushed |
+| R13 | `npm run check`, `npm run test:tz`, `npm run test:worker`, full browser suite, layout specs with CI's fonts, upgrade check (from the Oct 28 release and from RC3), version guard, `build:beta`, paid-AI refusal | Claude | Done 2026-12-26, all passed (`QA_RESULTS.md`, RC4 entry); rerun on the approved commit before the deploy |
+| R14 | The feedback link: the secret `BETA_FEEDBACK_URL` set on the `beta` environment (B4); then your **"go" for a named RC4 commit**, and the deploy steps as R6. The deploy job's log should say "Feedback link inserted" | Owner → Claude | Open: waits for the form's link and your go |
+| R15 | Retest of RC4 on the live beta (`docs/beta/COWORK_RC4_RETEST_HANDOFF.md`; keep a tab open on RC3 before the deploy). Also covers what earlier retests couldn't: **a real iPhone** (Safari and the Home Screen app, `docs/MANUAL_TESTS_IOS.md`); **the update notice** in a tab left open on the older version (open the beta before the deploy, keep the tab, check it says "A new version is available" after); **the Payouts switches** (Sales & Profit → Payouts) with eBay reports imported (demo mode has none: import the sample reports in a practice or test setup, never real data) | Cowork + Owner | Open, after R14 |
+
 ## B. Go / no-go before inviting testers
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
 | B1 | You've used the beta for real (`docs/BETA_TESTER_GUIDE.md`, "What we'd like you to try"), including backup → Restore from backup | Owner | Open |
 | B2 | Manual pass on a real iPhone, Safari and Home Screen app (`docs/MANUAL_TESTS_IOS.md`) | Owner | Open |
-| B3 | Feedback form created with the script, reviewed, **opened** for responses; its tester link given to Claude (`docs/beta/FEEDBACK_FORM.md`) | Owner | Open |
-| B4 | Claude sets `BETA_FEEDBACK_URL` (repo variable, with your OK) and redeploys; **Settings → Feedback & problems → Send feedback** opens the form, and the welcome note points to it (without it, RC2 says to reply to the invitation) | Owner → Claude | Open |
+| B3 | Feedback form created with the script and reviewed; its tester link stored as the secret `BETA_FEEDBACK_URL` on the `beta` environment, never in a file or commit (`docs/beta/FEEDBACK_FORM.md`) | Owner (or Cowork, with your OK) | Done 2026-12-26: forms created, closed and unpublished; secret set on `beta` by Cowork with your OK |
+| B4 | A beta deploy after B3 (your go for a named commit): its deploy log says "Feedback link inserted" | Owner → Claude | Open |
+| B4a | **Publish and open both forms** (each form → Publish; Responses → Accepting responses on). Then, signed in to the live beta: **Settings → Feedback & problems → Send feedback** opens the form, ready for answers (not Google's "not published" page), and the welcome note points to Settings. Do this before inviting anyone | Owner (or Cowork) | Open |
 | B5 | Placeholders filled in the tester guide and invitation (`docs/beta/INVITE_EMAIL.md`): beta address, your reply email | Owner | Open |
 | B6 | No open S1 or S2 in `BUG_TRACKER.md`, **in the deployed build** | Claude | Open until RC2 is deployed: SP-018 (S1), SP-019 and SP-028 (S2) are fixed in RC2 but still in the live beta |
 | B7 | Testers' emails added **once** to the reusable Access policy "Cloudflare Pages Preview URLs" (Zero Trust → Access controls → Policies), which both applications (main address and previews) use; nothing broader; stay under the 50-user free limit | Owner (or Cowork, with the list you give it) | Open |

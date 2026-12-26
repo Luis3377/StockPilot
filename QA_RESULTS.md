@@ -5,6 +5,55 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Voice entry on top of RC4
+
+- 25 parser tests passed. Includes local yesterday across January 1, total vs each, cent precision, non-dollar settings, malformed amounts, fees and shipping.
+- Chromium 158 with Playwright via a local executable override. 10 voice tests across desktop and iPhone-sized Chromium, six existing unsaved-form tests and the mobile Reseller width sweep at 320–430 px passed. The desktop copy of the phone-only sweep skipped by design. Two desktop voice tests timed out when run alongside the unit suite, then passed unchanged with a single browser worker. The previous, shorter voice run passed 8/8.
+- Simulated speech results, blocked permission, unsupported browser fallback, stop and late callback, collector restrictions, sale review, profit and item lookup. The 320 px draft also passed the included axe checks.
+- An existing intent-mapping unit test timed out under concurrent load. The full suite passed 774/774 on the single-worker rerun. No test timeout or assertion was changed.
+- Physical voice recognition, iPhone Safari, Home Screen and live beta verification remain open. See [voice retest](docs/beta/VOICE_RETEST.md).
+
+## 2026-12-26 — Release candidate 4 `claude/beta-rc-4`: release checks (not deployed)
+
+RC3 + the damaged-backup message (`c04a170`), SP-041 (`697b59e`), the feedback link added at deploy
+time (`492fa30`) and documentation. App and test code are final at `697b59e`; nothing under `src/` or
+`e2e/` changed after it. Checks on a clean checkout of `630ac81` (`npm ci`), except the full browser
+suite, which ran on `697b59e` (same app and test code).
+
+| Check | Result |
+| --- | --- |
+| `npm run check` (typecheck, unit tests, build) | **749 passed** (was 740: damaged backup, `hasUnsavedWork`, the feedback-link script) |
+| `npm run test:tz` (Chicago, Los Angeles, Tokyo) | **749 passed** in each |
+| `npm run test:worker` | **88 passed** (Worker unchanged from RC3) |
+| Full browser suite (`CI=1`, 2 workers, desktop 1366×900 + iPhone 13), on `697b59e` | **495 passed, 0 failed, 0 flaky**, 21 skipped (17.4 min). Was 483: + the damaged-backup test, the clean-browser restore drill and the 4 SP-041 tests, on both projects |
+| Layout specs with GitHub's fonts (`FONTCONFIG_FILE=scripts/ci-fonts/fonts.conf`): layout, segmented-labels, form-problems, leave-unsaved | **38 passed**, 8 skipped |
+| Upgrade check from the Oct 28 release (`claude/stockpilot-prototype`) and from RC3 (`020e760`) | **Passed** both: no differences |
+| Version guard (`scripts/version-guard-check/run.sh`) | **Passed** |
+| Paid-AI refusal (`scripts/beta-ai-guard-check/run.sh`) | **Passed** |
+| Beta build as the workflow now makes it (stand-in feedback address) + its AI-off check | OK: `version.json` present, scanner address unset; the stand-in in one file (the main script) |
+| Feedback-link step on that build (`scripts/feedback-link/insert.mjs`, made-up Google Form link) | Inserted in 1 place, no stand-in left; served: **Send feedback** opens the link, the welcome note points to Settings, no errors |
+| The same with no link set | Stand-in removed; no Send feedback button; the welcome note says to reply to the invitation |
+| The same with a link that isn't a Google Form's | **Refused**, exit 1, files unchanged (the deploy would stop) |
+| `SP-041` tests with the fix removed | 6 of 8 fail (the two "leaves without asking" cases pass either way, as they should) |
+
+**Clean-browser restore drill** (`e2e/restore-drill.spec.ts`): a business with bulk lots, a bought
+Max Bid plan, eBay reports with payouts, a count and two closed months is restored in one browser,
+photos are added, a backup is downloaded, and a brand-new browser context restores it from the
+welcome screen. Every stored record, the settings (apart from the last-backup time), the text of
+15 screens and the photo pixels match; a sale in a closed month is refused; the original is
+untouched. 10/10 with `--repeat-each=5` on both projects.
+
+**Feedback link, privacy:** the build log and the artifact carry only
+`https://feedback.invalid/stockpilot-beta-form` (it can't resolve). The real link comes from the
+`beta` environment's secret, set by Cowork with the owner's OK on 2026-12-26, and is written into
+the files only in the deploy job, after approval. Its log prints counts only. The link isn't in the
+repository. The forms are still closed: until they're published (checklist B4a), **Send feedback**
+leads to Google's "not published" page.
+
+Not checkable from this session: the live site signed in, a real iPhone, the update notice from a
+tab left open on RC3, Payouts switches with imported reports by a person. Those are Cowork's RC4
+retest (`docs/beta/COWORK_RC4_RETEST_HANDOFF.md`) and Luis (iPhone).
+
 ## 2026-12-26 — Cowork's RC3 retest on the live beta: PASS
 
 Claude Cowork, in Luis's browser, following `docs/beta/COWORK_RC3_RETEST_HANDOFF.md` on build
