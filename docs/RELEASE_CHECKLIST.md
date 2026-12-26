@@ -64,8 +64,8 @@ logs; the feedback form's link goes in only at deploy time)
 
 | # | Item | Who | Status |
 | --- | --- | --- | --- |
-| R12 | `claude/beta-rc-4` = `claude/beta-rc-3` + the changes, each with a test that failed first where it fixes something | Claude | In progress (`PROJECT_STATUS.md`) |
-| R13 | `npm run check`, `npm run test:tz`, `npm run test:worker`, full browser suite, layout specs with CI's fonts, upgrade check (from the Oct 28 release and from RC3), version guard, `build:beta`, paid-AI refusal | Claude | Open |
+| R12 | `claude/beta-rc-4` = `claude/beta-rc-3` + the changes, each with a test that failed first where it fixes something | Claude | Done: pushed |
+| R13 | `npm run check`, `npm run test:tz`, `npm run test:worker`, full browser suite, layout specs with CI's fonts, upgrade check (from the Oct 28 release and from RC3), version guard, `build:beta`, paid-AI refusal | Claude | Done 2026-12-26, all passed (`QA_RESULTS.md`, RC4 entry); rerun on the approved commit before the deploy |
 | R14 | The feedback link: the secret `BETA_FEEDBACK_URL` set on the `beta` environment (B4); then your **"go" for a named RC4 commit**, and the deploy steps as R6. The deploy job's log should say "Feedback link inserted" | Owner → Claude | Open: waits for the form's link and your go |
 | R15 | Retest of RC4 on the live beta (`docs/beta/COWORK_RC4_RETEST_HANDOFF.md`; keep a tab open on RC3 before the deploy). Also covers what earlier retests couldn't: **a real iPhone** (Safari and the Home Screen app, `docs/MANUAL_TESTS_IOS.md`); **the update notice** in a tab left open on the older version (open the beta before the deploy, keep the tab, check it says "A new version is available" after); **the Payouts switches** (Sales & Profit → Payouts) with eBay reports imported (demo mode has none: import the sample reports in a practice or test setup, never real data) | Cowork + Owner | Open, after R14 |
 
