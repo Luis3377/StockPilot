@@ -47,7 +47,7 @@ function integer(words: string): number | null {
   return n + (ten + 2) * 10 + unit;
 }
 
-function readAmount(text: string) {
+export function readAmount(text: string) {
   const raw = text.match(/^\$?\s*(?:\d[\d,]*(?:\.\d{1,2})?|\.\d{1,2})(?=\s|$)/)?.[0];
   const words = !raw && text.match(numberPrefix)?.[0];
   const value = raw ? parseMoneyInput(raw) : words ? integer(words) : null;
@@ -66,7 +66,7 @@ function readAmount(text: string) {
 const platforms = ['eBay', 'Facebook Marketplace', 'Marketplace', 'Mercari', 'Poshmark', 'Whatnot', 'Etsy', 'Depop', 'Amazon'];
 const platformPattern = new RegExp(' on (' + platforms.join('|') + ')(?= |$)', 'i');
 
-function expenses(text: string) {
+export function expenses(text: string) {
   const values: { fees?: number; shipping?: number; otherExpenses?: number } = {};
   while (text) {
     const amount = readAmount(text.replace(/^(?:with|and|plus)\s+/i, ''));
@@ -79,6 +79,11 @@ function expenses(text: string) {
     text = amount.tail.slice(label[0].length).trim();
   }
   return values;
+}
+
+export function voiceCount(raw: string): number | null {
+  const count = /^\d+$/.test(raw) ? parseNumberInput(raw) : integer(raw);
+  return count && count >= 1 && count <= 999999 ? count : null;
 }
 
 export function parseVoice(raw: string, currency: string, today = todayISO(), priceBasis?: 'each' | 'total'): VoiceResult {
@@ -113,7 +118,7 @@ export function parseVoice(raw: string, currency: string, today = todayISO(), pr
   if (parts.length !== 2) return help('Say one price after “for”, for example “I bought two lamps for 30 total”.');
   const [what, price] = parts;
   const count = what.match(/^(?:\d+|an?|the)\b/i)?.[0] ?? what.match(numberPrefix)?.[0];
-  const quantity = !count || /^(?:an?|the)$/i.test(count) ? 1 : /^\d+$/.test(count) ? parseNumberInput(count) : integer(count);
+  const quantity = !count || /^(?:an?|the)$/i.test(count) ? 1 : voiceCount(count);
   let name = what.slice(count?.length ?? 0).trim();
   if (!quantity || quantity > 999999 || (count && !what.startsWith(count + ' ')) ||
       !name || /^[-+.$\d,]|^(?:minus|negative|half|point|a dozen|dozen|thousand|million|couple|several)\b/i.test(name) ||

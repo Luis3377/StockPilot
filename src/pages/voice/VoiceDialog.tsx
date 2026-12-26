@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mic, Square } from 'lucide-react';
+import { AudioLines, Mic, Square } from 'lucide-react';
 import { useAppState } from '../../data/store';
 import { roundMoney } from '../../domain/money';
 import { formatDate } from '../../domain/dates';
@@ -11,6 +11,7 @@ import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { SelectField, TextAreaField } from '../../ui/Fields';
 import { useDialogs } from '../dialogs/DialogHub';
 import { parseVoice, type VoiceResult } from '../../domain/voice';
+import { ConversationDialog } from './ConversationDialog';
 import { useDictation } from './useDictation';
 
 export function VoiceButton() {
@@ -26,6 +27,7 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
   const settings = useAppState(s => s.settings);
   const canSell = salesEnabled(settings);
   const { money, currency } = useMoney();
+  const [chat, setChat] = useState(false);
   const [text, setText] = useState('');
   const [result, setResult] = useState<VoiceResult | null>(null);
   const [selected, setSelected] = useState('');
@@ -54,6 +56,8 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
     setResult(command);
   }
 
+  if (chat) return <ConversationDialog onClose={onClose} />;
+
   return (
     <Dialog open onClose={onClose} title="Talk to StockPilot" testId="voice"
       dismissOnBackdrop={false} hasDraft={!!text.trim()}
@@ -76,6 +80,12 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
       </>}
     >
       <div className="space-y-4">
+        {!text && !mic.listening && <button type="button" onClick={() => setChat(true)}
+          className="flex w-full items-center gap-3 rounded-2xl bg-accent-soft p-3 text-left text-accent-text">
+          <AudioLines className="size-6 shrink-0" aria-hidden />
+          <span><span className="block text-sm font-semibold">Voice conversation</span>
+            <span className="block text-xs text-ink-2">Talk back and forth, ask follow-ups and correct a draft.</span></span>
+        </button>}
         <div className="rounded-2xl bg-surface-2 p-4 text-center">
           {mic.supported && (
             <Button variant={mic.listening ? 'danger' : 'primary'} size="lg" wrap
