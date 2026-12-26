@@ -133,3 +133,33 @@ test.describe('private beta voice', () => {
     await expect(voice(page).getByRole('button', { name: 'Review item' })).toHaveCount(0);
   });
 });
+
+test.describe('quick entry announcements', () => {
+  test.use({ baseURL: 'http://localhost:' + BETA_PORT + '/' });
+  test('the preview updates an existing live region and hiding stops dictation with a message', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'SpeechRecognition', { value: class {
+        start() {}
+        abort() { document.body.dataset.micStopped = 'yes'; }
+      } });
+    });
+    await onboard(page);
+    await talk(page).click();
+    const live = page.getByTestId('voice-preview');
+    await expect(live).toHaveAttribute('aria-live', 'polite');
+    await expect(live).toBeEmpty();
+    await live.evaluate(el => el.setAttribute('data-original', 'yes'));
+    await voice(page).getByRole('button', { name: 'Start talking' }).click();
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Reflect.deleteProperty(document, 'hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(page.locator('body')).toHaveAttribute('data-mic-stopped', 'yes');
+    await expect(voice(page)).toContainText('Listening stopped when you left the app.');
+    await preview(page, 'I bought three lamps for $45 total');
+    await expect(live).toHaveAttribute('data-original', 'yes');
+    await expect(live).toContainText('$45.00 total');
+  });
+});

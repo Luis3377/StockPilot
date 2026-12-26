@@ -39,6 +39,27 @@ confirm the inventory item. **Review item** or **Review sale** opens the editabl
 Only the final **Add item** or **Record sale** saves anything. Use manual entry for
 multiple different products, split conditions and unsupported wording.
 
+### Try a conversation
+
+Choose **Voice conversation** and then **Start voice**. Say “I bought five controllers.”
+When asked how much, say “100 total.” Try “Actually 90 total,” then “What if I sell
+them for 35 each?” You should hear an estimate of 85 profit before selling expenses.
+Try “What about 25 each with 5 shipping and 4 fees?” Each example uses only the
+expenses you mention in that example. The purchase stays at 90. You can ask a
+follow-up like “What about last month?” after a profit question, too.
+
+If you say “make it 25,” choose **Quantity** or **Price**. To skip that question,
+say “25 items” or “25 total.” Use **Keep original** to discard the correction.
+On a sale, try “fees were 10 percent.” Check the proposed amount before accepting.
+The percentage applies to the sale total. Only the resulting money amount goes
+into the review form. If you edit the sale price in that form, check the fee again.
+
+Tap **Interrupt** to take your turn. Say “pause” while listening or tap **Pause**.
+The microphone pauses while StockPilot speaks, then listens again automatically.
+If playback is unavailable, read the reply and continue by typing or tapping the
+microphone. Typing pauses voice. Only the final button in the review form saves a
+record. Closing the conversation clears its context.
+
 StockPilot understands specific phrases and answers questions using its built-in rules.
 The browser or keyboard may send your voice to its speech provider. Use made-up examples
 for testing and avoid personal details. You can always type instead.

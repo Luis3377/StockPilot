@@ -1,6 +1,25 @@
 # Project status
 
-_Last updated: 2026-12-26 (release candidate 4 ready on `claude/beta-rc-4`, not deployed; RC3 live in the private beta; owner-only AI test on `claude/ai-owner-test`)_
+_Updated 2026-12-26. Voice entry is on the beta branch at `dc5925d`. The conversation changes below are in development._
+
+## Review before beta deployment
+
+For Codex branches, get Claude Code’s independent review and Cowork’s test pass on the
+same candidate commit before asking Luis to approve deployment. Resolve findings and
+have both reviewers check the revised commit. Only Luis can authorize the release.
+
+PR #21 contains the conversation corrections and quick entry fixes from the review of
+`dc5925d`. Cowork and Claude Code can use the [retest steps](docs/beta/VOICE_RETEST.md).
+Independent sign-off on the updated candidate is pending.
+
+## Voice conversation · 2026-12-26
+
+`codex/voice-conversation` builds on `codex/voice-entry-beta`. Spoken turns, contextual
+corrections and resale comparisons use the existing local rules and calculations.
+Spoken output requires a local English voice. The session is transient. The separate
+owner AI test and scanner remain unchanged. Before a new beta release, get the
+owner's go for the exact commit and retain GitHub deployment approval. Run the
+[voice retest](docs/beta/VOICE_RETEST.md) on a real phone, including Safari and Home Screen.
 
 ## Voice entry development branch · 2026-12-26
 
@@ -11,7 +30,7 @@ Before release, check the branch against the latest beta, get the owner's go for
 retain the GitHub beta approval and run both the RC4 retest and [voice retest](docs/beta/VOICE_RETEST.md).
 Physical microphone and iPhone checks remain open.
 
-## Where things stand
+## Earlier release notes before voice entry
 
 - **Release candidate 4 is ready, not deployed** (`claude/beta-rc-4` = RC3 + the RC4 changes): the
   damaged-backup message ChatGPT and Cowork asked for, SP-041 fixed (leaving an unsaved Max Bid plan

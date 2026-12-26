@@ -4,6 +4,15 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — Voice conversation
+
+- Ambiguous corrections now ask whether the number is a count or a price. Review stays disabled until the question is resolved. You can correct a count while the price is still missing.
+- Both voice modes understand “a dozen” and “at 10 each”. Sale matching handles “my”, “our” and “the”. Conversation mode confirms a percentage fee against the sale total and checks again if that total changes.
+- The quick preview updates an existing screen-reader region. Voice input explains when leaving the app paused it. Currency and cent errors now explain how to enter the amount.
+- The private beta voice dialog now offers spoken turn-taking, typing, interruption, price and quantity corrections, expense updates and follow-up questions.
+- Compare possible resale prices while reviewing a purchase. The original purchase stays in the draft until the user explicitly saves it in the normal form.
+- Spoken replies use an available local English voice. Browser recognition may use its own speech service. There is no new backend or paid AI dependency.
+
 ## [Unreleased] — Private beta voice entry
 
 - **Talk to StockPilot** on Overview and Inventory prepares editable purchase and sale drafts, finds items by name or SKU and answers supported questions. Browser speech recognition is optional. The paid scanner stays off.

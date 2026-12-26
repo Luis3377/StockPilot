@@ -1,0 +1,22 @@
+.sp-voice-orb {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 3.75rem;
+  height: 3.75rem;
+  color: white;
+  background: radial-gradient(ellipse at 28% 18%, #6ac7ee, #2867ba 48%, #183876 90%);
+  box-shadow: inset 0 -3px 8px #11295944, 0 3px 12px #173d7030;
+}
+.sp-voice-orb[data-phase="speaking"] {
+  background: radial-gradient(ellipse at 30% 25%, #58d7de, #107477 55%, #084557);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sp-voice-orb:is([data-phase="listening"], [data-phase="speaking"]) {
+    animation: sp-voice-breathe 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes sp-voice-breathe {
+    from { transform: scale(.94); }
+    to { transform: scale(1); box-shadow: 0 0 0 6px #458de224; }
+  }
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mic, Square } from 'lucide-react';
+import { AudioLines, Mic, Square } from 'lucide-react';
 import { useAppState } from '../../data/store';
 import { roundMoney } from '../../domain/money';
 import { formatDate } from '../../domain/dates';
@@ -11,6 +11,7 @@ import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { SelectField, TextAreaField } from '../../ui/Fields';
 import { useDialogs } from '../dialogs/DialogHub';
 import { parseVoice, type VoiceResult } from '../../domain/voice';
+import { ConversationDialog } from './ConversationDialog';
 import { useDictation } from './useDictation';
 
 export function VoiceButton() {
@@ -26,6 +27,7 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
   const settings = useAppState(s => s.settings);
   const canSell = salesEnabled(settings);
   const { money, currency } = useMoney();
+  const [chat, setChat] = useState(false);
   const [text, setText] = useState('');
   const [result, setResult] = useState<VoiceResult | null>(null);
   const [selected, setSelected] = useState('');
@@ -54,6 +56,8 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
     setResult(command);
   }
 
+  if (chat) return <ConversationDialog onClose={onClose} />;
+
   return (
     <Dialog open onClose={onClose} title="Talk to StockPilot" testId="voice"
       dismissOnBackdrop={false} hasDraft={!!text.trim()}
@@ -76,6 +80,12 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
       </>}
     >
       <div className="space-y-4">
+        {!text && !mic.listening && <button type="button" onClick={() => setChat(true)}
+          className="flex w-full items-center gap-3 rounded-2xl bg-accent-soft p-3 text-left text-accent-text">
+          <AudioLines className="size-6 shrink-0" aria-hidden />
+          <span><span className="block text-sm font-semibold">Voice conversation</span>
+            <span className="block text-xs text-ink-2">Talk back and forth, ask follow-ups and correct a draft.</span></span>
+        </button>}
         <div className="rounded-2xl bg-surface-2 p-4 text-center">
           {mic.supported && (
             <Button variant={mic.listening ? 'danger' : 'primary'} size="lg" wrap
@@ -92,33 +102,35 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
         </div>
         <TextAreaField label="Your words" value={text} onChange={edit} disabled={mic.listening}
           placeholder={examples[0]} rows={2} hint="Correct any words or numbers here. Dictating again replaces this text." />
-        {result && <div aria-live="polite" className="space-y-2 rounded-xl bg-accent-soft p-3 text-sm text-ink [overflow-wrap:anywhere]">
-          {result.kind === 'help' && <p role="alert">{result.message}</p>}
-          {result.kind === 'help' && result.clarifyPrice && <div className="flex flex-wrap gap-2">
-            <Button onClick={() => preview('total')}>Total</Button>
-            <Button onClick={() => preview('each')}>Each</Button>
+        <div aria-live="polite" data-testid="voice-preview">
+          {result && <div className="space-y-2 rounded-xl bg-accent-soft p-3 text-sm text-ink [overflow-wrap:anywhere]">
+            {result.kind === 'help' && <p role="alert">{result.message}</p>}
+            {result.kind === 'help' && result.clarifyPrice && <div className="flex flex-wrap gap-2">
+              <Button onClick={() => preview('total')}>Total</Button>
+              <Button onClick={() => preview('each')}>Each</Button>
+            </div>}
+            {result.kind === 'purchase' && <>
+              <p className="font-semibold">New item · {result.item.quantity} × {result.item.name}</p>
+              <p>{money(result.total)} total · {result.item.unitCost !== roundMoney(result.item.unitCost) ? '≈ ' : ''}{money(result.item.unitCost)} each</p>
+              <p>{[formatDate(result.item.purchaseDate), result.item.condition, result.item.source].filter(Boolean).join(' · ')}</p>
+            </>}
+            {sale && <>
+              <p className="font-semibold">Sell {sale.quantity} × {sale.name} · {money(sale.total)} total</p>
+              <p>{[formatDate(sale.saleDate), sale.platform].filter(Boolean).join(' · ')}</p>
+              <p>Fees {money(sale.fees ?? 0)} · Shipping {money(sale.shipping ?? 0)} · Other {money(sale.otherExpenses ?? 0)}</p>
+              {stock.length ? <SelectField label="Confirm inventory item" value={selected} onChange={setSelected}
+                error={item && item.quantity < sale.quantity ? 'Only ' + item.quantity + ' available.' : undefined}>
+                <option value="">Choose the item you sold…</option>
+                {stock.map(i => <option key={i.id} value={i.id}>{i.name} · {i.sku} · {i.quantity} left</option>)}
+              </SelectField> : <p>Add inventory before recording a sale.</p>}
+            </>}
+            {answer && <><p>{answer.text}</p><p className="text-xs text-ink-2">Calculated from your StockPilot records.</p></>}
+            {result.kind === 'find' && <>
+              <p>{found.length ? 'Matching items' : 'No matching name or SKU.'}</p>
+              {found.map(i => <p key={i.id}>{i.name} · {i.sku} · {i.quantity} on hand{i.location && ' · ' + i.location}</p>)}
+            </>}
           </div>}
-          {result.kind === 'purchase' && <>
-            <p className="font-semibold">New item · {result.item.quantity} × {result.item.name}</p>
-            <p>{money(result.total)} total · {result.item.unitCost !== roundMoney(result.item.unitCost) ? '≈ ' : ''}{money(result.item.unitCost)} each</p>
-            <p>{[formatDate(result.item.purchaseDate), result.item.condition, result.item.source].filter(Boolean).join(' · ')}</p>
-          </>}
-          {sale && <>
-            <p className="font-semibold">Sell {sale.quantity} × {sale.name} · {money(sale.total)} total</p>
-            <p>{[formatDate(sale.saleDate), sale.platform].filter(Boolean).join(' · ')}</p>
-            <p>Fees {money(sale.fees ?? 0)} · Shipping {money(sale.shipping ?? 0)} · Other {money(sale.otherExpenses ?? 0)}</p>
-            {stock.length ? <SelectField label="Confirm inventory item" value={selected} onChange={setSelected}
-              error={item && item.quantity < sale.quantity ? 'Only ' + item.quantity + ' available.' : undefined}>
-              <option value="">Choose the item you sold…</option>
-              {stock.map(i => <option key={i.id} value={i.id}>{i.name} · {i.sku} · {i.quantity} left</option>)}
-            </SelectField> : <p>Add inventory before recording a sale.</p>}
-          </>}
-          {answer && <><p>{answer.text}</p><p className="text-xs text-ink-2">Calculated from your StockPilot records.</p></>}
-          {result.kind === 'find' && <>
-            <p>{found.length ? 'Matching items' : 'No matching name or SKU.'}</p>
-            {found.map(i => <p key={i.id}>{i.name} · {i.sku} · {i.quantity} on hand{i.location && ' · ' + i.location}</p>)}
-          </>}
-        </div>}
+        </div>
         {!text && !mic.listening && <div className="space-y-1">
           <p className="text-xs font-semibold text-ink-2">Try an example</p>
           {examples.map(example => <button type="button" key={example} className="block w-full rounded-xl bg-surface-2 px-3 py-2 text-left text-sm text-accent-text hover:bg-accent-soft" onClick={() => edit(example)}>{example}</button>)}

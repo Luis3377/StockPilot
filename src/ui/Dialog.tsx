@@ -27,6 +27,8 @@ interface DialogProps {
   confirmDiscard?: boolean;
   /** A draft can arrive via dictation without any keyboard or change events. */
   hasDraft?: boolean;
+  /** Pause live input even when closing still needs discard confirmation. */
+  onRequestClose?: () => void;
   testId?: string;
 }
 
@@ -70,7 +72,7 @@ function fieldValues(root: Element | null | undefined): Map<Element, string> {
 
 
 /** Accessible modal: a centered dialog on larger screens, a bottom sheet on phones. */
-export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, hasDraft = false, testId }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, hasDraft = false, onRequestClose, testId }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
@@ -94,11 +96,12 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
   const keepRef = useRef<HTMLButtonElement>(null);
 
   const requestClose = useCallback(() => {
+    onRequestClose?.();
     if (confirmDiscard && (hasDraft || (dirtyRef.current && stillChanged()))) {
       resumeFocusRef.current = document.activeElement as HTMLElement | null;
       setAsking(true);
     } else onCloseRef.current();
-  }, [confirmDiscard, hasDraft]);
+  }, [confirmDiscard, hasDraft, onRequestClose]);
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
 
