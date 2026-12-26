@@ -317,3 +317,83 @@ describe('answers that never matched the schema (Sonnet and Opus 5.6)', () => {
     expect(core.usage(NOW, config.limits).spentMicros).toBe(ACTUAL);
   });
 });
+
+describe('the AI account can’t pay: credit used up or a spend limit reached', () => {
+  // Response bodies as Anthropic documents them (platform.claude.com/docs/en/api/errors and
+  // /api/rate-limits, read 2026-12-26). The SDK keeps the whole body on the error.
+  const body = (type: string, message: string, details?: Record<string, unknown>) => ({ type: 'error', error: { type, message, ...(details ? { details } : {}) }, request_id: 'req_test' });
+  const refusals: [string, () => Error, string][] = [
+    ['402 billing_error', () => Anthropic.APIError.generate(402, body('billing_error', 'There’s an issue with your billing.'), undefined, new Headers()), 'billing_error'],
+    [
+      'organization monthly cap (429 enforced_spend_limit_reached)',
+      () =>
+        Anthropic.APIError.generate(
+          429,
+          body('rate_limit_error', 'You have reached your API usage limits: your organization has crossed its monthly API usage threshold. You will regain access on 2027-01-01 at 00:00 UTC.', { error_code: 'enforced_spend_limit_reached' }),
+          undefined,
+          new Headers(),
+        ),
+      'organization_spend_cap',
+    ],
+    [
+      'workspace spend limit set by the owner (400)',
+      () => Anthropic.APIError.generate(400, body('invalid_request_error', 'You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.'), undefined, new Headers()),
+      'spend_limit',
+    ],
+    [
+      'organization spend limit set by the owner (400)',
+      () => Anthropic.APIError.generate(400, body('invalid_request_error', 'You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.'), undefined, new Headers()),
+      'spend_limit',
+    ],
+    [
+      'credit balance too low (400, matched by its wording)',
+      () => Anthropic.APIError.generate(400, body('invalid_request_error', 'Your credit balance is too low to access the Anthropic API.'), undefined, new Headers()),
+      'credit_too_low',
+    ],
+  ];
+
+  function setup(fail: () => Error) {
+    const core = new LedgerCore(memorySql());
+    const logs: Record<string, unknown>[] = [];
+    const config = loadConfig({ ANTHROPIC_API_KEY: 'sk-test', CODE_PEPPER: PEPPER, ADMIN_TOKEN: ADMIN, SCANS_PER_MINUTE_PER_CODE: '60' });
+    const ai = fakeClient(() => Promise.reject(fail()));
+    const deps: HandlerDeps = { config, ledger: asyncLedger(core), ai, now: () => NOW, log: (e) => logs.push(e) };
+    const send = (path: string, init: RequestInit) => handleRequest(new Request(`https://owner-test.example${path}`, init), deps);
+    const post = (path: string, auth: string, payload: unknown) => send(path, { method: 'POST', headers: { Authorization: `Bearer ${auth}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    return { core, config, logs, post, ai };
+  }
+
+  for (const [name, fail, detail] of refusals) {
+    it(`says so plainly, charges nothing and gives the scan back: ${name}`, async () => {
+      const t = setup(fail);
+      const { code } = (await (await t.post('/admin/codes', ADMIN, { label: 'Owner' })).json()) as { code: string };
+      const res = await t.post('/v1/scan', code, { image: fakeJpegBase64() });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toMatchObject({ error: { code: 'ai_account_limit', message: expect.stringContaining('spending limit or run out of credit') } });
+      const usage = t.core.usage(NOW, t.config.limits);
+      expect(usage.spentMicros).toBe(0);
+      expect(usage.reservedMicros).toBe(0);
+      expect(usage.scansToday).toBe(0);
+      expect(t.logs).toContainEqual(expect.objectContaining({ evt: 'scan_failed', error: 'account_limit', detail, micros: 0 }));
+
+      const answer = await t.post('/v1/assistant', code, { mode: 'interpret', question: 'What did I make last month?' });
+      expect(answer.status).toBe(503);
+      expect(await answer.json()).toMatchObject({ error: { code: 'ai_account_limit', message: expect.stringContaining('The verified calculation is unchanged.') } });
+      expect(t.core.usage(NOW, t.config.limits).spentMicros).toBe(0);
+    });
+  }
+
+  it('leaves the other refusals as they were: an ordinary rate limit is "busy", an ordinary bad request an error, a bad key "unavailable"', async () => {
+    const cases: [() => Error, string][] = [
+      [() => Anthropic.APIError.generate(429, body('rate_limit_error', 'Number of request tokens has exceeded your per-minute rate limit.'), undefined, new Headers()), 'ai_busy'],
+      [() => Anthropic.APIError.generate(400, body('invalid_request_error', 'messages: field required'), undefined, new Headers()), 'ai_error'],
+      [() => Anthropic.APIError.generate(401, body('authentication_error', 'invalid x-api-key'), undefined, new Headers()), 'scanner_unavailable'],
+    ];
+    for (const [fail, expected] of cases) {
+      const t = setup(fail);
+      const { code } = (await (await t.post('/admin/codes', ADMIN, { label: 'Owner' })).json()) as { code: string };
+      const res = await t.post('/v1/scan', code, { image: fakeJpegBase64() });
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe(expected);
+    }
+  });
+});

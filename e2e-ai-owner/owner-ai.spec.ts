@@ -132,3 +132,25 @@ test('Explain with AI: a paused service leaves the verified answer as it was', a
   expect(api.sent.map((s) => s.path)).toEqual(['/v1/assistant']);
   expect(api.elsewhere).toEqual([]);
 });
+
+test('the AI account out of credit or at its spending limit: said plainly, no "Try again", manual entry works', async ({ page }) => {
+  const api = await mockOwnWorker(page, {
+    scan: [fail(503, 'ai_account_limit', 'AI scanning is paused: StockPilot’s AI account has reached its spending limit or run out of credit. Enter the details yourself; everything else works as usual.')],
+  });
+  await onboard(page, 'Reseller');
+  await page.evaluate(([key, code]) => localStorage.setItem(key, code), [CODE_KEY, CODE]);
+  const dialog = await startScan(page);
+  await dialog.getByRole('button', { name: 'Analyze photo' }).click();
+  const error = dialog.getByTestId('scan-error');
+  await expect(error).toContainText('has reached its spending limit or run out of credit');
+  await expect(error.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  // The invite code is fine: it's kept.
+  expect(await page.evaluate((key) => localStorage.getItem(key), CODE_KEY)).toBe(CODE);
+  await error.getByRole('button', { name: 'Enter details manually' }).click();
+  await dialog.getByLabel('Item name').fill('Entered while AI is paused');
+  await dialog.getByLabel('Cost per item').fill('5');
+  await dialog.getByRole('button', { name: 'Add item' }).click();
+  await expect(dialog).toBeHidden();
+  expect(api.sent.filter((s) => s.path === '/v1/scan')).toHaveLength(1);
+  expect(api.elsewhere).toEqual([]);
+});

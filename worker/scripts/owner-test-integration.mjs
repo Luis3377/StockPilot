@@ -22,12 +22,18 @@ const base = `http://127.0.0.1:${PORT}`;
 
 // --- Fake Anthropic Messages API: answers scans and AI questions, records every call ---------
 const seen = [];
+/** When set, the fake API refuses every request with this status and body (the account can't pay). */
+let refuse = null;
 const mock = createServer((req, res) => {
   let body = '';
   req.on('data', (c) => (body += c));
   req.on('end', () => {
     const params = JSON.parse(body || '{}');
     seen.push(params);
+    if (refuse) {
+      res.writeHead(refuse.status, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify(refuse.body));
+    }
     const isScan = Array.isArray(params.messages?.[0]?.content) && params.messages[0].content.some((b) => b.type === 'image');
     const answer = isScan
       ? { status: 'identified', name: 'Desk lamp', brand: null, model: null, category: 'Home', description: 'A black desk lamp.', condition: 'good', condition_notes: null, confidence: 'medium', notes: null }
@@ -162,6 +168,28 @@ try {
   check('admin CLI usage shows the pause, the codes and the purposes', /WARNING: AI is paused: Integration check/.test(usageOut) && usageOut.includes('Owner phone') && /scan\s+\d+ requests/.test(usageOut) && /interpret\s+1 requests/.test(usageOut), usageOut);
   cli('resume');
   check('after resume, AI works again', (await scan(laptop)).status === 200);
+
+  // The AI account can't pay: the workspace's own spend limit (as Anthropic documents it), then a
+  // billing error. A plain, non-retryable message; nothing charged; the scan given back.
+  const tablet = (await (await admin('/admin/codes', { label: 'Owner tablet' })).json()).code;
+  const refusals = [
+    { status: 400, body: { type: 'error', error: { type: 'invalid_request_error', message: 'You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.' }, request_id: 'req_fake' } },
+    { status: 402, body: { type: 'error', error: { type: 'billing_error', message: 'There is an issue with your billing.' }, request_id: 'req_fake' } },
+  ];
+  for (const r of refusals) {
+    refuse = r;
+    const spentBefore = (await (await admin('/admin/usage')).json()).spentMicros;
+    const refused = await scan(tablet);
+    const refusedBody = await refused.json();
+    const spentAfter = (await (await admin('/admin/usage')).json()).spentMicros;
+    const left = await (await fetch(`${base}/v1/status`, { headers: { Authorization: `Bearer ${tablet}` } })).json();
+    check(
+      `AI account can't pay (${r.status} ${r.body.error.type}): said plainly, nothing charged, scan given back`,
+      refused.status === 503 && refusedBody.error?.code === 'ai_account_limit' && /spending limit or run out of credit/.test(refusedBody.error?.message ?? '') && spentAfter === spentBefore && left.scansLeftToday === 25,
+      JSON.stringify({ status: refused.status, body: refusedBody, spentBefore, spentAfter, left }),
+    );
+  }
+  refuse = null;
 
   // 8 a minute across every code. One scan each on 10 new codes, so no per-code limit is reached:
   // at least 2 are refused even if a new minute has just started.

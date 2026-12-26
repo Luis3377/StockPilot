@@ -19,7 +19,7 @@ export type AiOutcome =
   | { kind: 'ok'; result: ScanResult; usage: AiUsage; costMicros: number }
   | {
       kind: 'error';
-      error: 'timeout' | 'busy' | 'upstream' | 'bad_response' | 'config';
+      error: 'timeout' | 'busy' | 'upstream' | 'bad_response' | 'config' | 'account_limit';
       usage: AiUsage | null;
       costMicros: number;
       /**
@@ -109,6 +109,27 @@ export function interpretMessage(message: Anthropic.Message, model: ScanModel): 
 type AiFailure = Extract<AiOutcome, { kind: 'error' }>;
 
 /**
+ * Whether Anthropic refused the request because the AI account can't pay for it, and which way.
+ * Documented (platform.claude.com/docs/en/api/errors and /api/rate-limits, read 2026-12-26):
+ * 402 billing_error; a 429 whose error.details.error_code is enforced_spend_limit_reached (the
+ * organization's monthly cap); a 400 "You have reached your specified (workspace) API usage
+ * limits" (a spend limit the owner set, e.g. the workspace's $10). "Credit balance is too low" is
+ * not documented there, so it's matched by its wording as a best effort. These are refused before
+ * processing, so nothing is billed, and retrying fails until the limit resets or credit is added.
+ */
+export function accountLimit(e: InstanceType<typeof Anthropic.APIError>): string | null {
+  // SDK 1.x keeps the whole response body in `error`: { type: 'error', error: { type, message, details } }.
+  const body = (e.error ?? {}) as { error?: { type?: unknown; message?: unknown; details?: { error_code?: unknown } | null } };
+  const inner = body.error ?? {};
+  const message = typeof inner.message === 'string' ? inner.message : '';
+  if (e.status === 402 || inner.type === 'billing_error') return 'billing_error';
+  if (inner.details?.error_code === 'enforced_spend_limit_reached') return 'organization_spend_cap';
+  if (e.status === 400 && /reached your specified (workspace )?API usage limits/i.test(message)) return 'spend_limit';
+  if (e.status === 400 && /credit balance is too low/i.test(message)) return 'credit_too_low';
+  return null;
+}
+
+/**
  * Maps an SDK error to an outcome. Requests rejected up front (4xx, 529 overloaded) are not
  * processed or billed; anything that may have reached the model without a reply is treated as
  * billed, and the caller charges the reserved worst case.
@@ -118,6 +139,10 @@ export function classifyError(e: unknown): AiFailure {
   if (e instanceof Anthropic.APIConnectionTimeoutError) return fail('timeout', true, 'timeout');
   if (e instanceof Anthropic.APIUserAbortError) return fail('timeout', true, 'aborted');
   if (e instanceof Anthropic.APIConnectionError) return fail('upstream', true, 'connection lost');
+  if (e instanceof Anthropic.APIError) {
+    const limit = accountLimit(e);
+    if (limit) return fail('account_limit', false, limit);
+  }
   if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return fail('config', false, `auth ${e.status}`);
   if (e instanceof Anthropic.RateLimitError) return fail('busy', false, 'rate limited');
   if (e instanceof Anthropic.BadRequestError) return fail('upstream', false, `bad request: ${e.message.slice(0, 200)}`);

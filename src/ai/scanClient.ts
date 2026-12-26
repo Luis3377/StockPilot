@@ -18,6 +18,7 @@ export type ScanErrorCode =
   | 'global_rate_limited'
   | 'code_monthly_budget'
   | 'paused'
+  | 'ai_account_limit'
   | 'scanner_unavailable'
   | 'origin_not_allowed'
   | 'ai_timeout'

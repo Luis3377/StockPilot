@@ -88,6 +88,7 @@ const MESSAGES: Record<string, string> = {
   ai_busy: 'The AI service is busy right now. Try again in a moment.',
   ai_error: 'The AI service had a problem. Try again, or enter the details yourself.',
   ai_bad_response: 'The AI’s answer couldn’t be used. Try again, or enter the details yourself.',
+  ai_account_limit: 'AI scanning is paused: StockPilot’s AI account has reached its spending limit or run out of credit. Enter the details yourself; everything else works as usual.',
   not_found: 'Not found.',
   invalid_request: 'The request wasn’t valid.',
   image_too_large: 'That photo is too large. Try a smaller photo.',
@@ -106,6 +107,7 @@ const ASSISTANT_MESSAGES: Record<string, string> = {
   paused: 'AI answers are switched off for now. The verified calculation is unchanged.',
   ai_bad_response: 'The AI’s answer couldn’t be used. The verified calculation is unchanged.',
   ai_error: 'The AI service had a problem. The verified calculation is unchanged.',
+  ai_account_limit: 'AI answers are paused: StockPilot’s AI account has reached its spending limit or run out of credit. The verified calculation is unchanged.',
   invalid_request: 'The request wasn’t valid.',
 };
 
@@ -312,6 +314,7 @@ async function scan(request: Request, deps: HandlerDeps, cors: Cors): Promise<Re
     upstream: ['ai_error', 502],
     bad_response: ['ai_bad_response', 502],
     config: ['scanner_unavailable', 503],
+    account_limit: ['ai_account_limit', 503],
   } as const;
   const [code, statusCode] = map[outcome.error];
   return errorResponse(code, cors, { status: statusCode });
@@ -415,7 +418,14 @@ async function assistant(request: Request, deps: HandlerDeps, cors: Cors): Promi
     const charge = outcome.mayBeBilled ? begin.reservedMicros : outcome.costMicros;
     await settle(charge, false);
     log({ evt: 'assistant_failed', mode, code: begin.codeId, error: outcome.error, detail: outcome.detail, micros: charge, ms });
-    const map = { timeout: ['ai_timeout', 504], busy: ['ai_busy', 503], upstream: ['ai_error', 502], bad_response: ['ai_bad_response', 502], config: ['scanner_unavailable', 503] } as const;
+    const map = {
+      timeout: ['ai_timeout', 504],
+      busy: ['ai_busy', 503],
+      upstream: ['ai_error', 502],
+      bad_response: ['ai_bad_response', 502],
+      config: ['scanner_unavailable', 503],
+      account_limit: ['ai_account_limit', 503],
+    } as const;
     const [code, status] = map[outcome.error];
     return fail(code, { status });
   }
