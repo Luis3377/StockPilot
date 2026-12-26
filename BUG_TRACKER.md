@@ -61,6 +61,8 @@ problem with a workaround · **S4** minor polish.
 | SP-048 | Speech and screen reader announcements may overlap while the microphone is open | S3 | Voice / Accessibility | Open, needs physical VoiceOver testing |
 | SP-049 | The unsaved amount could scroll off the phone while a hypothetical amount stayed visible | S3 | Voice / Layout | Code changed, retest pending |
 | SP-050 | Missing quantities, ambiguous replies, label and playback messaging | S4 | Voice | Code changed, retest pending |
+| SP-051 | Pausing voice or resizing hid the focused item picker | S3 | Voice / Layout | Code changed, retest pending |
+| SP-052 | “Two total” in a stock count prompt changed the price | S3 | Voice / Drafts | Code changed, retest pending |
 
 ## Details
 
@@ -631,3 +633,15 @@ Cowork found a retry regression in `df9dc44`. After “Only 6 available”, an i
 answer such as “$2” cleared the quantity question, leaving a valid “2” stuck in
 the rejection path. The question now stays active until the stock check succeeds.
 Fee and price confirmations take precedence. Unit and browser tests cover the retry.
+
+### SP-051 — Inventory picker jumps on phones
+Claude Code reproduced this on `4bdb23e` with two brass lamps. Focusing the
+picker paused audio and revealed the transcript again. The layout effect now
+runs on new turns or interim words and respects focus in the dialog body.
+The SP-051 browser test covers microphone pause and resizing with focus.
+
+### SP-052 — Unexpected repricing during a quantity prompt
+With six lamps, enter ten sold for $100 total and answer “two total”. The price
+parser used to change the total to $2. The count prompt now requires an explicit
+choice and retains the price basis. The stock warning includes the current total.
+See the SP-052 cases in `conversation.test.ts` and `conversation.spec.ts`.

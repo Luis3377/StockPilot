@@ -4,6 +4,12 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — Voice review fixes
+
+- The inventory picker stays in place when listening stops or the dialog resizes.
+- During a stock shortage, “two total” now prompts for quantity or price before
+  changing the draft. The stock warning also reads the sale total back.
+
 ## [Unreleased] — Voice conversation follow-ups
 
 - If a sale exceeds stock, you can retry the quantity after an invalid reply without starting over. The original price basis stays in place.

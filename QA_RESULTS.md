@@ -5,6 +5,14 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — PR #22 review fixes
+
+The new unit cases reproduced SP-052 on `4bdb23e`. The previous local phone build
+also reproduced SP-051 and the $2 total. After the changes, typecheck, 840 unit
+tests and all 26 conversation browser checks passed. Two new tests cover focus
+and resize with duplicate SKUs and a quantity clarification preserving $100.
+Chromium desktop and phone sizes used simulated speech. Real Safari remains open.
+
 ## 2026-12-26 — SP-050 quantity retry on PR #22
 
 Two new tests reproduced the dead end on `df9dc44`. After the fix all 831 unit tests passed,

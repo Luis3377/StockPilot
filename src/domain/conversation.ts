@@ -22,7 +22,7 @@ export type Session = {
   basis?: Basis;
   reply: string;
   choices?: string[];
-  clarification?: { kind: 'number' | 'basis'; value: number }
+  clarification?: { kind: 'number' | 'basis'; value: number; priceBasis?: Basis }
     | { kind: 'pair'; value: number; price: string }
     | { kind: 'fee'; value: number; proposed: SaleDraft; basis?: Basis };
   feeRate?: number;
@@ -68,7 +68,7 @@ function summary(s: Session, ctx: Context): Session {
       ? 'I found several matches for ' + d.name + '. Which SKU did you sell?'
       : 'Which inventory item did you sell? Choose it below or say its SKU.' };
   }
-  if (item.quantity < d.quantity) return { ...s, countRequested: true, reply: 'Only ' + item.quantity + ' available. How many did you sell?' };
+  if (item.quantity < d.quantity) return { ...s, countRequested: true, reply: 'I have ' + money(d.total) + ' total. Only ' + item.quantity + ' available. How many did you sell?' };
   return { ...s, countRequested: false, reply: projection(d, saleUnitCost(item, d.quantity), ctx) + ' ' +
     (d.fees === undefined || d.shipping === undefined ? 'Any fees or shipping to add?' : 'Anything to change?') };
 }
@@ -174,8 +174,12 @@ function quantityEdit(s: Session, change: string, ctx: Context): Session | null 
   const count = voiceCount(/^\d{1,3}(?:,\d{3})+$/.test(raw) ? raw.replaceAll(',', '') : raw);
   if (!count) return null;
   if (explicit || units || /dozen$/i.test(change)) return changeQuantity(s, count, ctx);
-  return { ...s, clarification: { kind: 'number', value: count }, choices: ['Quantity', 'Price', 'Keep original'],
-    reply: 'Do you mean ' + count + (count === 1 ? ' item' : ' items') + ' or ' + formatMoney(count, ctx.settings.currency) + '?' };
+  return clarifyNumber(s, count, ctx);
+}
+
+function clarifyNumber(s: Session, count: number, ctx: Context, priceBasis?: Basis): Session {
+  return { ...s, clarification: { kind: 'number', value: count, priceBasis }, choices: ['Quantity', 'Price', 'Keep original'],
+    reply: 'Do you mean ' + count + (count === 1 ? ' item' : ' items') + ' or ' + formatMoney(count, ctx.settings.currency) + (priceBasis ? ' ' + priceBasis : '') + '?' };
 }
 
 function correction(s: Session, text: string, ctx: Context): Session | null {
@@ -249,10 +253,20 @@ export function respond(s: Session, input: string, ctx: Context): Session {
   // Keep the count question open across invalid replies until summary() checks
   // the revised stock. A newer clarification (e.g. a fee) takes precedence.
   if (!s.clarification && (s.countRequested || s.pending?.kind === 'quantity')) {
-    const count = voiceCount(text.replace(/^(?:actually |no |sorry )+/i, '')
+    const answer = text.replace(/^(?:actually |no |sorry |correction )+/i, '');
+    const count = voiceCount(answer
       .replace(/^(?:make (?:it|that)|there were|change (?:the )?quantity to|quantity|I (?:sold|bought)) /i, '')
       .replace(/ (?:items?|units?)$/i, ''));
     if (count) return changeQuantity(s, count, ctx);
+    // SP-052: "two total" can mean two units in all, or a new sale price.
+    // Retain the price basis in case the user chooses Price on the next turn.
+    if (s.countRequested && !/\$|\b(?:dollars?|bucks?|cents?)\b/i.test(answer)) {
+      const amount = readAmount(answer.replace(/^(?:make (?:it|that)|change (?:it|that) to) /i, ''));
+      if (amount && Number.isInteger(amount.value) && amount.value > 0 &&
+          /^(?:each|apiece|per item|total|in total|altogether)$/i.test(amount.tail)) {
+        return clarifyNumber(s, amount.value, ctx, /^(?:each|apiece|per item)$/i.test(amount.tail) ? 'each' : 'total');
+      }
+    }
   }
   if (/^(?:help|what can (?:I say|you do))$/i.test(text)) {
     return { ...s, reply: s.draft ? 'Try “change quantity to two”, “it was 40 total”, or “review”.' : 'Try “I bought two lamps”, “find lamps”, or “how much profit did I make this month?”' };
@@ -299,7 +313,8 @@ export function respond(s: Session, input: string, ctx: Context): Session {
     const currency = amount && !amount.tail && /\$|\b(?:dollars?|bucks?)\b/i.test(text);
     if (basis || /^(?:price|money|dollars?)$/i.test(text) ||
         (amount && (kind === 'basis' || amount.value === value) && (explicitPrice || currency))) {
-      const answer = basis ? value.toFixed(2) + ' ' + basis : amount ? text : value.toFixed(2);
+      const priceBasis = basis ?? (kind === 'number' ? s.clarification.priceBasis : undefined);
+      const answer = amount ? text : value.toFixed(2) + (priceBasis ? ' ' + priceBasis : '');
       return respond(clean, 'it was ' + answer, ctx);
     }
     return { ...s, reply: kind === 'number' ? 'Please choose quantity or price, or say “keep original”.' : 'Please say “each”, “total” or “keep original”.' };
