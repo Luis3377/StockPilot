@@ -9,6 +9,12 @@ Financial Planning, an explainable assistant, a 17-lesson Learning Center), with
 ~470 browser tests. Its gaps before people pay for it are **distribution, data safety beyond one
 browser, and a business model**, not features.
 
+### Private beta addition · 2026-12-26
+
+Validate optional voice entry against manual entry on the same purchase and sale. Compare time,
+corrections and whether testers can check the numbers before saving. Test speech availability on
+a real phone separately from the paid photo scanner.
+
 ## Stage 1: Release candidate (now → private beta). Engineering only, ~1–2 weeks
 
 Goal: what's in the 15 PRs, verified and safe to put in front of testers.

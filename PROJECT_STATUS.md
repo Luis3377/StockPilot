@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-26 (release candidate 4 ready on `claude/beta-rc-4`, not deployed; RC3 live in the private beta; owner-only AI test on `claude/ai-owner-test`)_
 
+## Voice entry development branch · 2026-12-26
+
+`codex/voice-entry-beta` builds on RC4 (`4e327ff`). The private beta adds **Talk to StockPilot** for English
+purchase and sale drafts, inventory lookup and answers calculated from records. The browser can handle
+speech, with typed input and keyboard dictation as fallbacks. No paid AI or service changes.
+Before release, check the branch against the latest beta, get the owner's go for the named candidate,
+retain the GitHub beta approval and run both the RC4 retest and [voice retest](docs/beta/VOICE_RETEST.md).
+Physical microphone and iPhone checks remain open.
+
 ## Where things stand
 
 - **Release candidate 4 is ready, not deployed** (`claude/beta-rc-4` = RC3 + the RC4 changes): the

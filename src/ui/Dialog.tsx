@@ -25,6 +25,8 @@ interface DialogProps {
    * closes at once. On by default; off for dialogs whose fields aren't work to lose (Confirm).
    */
   confirmDiscard?: boolean;
+  /** A draft can arrive via dictation without any keyboard or change events. */
+  hasDraft?: boolean;
   testId?: string;
 }
 
@@ -68,7 +70,7 @@ function fieldValues(root: Element | null | undefined): Map<Element, string> {
 
 
 /** Accessible modal: a centered dialog on larger screens, a bottom sheet on phones. */
-export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, testId }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, hasDraft = false, testId }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
@@ -92,11 +94,11 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
   const keepRef = useRef<HTMLButtonElement>(null);
 
   const requestClose = useCallback(() => {
-    if (confirmDiscard && dirtyRef.current && stillChanged()) {
+    if (confirmDiscard && (hasDraft || (dirtyRef.current && stillChanged()))) {
       resumeFocusRef.current = document.activeElement as HTMLElement | null;
       setAsking(true);
     } else onCloseRef.current();
-  }, [confirmDiscard]);
+  }, [confirmDiscard, hasDraft]);
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
 

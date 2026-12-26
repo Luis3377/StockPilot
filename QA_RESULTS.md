@@ -5,6 +5,14 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Voice entry on top of RC4
+
+- 25 parser tests passed. Includes local yesterday across January 1, total vs each, cent precision, non-dollar settings, malformed amounts, fees and shipping.
+- Chromium 158 with Playwright via a local executable override. 10 voice tests across desktop and iPhone-sized Chromium, six existing unsaved-form tests and the mobile Reseller width sweep at 320–430 px passed. The desktop copy of the phone-only sweep skipped by design. Two desktop voice tests timed out when run alongside the unit suite, then passed unchanged with a single browser worker. The previous, shorter voice run passed 8/8.
+- Simulated speech results, blocked permission, unsupported browser fallback, stop and late callback, collector restrictions, sale review, profit and item lookup. The 320 px draft also passed the included axe checks.
+- An existing intent-mapping unit test timed out under concurrent load. The full suite passed 774/774 on the single-worker rerun. No test timeout or assertion was changed.
+- Physical voice recognition, iPhone Safari, Home Screen and live beta verification remain open. See [voice retest](docs/beta/VOICE_RETEST.md).
+
 ## 2026-12-26 — Release candidate 4 `claude/beta-rc-4`: release checks (not deployed)
 
 RC3 + the damaged-backup message (`c04a170`), SP-041 (`697b59e`), the feedback link added at deploy
