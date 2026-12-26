@@ -17,6 +17,10 @@ For the owner only. The private beta and production are unchanged and have no AI
 - Clear messages in the app when AI is paused, a code's monthly allowance is used, or too many
   requests arrive at once (that one can be retried).
 - Sonnet 5.6 and Opus 5.6 can be chosen; the owner test uses Sonnet 5.6.
+- **Blind grading for the model comparison** (`worker/scripts/compare-models.ts --expected`, then
+  `--grade`; plan in `docs/AI_MODEL_COMPARISON.md`). Expected answers are fixed before the run, the
+  answers are graded as A, B, C without model names, and the agreed rules pick the cheapest model
+  that meets them. Tooling only: the comparison hasn't been run (it costs money and needs Luis's OK).
 - **When the AI account can't pay** (its spending limit or the organization's is reached, or the
   credit is used up), scans and AI answers say so plainly, without "Try again", charge nothing and
   give the scan back. Before, they said the AI service had a problem, or was busy, and to retry.

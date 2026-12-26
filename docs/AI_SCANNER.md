@@ -222,6 +222,8 @@ Not done, and not needed for the beta. It would mean building the GitHub Pages s
 
 ## 6. Choosing the model (Haiku vs Sonnet vs Opus)
 
+_For the decision itself, follow `docs/AI_MODEL_COMPARISON.md` (blind grading, agreed rules, $3.20 ceiling pending Luis). The steps below are the open, non-blind way to look at answers._
+
 `worker/scripts/compare-models.ts` runs your photos through each model with **exactly** the production prompt, schema, effort and validation, and records the answers, speed, tokens and cost.
 
 1. **Collect 25–30 real photos** across shoes, electronics, clothing, collectibles and tools, including a few hard ones (blurry, unbranded, partly hidden, several items). Put them in one folder as JPEG/PNG/WebP. For a fair cost comparison, resize to 1600px on the long side like the app does. On Windows, use Microsoft PowerToys → Image Resizer (custom size 1600 × 1600, "fit"). On a Mac: `mkdir resized && sips -s format jpeg -Z 1600 *.HEIC --out resized/`. iPhone HEIC photos must be JPEG: set iPhone Settings → Camera → Formats → **Most Compatible** before taking them. The script reads file contents, so a converted file that kept its `.HEIC` name is fine.
@@ -242,7 +244,7 @@ Not done, and not needed for the beta. It would mean building the GitHub Pages s
 
 On Windows PowerShell, read the key with `$k = Read-Host -AsSecureString "API key"; $env:ANTHROPIC_API_KEY = [System.Net.NetworkCredential]::new("", $k).Password` and clear it afterwards with `Remove-Item Env:ANTHROPIC_API_KEY` (see the Windows guide).
 
-**How to decide:** pick the cheapest model whose accuracy is within a few points of the best, with a median time you're happy to wait on a phone (under ~5–6 seconds feels fine). Also look at *how* models fail: a model that says “couldn’t identify” is better than one that confidently names the wrong product. Watch for errors in the results — a `max_tokens` error means the 2,048-token output cap was too low for that model. Then set `SCAN_MODEL` and redeploy.
+**How to decide:** the agreed procedure is `docs/AI_MODEL_COMPARISON.md`: expected answers written first, blind grading (`--expected`, then `--grade`), and the cheapest model that meets every rule (18 of 20 clear or moderate photos right, 8 of 10 difficult ones handled, no invented details, 29 of 30 technical successes). It costs money, so it runs only with Luis's approval.
 
 ---
 
