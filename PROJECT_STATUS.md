@@ -2,6 +2,19 @@
 
 _Updated 2026-12-26. Voice entry is on the beta branch at `dc5925d`. The conversation changes below are in development._
 
+## Voice follow-ups · 2026-12-26
+
+PR #22 now includes the review fixes for SP-051 and SP-052 on top of
+`4bdb23e`. Have Cowork and Claude Code retest this revision together before
+any release decision. No beta ref or environment changed in this work.
+
+Cowork and Claude Code reported passing tests and review for the same owner-only
+candidate, `d4a1126`. Luis's release approval is separate. The follow-up branch
+`codex/voice-followups` starts there and addresses SP-047, SP-049 and SP-050.
+It needs its own review and test pass. Keep SP-048 open until the microphone
+and announcement behavior is addressed and tested on an iPhone with VoiceOver.
+Resolve and verify SP-047 through SP-049 before inviting outside testers.
+
 ## Review before beta deployment
 
 For Codex branches, get Claude Code’s independent review and Cowork’s test pass on the

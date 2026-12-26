@@ -17,11 +17,12 @@ export type Session = {
   draft?: Draft;
   itemId?: string;
   question?: string;
-  pending?: { kind: 'price' | 'basis'; command: string; day: string };
+  countRequested?: boolean;
+  pending?: { kind: 'quantity' | 'price' | 'basis'; command: string; day: string };
   basis?: Basis;
   reply: string;
   choices?: string[];
-  clarification?: { kind: 'number' | 'basis'; value: number }
+  clarification?: { kind: 'number' | 'basis'; value: number; priceBasis?: Basis }
     | { kind: 'pair'; value: number; price: string }
     | { kind: 'fee'; value: number; proposed: SaleDraft; basis?: Basis };
   feeRate?: number;
@@ -67,8 +68,8 @@ function summary(s: Session, ctx: Context): Session {
       ? 'I found several matches for ' + d.name + '. Which SKU did you sell?'
       : 'Which inventory item did you sell? Choose it below or say its SKU.' };
   }
-  if (item.quantity < d.quantity) return { ...s, reply: 'Only ' + item.quantity + ' available. How many did you sell?' };
-  return { ...s, reply: projection(d, saleUnitCost(item, d.quantity), ctx) + ' ' +
+  if (item.quantity < d.quantity) return { ...s, countRequested: true, reply: 'I have ' + money(d.total) + ' total. Only ' + item.quantity + ' available. How many did you sell?' };
+  return { ...s, countRequested: false, reply: projection(d, saleUnitCost(item, d.quantity), ctx) + ' ' +
     (d.fees === undefined || d.shipping === undefined ? 'Any fees or shipping to add?' : 'Anything to change?') };
 }
 
@@ -154,8 +155,8 @@ function changeQuantity(s: Session, n: number, ctx: Context): Session {
     // Replace only the leading count. Keep any model number, source and date.
     const command = s.pending.command.replace(/^((?:I (?:just )?)?(?:bought|sold|purchased|add) )(.+)$/i,
       (_, verb, what) => verb + n + ' ' + what.slice(voiceCountPrefix(what).length).trim());
-    if (s.pending.kind === 'basis') return prepare(command, s.pending.day, ctx, undefined, s);
-    return { ...s, pending: { ...s.pending, command }, reply: 'Got it, ' + n + ' items. ' +
+    if (/ for /i.test(command)) return prepare(command, s.pending.day, ctx, undefined, s);
+    return { ...s, pending: { ...s.pending, kind: 'price', command }, reply: 'Got it, ' + n + (n === 1 ? ' item. ' : ' items. ') +
       (/^(?:I (?:just )?)?sold /i.test(command) ? 'How much did they sell for?' : 'How much did you pay?') };
   }
   const d = s.draft!;
@@ -173,8 +174,12 @@ function quantityEdit(s: Session, change: string, ctx: Context): Session | null 
   const count = voiceCount(/^\d{1,3}(?:,\d{3})+$/.test(raw) ? raw.replaceAll(',', '') : raw);
   if (!count) return null;
   if (explicit || units || /dozen$/i.test(change)) return changeQuantity(s, count, ctx);
-  return { ...s, clarification: { kind: 'number', value: count }, choices: ['Quantity', 'Price', 'Keep original'],
-    reply: 'Do you mean ' + count + (count === 1 ? ' item' : ' items') + ' or ' + formatMoney(count, ctx.settings.currency) + '?' };
+  return clarifyNumber(s, count, ctx);
+}
+
+function clarifyNumber(s: Session, count: number, ctx: Context, priceBasis?: Basis): Session {
+  return { ...s, clarification: { kind: 'number', value: count, priceBasis }, choices: ['Quantity', 'Price', 'Keep original'],
+    reply: 'Do you mean ' + count + (count === 1 ? ' item' : ' items') + ' or ' + formatMoney(count, ctx.settings.currency) + (priceBasis ? ' ' + priceBasis : '') + '?' };
 }
 
 function correction(s: Session, text: string, ctx: Context): Session | null {
@@ -184,8 +189,6 @@ function correction(s: Session, text: string, ctx: Context): Session | null {
   const edit = quantityEdit(s, change, ctx);
   if (edit) return edit;
   if (d.kind === 'sale' && ctx.data.items.some(i => i.id === s.itemId && i.quantity < qty)) {
-    const n = voiceCount(change);
-    if (n) return changeQuantity(s, n, ctx);
     if (readAmount(change)?.tail === '') return { ...s, reply: 'Please say a positive whole quantity.' };
   }
   const date = change.match(/^(?:(?:it was|that was|change (?:the )?date to) )?(today|yesterday)$/i);
@@ -247,11 +250,37 @@ export function respond(s: Session, input: string, ctx: Context): Session {
     .replace(/^(?:hey stock ?pilot|stock ?pilot|okay|ok|please|hey) /i, '');
   if (!text || text.length > 400) return { ...s, reply: 'Try one short sentence at a time.' };
   if (/^(?:repeat|say that again|repeat that)$/i.test(text)) return s;
+  // Keep the count question open across invalid replies until summary() checks
+  // the revised stock. A newer clarification (e.g. a fee) takes precedence.
+  if (!s.clarification && (s.countRequested || s.pending?.kind === 'quantity')) {
+    const answer = text.replace(/^(?:actually |no |sorry |correction )+/i, '');
+    const count = voiceCount(answer
+      .replace(/^(?:make (?:it|that)|there were|change (?:the )?quantity to|quantity|I (?:sold|bought)) /i, '')
+      .replace(/ (?:items?|units?)$/i, ''));
+    if (count) return changeQuantity(s, count, ctx);
+    // SP-052: "two total" can mean two units in all, or a new sale price.
+    // Retain the price basis in case the user chooses Price on the next turn.
+    if (s.countRequested && !/\$|\b(?:dollars?|bucks?|cents?)\b/i.test(answer)) {
+      const amount = readAmount(answer.replace(/^(?:make (?:it|that)|change (?:it|that) to) /i, ''));
+      if (amount && Number.isInteger(amount.value) && amount.value > 0 &&
+          /^(?:each|apiece|per item|total|in total|altogether)$/i.test(amount.tail)) {
+        return clarifyNumber(s, amount.value, ctx, /^(?:each|apiece|per item)$/i.test(amount.tail) ? 'each' : 'total');
+      }
+    }
+  }
   if (/^(?:help|what can (?:I say|you do))$/i.test(text)) {
     return { ...s, reply: s.draft ? 'Try “change quantity to two”, “it was 40 total”, or “review”.' : 'Try “I bought two lamps”, “find lamps”, or “how much profit did I make this month?”' };
   }
   if (ctx.settings.currency !== 'USD' && /\$|\b(?:dollars?|bucks?)\b/i.test(text)) {
     return { ...s, reply: 'Use ' + ctx.settings.currency + ' amounts without a currency symbol.' };
+  }
+  if (s.draft || s.pending) {
+    if (/[€£¥]|\b(?:euros?|pounds?|yen|EUR|GBP|JPY)\b/i.test(text)) {
+      return { ...s, reply: 'Your currency is ' + ctx.settings.currency + '. Give the amount without a currency name or symbol.' };
+    }
+    if (/\btomorrow\b/i.test(text)) {
+      return { ...s, reply: 'I can’t use a future date. Try today or yesterday.' };
+    }
   }
   const basis = text.match(/^(?:(?:it was|that was|that.s|in) )?(?:the )?(total|each|per item|apiece|altogether)$/i)?.[1];
   if (s.clarification) {
@@ -284,7 +313,8 @@ export function respond(s: Session, input: string, ctx: Context): Session {
     const currency = amount && !amount.tail && /\$|\b(?:dollars?|bucks?)\b/i.test(text);
     if (basis || /^(?:price|money|dollars?)$/i.test(text) ||
         (amount && (kind === 'basis' || amount.value === value) && (explicitPrice || currency))) {
-      const answer = basis ? value.toFixed(2) + ' ' + basis : amount ? text : value.toFixed(2);
+      const priceBasis = basis ?? (kind === 'number' ? s.clarification.priceBasis : undefined);
+      const answer = amount ? text : value.toFixed(2) + (priceBasis ? ' ' + priceBasis : '');
       return respond(clean, 'it was ' + answer, ctx);
     }
     return { ...s, reply: kind === 'number' ? 'Please choose quantity or price, or say “keep original”.' : 'Please say “each”, “total” or “keep original”.' };
@@ -343,12 +373,20 @@ export function respond(s: Session, input: string, ctx: Context): Session {
     if (trade[1].toLowerCase() !== 'sold') {
       command = command.replace(/ ((?:at|from) .+?) for (.+?)( (?:today|yesterday))?$/i, ' for $2 $1$3');
     }
+    // Ask about uncounted plurals, including when the price came first.
+    // Never infer a count from a source, platform or date at the end.
+    const what = trade[2].split(/ (?:for|at|from|on|today|yesterday)\b/i)[0];
+    if (!voiceCountPrefix(what) && /s$/i.test(what) && !/(?:ss|us|is)$/i.test(what)) {
+      return { pending: { kind: 'quantity', command, day: today },
+        reply: trade[1].toLowerCase() === 'sold' ? 'How many did you sell?' : 'How many did you buy?' };
+    }
     if (!/ for /i.test(command)) {
       return { pending: { kind: 'price', command, day: today }, reply: trade[1].toLowerCase() === 'sold' ? 'How much did it sell for?' : 'How much did you pay?' };
     }
     return prepare(command, today, ctx);
   }
   if (s.pending) {
+    if (s.pending.kind === 'quantity') return { ...s, reply: 'How many items? Say a whole number, like “three”.' };
     const price = text.replace(/^(?:make (?:that|it)|I paid|I got|it was|for|it sold for|they were|they cost me|it cost me) /i, '');
     const amount = readAmount(price);
     if (amount && s.pending.kind === 'basis' && /^(?:each|total|altogether|per item|apiece)$/i.test(amount.tail)) {
