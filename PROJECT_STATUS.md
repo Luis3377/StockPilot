@@ -123,12 +123,17 @@ Actions only the owner can take (sign-in, payment details, credentials, approval
    has sales and no review, else this year; switching to Small business sets the low-stock default
    of 5 only when none is set; a collector without sales sees no "Sitting the longest" section;
    the standard build's Settings → About says "Early version" (the beta says "Private beta").
-5. **Turn on two-factor sign-in for Cloudflare** (Cowork saw it off on 2026-12-24). Recommended.
+5. **Turn on two-factor sign-in for Cloudflare** (Cowork saw it off on 2026-12-24, still off on 2026-12-26). Recommended.
 6. **Renew the Cloudflare token before 2027-03-24** (`docs/DEPLOYMENT.md`, section 3 step 4).
-7. **The existing scanner Worker** is live and enabled with its AI key (left untouched by your
-   decision). The beta never calls it. Do you want it switched off (`SCANNER_ENABLED=false`) for
-   the beta period? Only you can change it; it's not needed for the beta.
-8. Later: authorization for the top-down merges and the production deploy
+7. **The existing scanner Worker** is live with `SCANNER_ENABLED=true`, **but its only API key
+   expired on 2026-12-10** (Cowork's read-only check, 2026-12-26). Any scan fails at Anthropic, so
+   it can't spend money, yet its `/health` still says "ready" (that only checks a key is present).
+   The beta never calls it. Recommended: switch it off (`SCANNER_ENABLED=false` in its Cloudflare
+   settings) so it says what it is, and give it no new key. Only you can change it.
+8. **Owner AI test key expiry: none yet.** When you create the owner test's key (in the
+   "StockPilot Scanner Beta" workspace, about 90 days, `docs/AI_OWNER_TEST.md` on
+   `claude/ai-owner-test`), write its expiry date here so it's renewed in time.
+9. Later: authorization for the top-down merges and the production deploy
    (`docs/INTEGRATION_PLAN.md`, `docs/RELEASE_CHECKLIST.md` part D).
 
 **Important for any release:** never roll back the live site to the Oct 28 version once users
