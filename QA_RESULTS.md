@@ -5,6 +5,19 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Owner AI test merged with the beta (`dc5925d`, RC4 + voice entry)
+
+`claude/ai-owner-test` merged `beta` (only `CHANGELOG.md` conflicted; both sections kept) and the
+records branch `claude/rc4-voice-docs`. Run on the merge, nothing calling a real AI service:
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | Pass: 780 unit tests (774 from the beta + the AI test's own) |
+| Worker tests | Pass: 125 (88 + the AI test's limits, pause, usage report and blind grading) |
+| Browser specs: assistant, scanner (mocked AI), voice, beta tools, clean-browser restore, leaving unsaved forms (desktop + iPhone 13) | Pass: 99 passed, 1 skipped (phone-only) |
+| `scripts/beta-ai-guard-check/run.sh` (10 real builds) | Pass: every beta build still refuses paid AI |
+| Owner AI build (`--mode aiowner`) | Builds; no speech-recognition code in it (voice appears only in beta builds) |
+
 ## 2026-12-26 — RC4 + voice entry live (`dc5925d`): Claude's checks after the deploy, and a review of the voice commit
 
 The deploy happened before Claude's usual rerun on the deployed commit, so these ran afterwards, on a
