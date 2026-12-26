@@ -1,0 +1,27 @@
+# Isolated experiment. No route to the scanner, beta or production.
+name = "stockpilot-owner-voice"
+main = "src/voiceOwner.ts"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "../dist-voice-owner"
+binding = "ASSETS"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "TRIALS"
+class_name = "VoiceTrial"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VoiceTrial"]
+
+[vars]
+VOICE_ENABLED = "false"
+OWNER_ORIGIN = ""
+TRIAL_ID = ""
+
+[observability]
+enabled = false

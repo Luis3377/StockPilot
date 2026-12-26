@@ -4,6 +4,12 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — Owner voice prototype
+
+- Added a separate voice preview with a local pallet example, optional GPT-Live
+  conversation, demo drafts, manual review and fee-aware price comparisons.
+  Paid sessions ship disabled. The beta voice experience is unchanged.
+
 ## [Unreleased] — Voice conversation follow-ups
 
 - If a sale exceeds stock, you can retry the quantity after an invalid reply without starting over. The original price basis stays in place.

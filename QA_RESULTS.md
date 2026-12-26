@@ -5,6 +5,23 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Owner-only voice prototype
+
+- App and Worker typechecks passed. 843 app tests and 91 Worker tests passed.
+- The owner build, regular build and private beta build passed. No owner voice
+  endpoint or start control found in either regular output. Beta AI guard passed.
+- Eight owner browser checks passed in Chromium across desktop and iPhone sizes,
+  including a late permission grant, ending by button or page exit, confirmation and
+  reset. The first run used an exact-text locator for an item that also displays
+  unit cost. Scoping it to the inventory row corrected both device checks.
+- Local Cloudflare runtime with a simulated upstream caught an incompatible redirect
+  option. After changing it to manual and rejecting non-success responses, three
+  simultaneous attempts returned one 201 and two 409s. One mock request reached
+  the provider stub. Reproduce with `cd worker && node scripts/voice-trial.mjs`.
+- All calls simulated. No live AI, provider billing, physical device, microphone,
+  interruption quality, VoiceOver, deployment or authenticated origin was tested.
+  See [the independent review guide](docs/OWNER_VOICE.md).
+
 ## 2026-12-26 — SP-050 quantity retry on PR #22
 
 Two new tests reproduced the dead end on `df9dc44`. After the fix all 831 unit tests passed,
