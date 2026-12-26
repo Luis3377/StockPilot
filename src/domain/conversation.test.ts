@@ -185,3 +185,43 @@ describe('clarifying corrections before review', () => {
     expect(s.choices).toBeUndefined();
   });
 });
+
+describe('SP-050 contextual replies', () => {
+  it('asks for the missing count before pricing plural items and keeps source and date', () => {
+    const start = chat('I bought lamps at a garage sale yesterday');
+    expect(start.reply).toMatch(/how many/i);
+    expect(respond(start, '45 total', ctx).draft).toBeUndefined();
+    expect(respond(start, 'two', ctx).reply).toMatch(/how much/i);
+    expect(chat('I bought lamps at a garage sale yesterday', 'make it three', '45 total').draft)
+      .toMatchObject({ item: { name: 'lamps', quantity: 3, source: 'garage sale', unitCost: 15, purchaseDate: '2026-12-25' } });
+  });
+  it('keeps an existing price and still clarifies the basis after the count', () => {
+    expect(chat('I bought lamps for 50 total').draft).toBeUndefined();
+    expect(chat('I bought lamps for 50 total', '2 items').draft).toMatchObject({ total: 50, item: { quantity: 2 } });
+    expect(chat('I sold Xbox controllers at 30', '2').choices).toEqual(['Total', 'Each']);
+    expect(chat('I sold Xbox controllers at 30', '2', 'each').draft).toMatchObject({ quantity: 2, total: 60 });
+    expect(chat('I bought a pair of shoes for 50').draft).toMatchObject({ item: { quantity: 1 } });
+  });
+  it('accepts make it as a number only when the app asked how many', () => {
+    const limited = { ...ctx, data: withItem({ name: 'lamp', quantity: 2 }).data };
+    const s = respond(welcome, 'I sold 3 lamps for 30 each', limited);
+    expect(s.reply).toMatch(/How many/);
+    const changed = respond(s, 'make it 2', limited);
+    expect(changed.draft).toMatchObject({ quantity: 2, total: 60 });
+    expect(reviewable(changed, limited)).toBe(true);
+    expect(reviewable(respond(changed, 'make it 3', limited), limited)).toBe(false);
+    expect(respond(changed, 'make it 3', limited).reply).toContain('3 items or');
+  });
+  it.each(['12 pounds total', '12 euros each', 'actually £12 total'])('explains currency corrections for %s', text => {
+    const s = chat('Bought three lamps for 45 total');
+    const next = respond(s, text, ctx);
+    expect(next.draft).toEqual(s.draft);
+    expect(next.reply).toMatch(/currency.*USD/i);
+  });
+  it('explains refused future dates and retains the draft', () => {
+    const s = chat('Bought a lamp for 20');
+    const next = respond(s, 'change the date to tomorrow', ctx);
+    expect(next.reply).toMatch(/future|today or yesterday/i);
+    expect(next.draft).toEqual(s.draft);
+  });
+});

@@ -5,6 +5,13 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Voice follow-ups from d4a1126
+
+- SP-047, SP-049 and SP-050 on `codex/voice-followups`. Seven new unit cases failed on the original commit. The updated voice suites passed 79/79. TypeScript and the local regular and beta builds passed.
+- The existing AI question mapping test hit its 5 second timeout during concurrent browser testing. The full app suite passed 828/828 with one worker after the browser runs ended, with unchanged assertions and timeouts.
+- Playwright with local Chromium on desktop and phone-sized layouts passed 18/18 conversation checks. After refining short-screen scrolling, 8/8 focused checks passed on the updated build. These runs overlap. Turn nine retained seven original DOM nodes. At 320 × 640 the projected profit and the pinned purchase total were both in view.
+- Audio events were simulated. Physical VoiceOver and microphone testing remain open. This work does not resolve SP-048 or change the owner-only candidate. See the [retest steps](docs/beta/VOICE_RETEST.md).
+
 ## 2026-12-26 — Cowork voice corrections on PR #21
 
 - Before changes, 17 new cases failed on `643da89`. After changes, 72/72 focused unit tests passed. The full app check passed with 821 tests, TypeScript and the regular build. The final combined quantity and price confirmation was also covered by the focused rerun.

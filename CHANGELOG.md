@@ -4,6 +4,12 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — Voice conversation follow-ups
+
+- Longer conversations keep the seven most recent exchanges intact when the eighth slot rolls over. The new exchange enters the transcript once.
+- A pinned summary keeps the current purchase or sale and its total above the reply box, even while the conversation compares hypothetical prices.
+- Voice conversation now asks for a count when it recognizes an uncounted plural such as “lamps”. After “How many did you sell?”, it accepts “make it two”. Other ambiguous corrections still require clarification. Currency, date and playback messages are more specific.
+
 ## [Unreleased] — Voice conversation
 
 - Ambiguous corrections now ask whether the number is a count or a price. Review stays disabled until the question is resolved. You can correct a count while the price is still missing.

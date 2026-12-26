@@ -20,3 +20,10 @@
     to { transform: scale(1); box-shadow: 0 0 0 6px #458de224; }
   }
 }
+
+@media (max-height: 740px) {
+  [data-has-turns="true"] .sp-voice-orb {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}

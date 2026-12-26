@@ -33,9 +33,10 @@ async function mockAudio(page: Page, local = true) {
     } });
     Object.defineProperty(window, 'speechSynthesis', { value: {
       getVoices: () => [{ localService: hasLocal, lang: 'en-US', default: true }],
-      speak(u: { text: string; onend: () => void }) {
+      speak(u: { text: string; onend: () => void; onerror: () => void }) {
         document.body.dataset.spoken = u.text;
         document.body.dataset.overlap = document.body.dataset.mic;
+        window.addEventListener('test-interrupt', () => u.onerror(), { once: true });
         window.addEventListener('test-finish', () => u.onend(), { once: true });
       },
       cancel() { document.body.dataset.cancelled = 'yes'; },
@@ -187,4 +188,64 @@ test('leaving the app pauses voice and explains the pause on return', async ({ p
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await expect(page.locator('body')).toHaveAttribute('data-mic', 'off');
   await expect(chat(page)).toContainText('Voice paused when you left the app.');
+});
+
+test('the ninth turn appends one new exchange and keeps the actual purchase pinned', async ({ page }) => {
+  await onboard(page);
+  await openChat(page);
+  await send(page, 'I bought lamps');
+  await expect(chat(page)).toContainText('How many did you buy?');
+  await send(page, 'two');
+  await send(page, '40 total');
+  await send(page, 'What if I sell them for 35 each?');
+  for (const price of [45, 55, 65, 75]) await send(page, 'What about ' + price + ' total?');
+  const log = chat(page).getByRole('log');
+  const rows = log.locator(':scope > div');
+  await expect(rows).toHaveCount(8);
+  await rows.evaluateAll(elements => elements.forEach((el, index) => el.setAttribute('data-original', String(index))));
+  await send(page, 'What about 100 total?');
+  await expect(rows.last()).toContainText('$60.00 profit');
+  expect(await rows.evaluateAll(elements => elements.map(el => el.getAttribute('data-original'))))
+    .toEqual(['1', '2', '3', '4', '5', '6', '7', null]);
+  const pinned = chat(page).getByTestId('pinned-draft');
+  await expect(pinned).toContainText('Unsaved purchase');
+  await expect(pinned).toContainText('2 ×');
+  await expect(pinned).toContainText('$40.00 total');
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 640 });
+    await chat(page).locator('[data-dialog-body]').evaluate(el => { el.scrollTop = 0; });
+    await expect(pinned).toBeInViewport({ ratio: 1 });
+    expect(await pinned.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(chat(page).getByRole('button', { name: 'Review item' })).toBeEnabled();
+  }
+  await chat(page).getByRole('button', { name: 'Review item' }).click();
+  await expect(page.getByTestId('item-form').getByLabel('Cost per item')).toHaveValue('20');
+});
+
+test('listening control has its visible label and an interrupted voice is distinguished from a missing one', async ({ page }) => {
+  await mockAudio(page);
+  await onboard(page);
+  await openChat(page);
+  await chat(page).getByRole('button', { name: 'Start voice' }).click();
+  await expect(chat(page).getByRole('button', { name: /Listening.*Pause microphone/ })).toBeVisible();
+  await say(page, 'I bought a lamp');
+  await page.evaluate(() => window.dispatchEvent(new Event('test-interrupt')));
+  await expect(chat(page)).toContainText('Playback stopped');
+  await expect(chat(page)).not.toContainText('No local English voice');
+  await expect(page.locator('body')).toHaveAttribute('data-mic', 'off');
+});
+
+test('a short phone shows the last what-if reply above the pinned draft', async ({ page }) => {
+  await mockAudio(page);
+  await onboard(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openChat(page);
+  await send(page, 'I bought five Xbox controllers for 90 total');
+  await send(page, 'What if I sell them for 35 each?');
+  await send(page, 'What about 100 total?');
+  const last = chat(page).getByRole('log').locator('div').last().locator('p').last();
+  await expect(last).toContainText('$10.00 profit');
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  await expect(chat(page).getByTestId('pinned-draft')).toContainText('$90.00 total');
+  await expect(chat(page).getByTestId('pinned-draft')).toBeInViewport({ ratio: 1 });
 });

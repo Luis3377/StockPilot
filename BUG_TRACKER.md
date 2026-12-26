@@ -57,6 +57,10 @@ problem with a workaround · **S4** minor polish.
 | SP-043 | Unclear currency, cents and microphone stop messages | S4 | Voice | Fix on PR #21, retest pending |
 | SP-044 | A bare correction can multiply a purchase or sale quantity | S2 | Voice / Drafts | Fix on PR #21, retest pending |
 | SP-045 | Price phrasing, count changes before price and possessives can block matching | S3 | Voice / Drafts | Fix on PR #21, retest pending |
+| SP-047 | The ninth exchange could cause screen readers to miss or repeat replies | S3 | Voice / Accessibility | Code changed, retest pending |
+| SP-048 | Speech and screen reader announcements may overlap while the microphone is open | S3 | Voice / Accessibility | Open, needs physical VoiceOver testing |
+| SP-049 | The unsaved amount could scroll off the phone while a hypothetical amount stayed visible | S3 | Voice / Layout | Code changed, retest pending |
+| SP-050 | Missing quantities, ambiguous replies, label and playback messaging | S4 | Voice | Code changed, retest pending |
 
 ## Details
 
@@ -597,3 +601,28 @@ On `643da89`, “at 10 each” was stored as part of the item, a count edit befo
 was dropped, and “my Nintendo 64” failed to match Nintendo 64. Shared price and count
 parsing and a clarification step now handle these cases. The two voice unit suites
 and the sale review browser test cover the fix. See `docs/beta/VOICE_RETEST.md`.
+
+### SP-047 — Transcript identity
+Claude Code found that using list positions as keys in `d4a1126` rewrote all eight nodes
+when a ninth arrived. Each exchange now gets its own ID before the state update.
+The browser test tracks the seven retained DOM nodes and the single addition.
+Screen reader behavior still needs device confirmation.
+
+### SP-048 — Competing speech
+The app and a screen reader can both speak a reply, and announcements may reach the
+microphone. Keep this open separately from SP-047. Test speaker playback and microphone
+reopening with real VoiceOver before outside testing. See the device checklist.
+
+### SP-049 — Draft visibility
+After several exchanges on a phone, the scrolling body could show a hypothetical sale
+and hide the purchase being reviewed. The footer now shows the real quantity, item
+and total. The latest reply is brought into view above it. The phone tests check both
+the visible amount and the values passed to Review.
+
+### SP-050 — Conversation context and messages
+Previously “I bought lamps” assumed one, and “make it two” prompted for a price even
+when the app had asked how many. The conversation now handles those count prompts
+explicitly. It also explains rejected currencies and future dates. The microphone's
+accessible name includes its visible listening label, and interrupted playback gets a
+different message from a missing local voice. See `src/domain/conversation.test.ts`
+and `e2e/conversation.spec.ts`.
