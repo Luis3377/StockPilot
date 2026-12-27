@@ -33,6 +33,7 @@ import { ScanPanel } from './ScanPanel';
 import { EXTRA_COST_SUGGESTIONS, moneyInputText, readMoney, readWhole, Row, SplitCheck, UnitCost } from '../lots/LotParts';
 
 interface LineDraft {
+  identifier?: string;
   key: string;
   name: string;
   quantity: string;
@@ -85,7 +86,7 @@ export interface BidLotPrefill {
   lineBidItemIds: (string | null)[];
 }
 
-export type DocumentLot = { saved: () => void; input: LotInput; sourceDocument: import('../../domain/types').SourceDocument };
+export type DocumentLot = { identifiers: string[]; saved: () => void; input: LotInput; sourceDocument: import('../../domain/types').SourceDocument };
 function draftFromPrefill(p: Pick<BidLotPrefill, 'input' | 'lineBidItemIds'>): Draft {
   const { input } = p;
   return {
@@ -184,7 +185,11 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
   // Start fresh whenever the dialog opens or closes, so reopening never shows the last lot.
   // (Unsaved scan photos were already discarded by close().)
   useEffect(() => {
-    setDraft(documentLot ? draftFromPrefill({ input: documentLot.input, lineBidItemIds: [] }) : fromBid ? draftFromPrefill(fromBid) : emptyDraft());
+    if (documentLot) {
+      const start = draftFromPrefill({ input: documentLot.input, lineBidItemIds: [] });
+      start.lines.forEach((l, i) => { l.identifier = documentLot.identifiers[i]; });
+      setDraft(start);
+    } else setDraft(fromBid ? draftFromPrefill(fromBid) : emptyDraft());
     setStep(0);
     setErrors({});
     createdPhotos.current = [];
@@ -325,7 +330,12 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
         const src = resolveSource(made.data, draft.source, draft.sourceType);
         let next = src.sourceId ? assignSource(src.data, 'lot', made.lot.id, src.sourceId, undefined, { newRecord: true }) : src.data;
         next = linkToSession(next, 'lot', made.lot.id, draft.sessionId || null);
-        if (documentLot) next = { ...next, lots: next.lots.map(l => l.id === made.lot.id ? { ...l, sourceDocument: documentLot.sourceDocument } : l) };
+        if (documentLot) {
+          const ids = new Map(made.lot.lines.map((line, i) => [line.itemId, draft.lines[i].identifier]));
+          next = { ...next,
+            items: next.items.map(item => ids.get(item.id) ? { ...item, sourceIdentifier: ids.get(item.id) } : item),
+            lots: next.lots.map(l => l.id === made.lot.id ? { ...l, sourceDocument: documentLot.sourceDocument } : l) };
+        }
         return { ...made, data: next };
       });
       saved.current = true;

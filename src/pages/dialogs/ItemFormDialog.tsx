@@ -147,7 +147,7 @@ export function ItemFormDialog({ open, itemId, scan = false, draft, documentItem
       if (draft && (!itemId || (import.meta.env.MODE === 'askai' && item))) {
         const { source, name, quantity, unitCost, condition, purchaseDate } = draft;
         setSource(item && !source ? sourceDraft() : { text: source, type: guessSourceType(source), sessionId: '' });
-        setForm({ ...start, ...(documentItem && { sku: documentItem.identifier, notes: documentItem.brand }), name, category: import.meta.env.MODE === 'askai' ? draft.category ?? start.category : start.category, quantity: String(quantity), unitCost: moneyText(unitCost), condition, purchaseDate });
+        setForm({ ...start, ...(documentItem && { notes: [documentItem.brand, documentItem.identifier].filter(Boolean).join(' · ') }), name, category: import.meta.env.MODE === 'askai' ? draft.category ?? start.category : start.category, quantity: String(quantity), unitCost: moneyText(unitCost), condition, purchaseDate });
       } else {
         setSource(sourceDraft());
         setForm(start);
@@ -279,7 +279,7 @@ export function ItemFormDialog({ open, itemId, scan = false, draft, documentItem
         const src = resolveSource(r.data, source.text, source.type);
         let next = assignSource(src.data, 'item', r.item.id, src.sourceId, undefined, { newRecord: !item });
         next = linkToSession(next, 'item', r.item.id, source.sessionId || null);
-        if (documentItem && !item) next = { ...next, items: next.items.map(i => i.id === r.item.id ? { ...i, sourceDocument: documentItem.sourceDocument } : i) };
+        if (documentItem && !item) next = { ...next, items: next.items.map(i => i.id === r.item.id ? { ...i, sourceDocument: documentItem.sourceDocument, sourceIdentifier: documentItem.identifier.trim() || undefined } : i) };
         return { ...r, data: next };
       });
       saved.current = true;

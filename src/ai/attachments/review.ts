@@ -11,7 +11,9 @@ const columns = ['name','brand','identifier','condition','quantity','unitPrice',
 type Key = typeof headers[number] | typeof columns[number];
 export type Field = { value: string; printed: string; issue: string };
 type Fields<K extends Key> = Record<K, Field>;
-export type Line = Fields<typeof columns[number]> & { page: number; id: number; category: string; refund: boolean };
+export type Line = Fields<typeof columns[number]> & {
+  page: number; id: number; category: string; refund: boolean; possibleReturn: boolean;
+};
 export type Draft = Fields<typeof headers[number]> & {
   kind: SourceDocument['kind']; items: Line[]; unreadable: number[]; removed: boolean;
 };
@@ -27,6 +29,20 @@ const blank = (): Field => ({ value: '', printed: '', issue: 'Missing' });
 const digits = (s: string) => s.replace(/\D/g, '');
 const amount = (s: string) => /^\d{1,9}(\.\d{1,4})?$/.test(s) ? Number(s) : null;
 export const quantity = (s: string) => /^[1-9]\d{0,3}$/.test(s) ? Number(s) : null;
+// Compare the actual amount, preserving decimal position and ignoring harmless
+// differences in grouping and trailing zeroes. Never reinterpret a barcode.
+function printedIssue(key: Key, printed: string, value: string) {
+  if (key === 'identifier') return digits(printed) === digits(value) ? '' : 'Check printed digits';
+  const parts = printed.split(/\s*(?:@|[×x])\s*/i);
+  const token = (key === 'quantity' ? parts[0] : parts.at(-1)!).replace(/^[^\d.,]+|[^\d.,]+$/g, '');
+  if (key === 'quantity') return /^\d+$/.test(token) && Number(token) === Number(value) ? '' : 'Check printed digits';
+  const plain = token.replace(/[\s\u00a0\u202f]/g, '');
+  const decimal = /^\d{1,3}(,\d{3})+(\.\d{1,4})?$/.test(plain) ? plain.replaceAll(',', '') :
+    /^\d{1,3}(\.\d{3})+,\d{1,4}$/.test(plain) ? plain.replaceAll('.', '').replace(',', '.') :
+    plain.replace(',', '.');
+  if (/^(?:\d+|\d*\.\d{1,4})$/.test(decimal) && Number(decimal) === Number(value)) return '';
+  return digits(printed) === digits(value) ? 'Check printed decimal separator' : 'Check printed digits';
+}
 function readField(key: Key, raw: unknown): Field {
   if (!record(raw) || typeof raw.confidence !== 'string' || !['high','medium','low'].includes(String(raw.confidence))) invalid();
   const printed = text(raw.asPrinted);
@@ -40,12 +56,8 @@ function readField(key: Key, raw: unknown): Field {
     (key === 'date' && !isValidISODate(value))) {
     value = '';
     issue = 'Unreadable';
-  } else if (printed && (money || key === 'quantity' || key === 'identifier') && digits(printed) !== digits(value)) {
-    issue = 'Check printed digits';
-  } else if (money && printed) {
-    // Equal digit sequences can still disagree by a factor of ten.
-    const number = printed.replace(/[^\d.,]/g, '').replace(',', '.');
-    if (amount(number) !== Number(value)) issue = 'Check printed decimal separator';
+  } else if (printed && (money || key === 'quantity' || key === 'identifier')) {
+    issue = printedIssue(key, printed, value) || issue;
   }
   return { value, printed, issue };
 }
@@ -64,19 +76,27 @@ export function decode(raw: unknown, id: string, purpose: Purpose, pages: number
   const d = raw.document;
   if (d.kind === 'not_a_document') throw Error('This does not look like a supported document.');
   if (d.readable === false) throw Error('Unreadable document. Retake the photo in better light.');
+  if (raw.notes !== undefined && (!record(raw.notes) || raw.notes.itemsOmitted !== 0))
+    throw Error('Incomplete document. Split it into smaller documents and try again.');
   const photo = purpose === 'item_photo';
+  const items = photo ? [{ ...d, page: 1 }] : d.items;
   const page = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= pages;
   if (typeof d.kind !== 'string' || d.readable !== true || !Array.isArray(d.unreadablePages) || !d.unreadablePages.every(page) ||
     !(photo ? d.kind === 'item_photo' : ['receipt','invoice','order_confirmation','packing_slip'].includes(String(d.kind))) ||
-    !Array.isArray(d.items) || !d.items.length || d.items.length > (photo ? 1 : 100)) invalid();
+    !Array.isArray(items) || !items.length || items.length > 100) invalid();
   const draft: Draft = {
     ...fields(headers, d, photo), kind: d.kind as Draft['kind'], unreadable: d.unreadablePages, removed: false,
-    items: d.items.map((item, id) => {
+    items: items.map((item, id) => {
       if (!record(item) || !page(item.page)) invalid();
       const f = fields(columns, item, photo);
-      const refund = !photo && (item.lineKind === 'refund' || /\b(refund|return(ed)?|credit memo)\b/i.test(f.name.value + ' ' + f.name.printed) ||
-        [f.unitPrice,f.lineTotal,f.quantity].some(x => /[-−(]\s*[$£€]?\s*\d|\d[-−)]$/.test(x.printed)));
-      return { ...f, id, category: '', page: Number(item.page), refund };
+      const refund = !photo && (item.lineKind === 'refund' || item.lineKind === 'return' ||
+        ['unitPrice','lineTotal','quantity'].some(k => {
+          const raw = item[k];
+          return record(raw) && [raw.asPrinted, raw.value].some(s =>
+            typeof s === 'string' && /[-−(]\s*[$£€]?\s*\d|\d[-−)]$/.test(s));
+        }));
+      const possibleReturn = !photo && !refund && /\b(refund|return(ed)?|credit memo)\b/i.test(f.name.value + ' ' + f.name.printed);
+      return { ...f, id, category: '', page: Number(item.page), refund, possibleReturn };
     }),
   };
   return { draft, allowance: raw.usage.allowance as Allowance };
@@ -89,8 +109,13 @@ export async function purchaseKey(seller: string, number: string) {
   return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
 }
 export function duplicateItem(data: AppData, name: string, category: string, sku = '') {
-  return data.items.some(i => sku ? i.sku.toLowerCase() === sku.trim().toLowerCase() :
-    !!norm(name) && norm(i.name) === norm(name) && (!category || norm(category) === norm(i.category)));
+  const id = norm(sku), title = norm(name), group = norm(category);
+  if (data.items.some(i => (id && (norm(i.sku) === id || norm(i.sourceIdentifier ?? '') === id)) ||
+    (title && norm(i.name) === title && (!group || group === norm(i.category))))) return true;
+  // Earlier receipt drafts wrote “brand · identifier” to notes on lot items only.
+  if (!id) return false;
+  const older = new Set(data.lots.filter(l => l.sourceDocument).flatMap(l => l.lines.map(line => line.itemId)));
+  return data.items.some(i => older.has(i.id) && !i.sourceIdentifier && norm(i.notes.split(' · ').at(-1) ?? '') === id);
 }
 export function check(d: Draft, data: AppData, hashes: string[], currency: string, key: string, today = todayISO()) {
   const photo = d.kind === 'item_photo';
@@ -108,10 +133,12 @@ export function check(d: Draft, data: AppData, hashes: string[], currency: strin
     const q = quantity(l.quantity.value), unit = amount(l.unitPrice.value), total = amount(l.lineTotal.value);
     if (!q || !l.name.value.trim()) errors.push('Line ' + (i + 1) + ' needs a name and whole quantity.');
     if (l.refund) errors.push('Remove refund lines and check the purchase price before reviewing.');
-    const k = l.identifier.value ? 'sku:' + norm(l.identifier.value) : norm(l.name.value) + '|' + norm(l.category);
+    if (l.possibleReturn) errors.push('Confirm whether line ' + (i+1) + ' is a purchase or remove it.');
+    const keys = [norm(l.name.value) + '|' + norm(l.category)];
+    if (norm(l.identifier.value)) keys.push('sku:' + norm(l.identifier.value));
     const duplicate = duplicateItem(data, l.name.value, l.category, l.identifier.value) ? 'Already in inventory' :
-      seen.has(k) ? 'Repeated line' : '';
-    seen.add(k);
+      keys.some(k => seen.has(k)) ? 'Repeated line' : '';
+    keys.forEach(k => seen.add(k));
     if (duplicate) duplicates.push('Line ' + (i + 1) + ' · ' + duplicate);
     if (!photo) {
       if (total !== null) lines.push(total);

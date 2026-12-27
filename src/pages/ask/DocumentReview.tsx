@@ -60,7 +60,7 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
     const [sha256, ...otherPages] = preview.hashes;
     const sourceDocument = { sha256, kind: draft.kind, addedAt: todayISO(), ...(key && { purchaseKey: key }),
       ...(otherPages.length && { otherPages }) };
-    setForm(photo ? sourceDocument : { input: lotInput(draft, paid), sourceDocument, saved: done });
+    setForm(photo ? sourceDocument : { input: lotInput(draft, paid), identifiers: draft.items.map(l => l.identifier.value.trim()), sourceDocument, saved: done });
   }
   if (form && 'input' in form) return <LotFormDialog open documentLot={form} onClose={() => setForm(undefined)} />;
   if (form) return <ItemFormDialog open itemId={null} onClose={() => setForm(undefined)}
@@ -100,6 +100,11 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
         </div>
         {rows[i] && <p className="text-warn-text">{rows[i]}</p>}
         {l.refund && <p role="alert">Refund or return. Exclude it from purchases.</p>}
+        {l.possibleReturn && <div className="space-y-2 text-warn-text">
+          <p>This name mentions a return. Check the receipt before including it.</p>
+          <Button size="sm" onClick={() => update({ ...draft,
+            items: draft.items.map(row => row.id === l.id ? { ...row, possibleReturn: false } : row) })}>This is a purchase</Button>
+        </div>}
         {field('Item name','name',l.name,i)}
         <div className="grid grid-cols-2 gap-3">
           {field('Quantity','quantity',l.quantity,i)}

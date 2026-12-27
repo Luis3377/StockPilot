@@ -158,6 +158,8 @@ function sanitizeItem(raw: unknown, n: number): Item {
     id: str(raw, 'id', where, true),
     name: str(raw, 'name', where, true),
     ...provenance(raw.sourceDocument),
+    ...(typeof raw.sourceIdentifier === 'string' && /^[^\x00-\x1f\x7f]{1,200}$/.test(raw.sourceIdentifier)
+      ? { sourceIdentifier: raw.sourceIdentifier.trim() } : {}),
     sku: str(raw, 'sku', where),
     category: str(raw, 'category', where),
     quantity: num(raw, 'quantity', where, { integer: true, min: 0 }),

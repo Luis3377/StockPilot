@@ -311,3 +311,31 @@ test.describe('voice with the real gateway and simulated media', () => {
     expect(g.live.created).toHaveLength(1);
   });
 });
+
+test('100 purchases in four signed rounds fit the shipped gateway limits and stay unsaved', async ({ page, gateway: g }) => {
+  const lines = Array.from({ length:100 }, (_, i) => ({ ...line, name:'Box ' + (i+1), quantity:1, total_cost:i+1 }));
+  const outputs: number[] = [];
+  g.respond = (input, res) => {
+    const round = g.sent.length - 1;
+    if (round) {
+      const reply = JSON.parse(String(input.at(-1)?.output ?? '{}'));
+      outputs.push(reply.drafts?.length ?? -1);
+    }
+    if (round >= 4) return stream(res, completed([message('Check all 100 drafts.')]));
+    const items = lines.slice(round * 25, (round+1) * 25);
+    // Budget the synthetic provider at the full per-response ceiling, including reasoning.
+    stream(res, completed([functionCall('propose_purchase', { items }, 'batch' + round)], usage(12000, 1500)));
+  };
+  await enter(page);
+  await send(page, 'Draft each purchase separately.\n' + lines.map(l => l.name + ' x1 $' + l.total_cost).join('\n'));
+  await expect(btn(page,'Review all 100 new items')).toBeVisible();
+  expect(outputs).toEqual([25,25,25,25]);
+  expect(g.sent).toHaveLength(5);
+  for (const req of g.sent) expect(req.body).toMatchObject({ max_output_tokens:1500, store:false });
+  await btn(page,'Review all 100 new items').click();
+  const rows = page.getByTestId('bulk-line');
+  await expect(rows).toHaveCount(100);
+  await expect(rows.last().getByLabel('Item name')).toHaveValue('Box 100');
+  await btn(page,'Cancel').click();
+  await expect(page.getByTestId('assistant-card')).toHaveCount(100);
+});

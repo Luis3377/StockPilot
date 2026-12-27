@@ -23,6 +23,8 @@ export interface SourceDocument {
 }
 
 export interface Item {
+  /** Supplier barcode or product code. Unlike our SKU it can repeat. */
+  sourceIdentifier?: string;
   sourceDocument?: SourceDocument;
   id: string;
   name: string;

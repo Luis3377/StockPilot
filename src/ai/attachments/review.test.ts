@@ -99,3 +99,49 @@ it('enforces hard client ceilings even if status advertises larger values', () =
   expect(bounds({ maxPages:100, maxPhotos:30, maxSide:8000, maxImageBytes:1e8, maxTotalBytes:1e9,
     mediaTypes:['image/jpeg'], documentsPerDay:30 })).toEqual({ pages:20, photos:4, side:2048, image:2097152, total:12582912 });
 });
+
+it('checks a barcode and the name independently, including repeat lines and restored purchases', () => {
+  const { data } = withItem({ name: 'Pyrex bowl', sku: 'SP-0001' });
+  const draft = read(sample());
+  const first = draft.items[0], second = draft.items[1];
+  first.name.value = 'Pyrex bowl';
+  first.identifier.value = '012345678905';
+  second.name.value = first.name.value;
+  second.identifier.value = '999999';
+  const rows = (stock = data) => check(draft, stock, [], 'USD', '').rows;
+  expect(rows()[0]).toBe('Already in inventory');
+  expect(rows(emptyData())[1]).toBe('Repeated line');
+  data.items[0].sourceIdentifier = first.identifier.value;
+  first.name.value = 'Mixing dish';
+  const saved = parseBackup(JSON.stringify(createBackup('demo', defaultSettings(), data, []))).data;
+  expect(rows(saved)[0]).toBe('Already in inventory');
+  const old = createLot(emptyData(), lotInput(read(sample()),8), clock()).data;
+  old.lots[0].sourceDocument = { kind:'invoice', addedAt:'2024-02-01', sha256:'c'.repeat(64) };
+  old.items[0].notes = 'Example · 012345678905';
+  expect(rows(old)[0]).toBe('Already in inventory');
+  second.identifier.value = first.identifier.value;
+  expect(rows(emptyData())[1]).toBe('Repeated line');
+});
+
+it('accepts currency grouping, harmless zeroes and a quantity with its unit price', () => {
+  const doc = sample();
+  doc.total = field('1234.56','high','$1,234.56');
+  doc.tax = field('10.00','high','$10');
+  doc.shipping = field('1234.56','high','1.234,56 €');
+  doc.items[0].quantity = field('2','high','2 @ 12.99');
+  doc.items[0].unitPrice = field('12.99','high','2 @ 12.99');
+  const d = read(doc);
+  for (const f of [d.total,d.tax,d.shipping,d.items[0].quantity,d.items[0].unitPrice]) expect(f.issue).toBe('');
+  doc.items[0].quantity.value = '3';
+  expect(read(doc).items[0].quantity.issue).toContain('digits');
+});
+
+it('rejects omitted lines and only lets the reviewer override a name-based return hint', () => {
+  expect(() => decode({ requestId:'r', document:sample(), notes:{itemsOmitted:1},
+    usage:{allowance:mockStatus.allowance} }, 'r','purchase_document',2)).toThrow(/Incomplete/);
+  const doc = sample();
+  doc.items[0].name = field('Return address labels');
+  expect(read(doc).items[0]).toMatchObject({ possibleReturn:true, refund:false });
+  doc.items[0].lineTotal = field(null, 'low', '($6.00)');
+  expect(read(doc).items[0]).toMatchObject({ possibleReturn:false, refund:true });
+});
