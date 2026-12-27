@@ -6,7 +6,9 @@
 //   create "<label>" [--days 30] [--daily 20]   Create a code (shown once — send it to the tester)
 //   list                                        List codes (labels, limits, expiry, today's scans)
 //   revoke <code-id>                            Turn a code off immediately
-//   usage                                       Today's scans and this month's spend
+//   usage                                       Today's scans, this month's spend (per code and purpose), warnings
+//   pause "<reason>"                            Emergency stop: every AI request is refused until resume
+//   resume                                      Turn AI back on after a pause
 
 const [command, ...args] = process.argv.slice(2);
 const base = process.env.SCANNER_URL?.replace(/\/+$/, '');
@@ -14,7 +16,7 @@ const token = process.env.SCANNER_ADMIN_TOKEN;
 
 function usage(message) {
   if (message) console.error(`Error: ${message}\n`);
-  console.error('Usage: SCANNER_URL=… SCANNER_ADMIN_TOKEN=… node scripts/admin.mjs create "<label>" [--days 30] [--daily 20] | list | revoke <id> | usage');
+  console.error('Usage: SCANNER_URL=… SCANNER_ADMIN_TOKEN=… node scripts/admin.mjs create "<label>" [--days 30] [--daily 20] | list | revoke <id> | usage | pause "<reason>" | resume');
   process.exit(1);
 }
 if (!base || !token) usage('Set SCANNER_URL and SCANNER_ADMIN_TOKEN.');
@@ -68,12 +70,36 @@ if (command === 'create') {
   }
   console.log(`Today (${u.day} UTC): ${u.scansToday}/${u.dailyGlobalLimit} scans`);
   console.log(`This month (${u.month}): ${usd(u.spentMicros)} spent, ${usd(u.reservedMicros)} in flight, budget ${usd(u.monthlyBudgetMicros, 2)}`);
+  if (typeof u.percentUsed === 'number') {
+    console.log(`Used or in flight: ${u.percentUsed}% of the budget · at this pace about ${usd(u.projectedMonthMicros, 2)} by month end`);
+  }
+  if (u.monthlyPerCodeMicros != null) console.log(`Cap per code: ${usd(u.monthlyPerCodeMicros, 2)} a month`);
+  if (u.perCode?.length) {
+    console.log('By code this month:');
+    for (const c of u.perCode) console.log(`  ${usd(c.spentMicros).padStart(9)} spent  ${usd(c.reservedMicros).padStart(9)} in flight  ${c.label}`);
+  }
+  if (u.byMode?.length) {
+    console.log('By purpose this month:');
+    for (const m of u.byMode) console.log(`  ${m.mode.padEnd(10)} ${String(m.requests).padStart(5)} requests  ${usd(m.spentMicros)}`);
+  }
+  if (u.days?.length) {
+    console.log('Last days (UTC):');
+    for (const d of u.days.slice(-7)) console.log(`  ${d.day}  ${String(d.requests).padStart(5)} requests  ${usd(d.spentMicros)}`);
+  }
   if (u.overruns?.count) {
     console.log(
       `WARNING: ${u.overruns.count} scan(s) this month cost more than reserved (${usd(u.overruns.excessMicros)} over in total, most expensive ${usd(u.overruns.maxScanMicros)}). ` +
         'Reservations have been raised automatically. Check the prices in worker/src/config.ts and the Claude Console cost page.',
     );
   }
+  for (const w of u.warnings ?? []) if (!/cost more than was reserved/.test(w)) console.log(`WARNING: ${w}`);
+} else if (command === 'pause') {
+  const reason = args.join(' ').trim();
+  const s = await call('/admin/pause', { method: 'POST', body: JSON.stringify({ reason }) });
+  console.log(`AI is PAUSED${s.reason ? ` (${s.reason})` : ''}. Every scan and AI answer is refused until: node scripts/admin.mjs resume`);
+} else if (command === 'resume') {
+  await call('/admin/resume', { method: 'POST', body: '{}' });
+  console.log('AI is back on (the budget, limits and SCANNER_ENABLED still apply).');
 } else {
   usage(command ? `Unknown command "${command}".` : undefined);
 }

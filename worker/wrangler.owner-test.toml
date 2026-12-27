@@ -1,0 +1,50 @@
+# StockPilot owner-only AI test: a SEPARATE Cloudflare Worker from the live scanner
+# ("stockpilot-scanner", wrangler.toml), with its own name, address, usage ledger and secrets.
+# Deploying this config can never change the live scanner Worker.
+#
+# It ships with AI switched OFF (SCANNER_ENABLED = "false") and has no API key until the owner
+# adds one as a secret. Setup, activation and the emergency stop: ../docs/AI_OWNER_TEST.md.
+# Nothing here is secret: the API key, code pepper and admin token are Worker secrets
+# (`npx wrangler secret put … -c wrangler.owner-test.toml`).
+
+name = "stockpilot-ai-owner-test"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+workers_dev = true
+# No per-version preview addresses: only the one address, which serves the owner build.
+preview_urls = false
+
+# Serves the owner-only AI build of the app (npm run build:ai-owner) from the same address as the API.
+[assets]
+directory = "../dist-ai-owner"
+binding = "ASSETS"
+run_worker_first = ["/v1/*", "/admin/*", "/health"]
+
+[[durable_objects.bindings]]
+name = "LEDGER"
+class_name = "UsageLedger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UsageLedger"]
+
+[vars]
+# OFF until the owner decides otherwise. "true" turns AI on (with a key set); "false" stops it.
+SCANNER_ENABLED = "false"
+# The current Sonnet, same price as Sonnet 5.5. Also: claude-haiku-5-5 (about 20× cheaper per
+# scan), claude-opus-5-6, or the 5.5 versions. Pick after the comparison (docs/AI_SCANNER.md §6).
+SCAN_MODEL = "claude-sonnet-5-6"
+SCAN_EFFORT = "low"
+# Only the owner build on this Worker's own address may call it.
+ALLOWED_ORIGINS = ""
+# Hard monthly ceiling for all AI (scans and AI answers), enforced before every request.
+MONTHLY_BUDGET_USD = "10"
+# Most one invite code can spend in a month, so one device or person can't use it all.
+MONTHLY_BUDGET_PER_CODE_USD = "5"
+DAILY_SCANS_PER_CODE = "25"
+DAILY_SCANS_GLOBAL = "60"
+SCANS_PER_MINUTE_PER_CODE = "4"
+SCANS_PER_MINUTE_GLOBAL = "8"
+
+[observability]
+enabled = true
