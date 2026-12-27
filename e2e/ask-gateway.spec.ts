@@ -1,96 +1,10 @@
 import { emit, simulateMedia } from './voiceMedia';
-import { test as base, expect, type Page } from '@playwright/test';
-import { createServer, type ServerResponse } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { extname } from 'node:path';
-import { handleGateway } from '../worker/src/gateway/handler';
-import { accessJwt, completed, ENV, NOW, functionCall, harness, message, reasoning,
-  sse, usage, type Harness } from '../worker/test/gatewayHelpers';
+import { expect, type Page } from '@playwright/test';
+import type { ServerResponse } from 'node:http';
+import { completed, ENV, NOW, functionCall, message, reasoning, sse, usage } from '../worker/test/gatewayHelpers';
+import { PURCHASE_LINES_PER_CALL } from '../worker/src/gateway/openai';
+import { test } from './localGateway';
 import { nav, onboard } from './helpers';
-
-// One origin per test. Only the Access issuer, SQLite storage and upstream are fixtures.
-// The browser uses its real fetch, including cancellation and incremental SSE delivery.
-type Upstream = (input: Record<string, unknown>[], response: ServerResponse) => void;
-const test = base.extend<{ voiceEnabled: boolean; gateway: Harness & { respond: Upstream; requests: string[]; origin: string } }>({
-  voiceEnabled: false,
-  gateway: async ({ voiceEnabled }, use) => {
-    const h = harness({ ...ENV, APP_ORIGIN: '',
-      ...(voiceEnabled && { AI_VOICE_DAY_MINUTES: '10', AI_VOICE_MONTH_MINUTES: '60' }) });
-    const jwt = await accessJwt('tester@example.com');
-    const requests: string[] = [];
-    const fixture = Object.assign(h, { requests, origin: '', respond: (() => { throw Error('Unexpected upstream'); }) as Upstream });
-    const errors: unknown[] = [];
-    const server = createServer((req, res) => {
-      const controller = new AbortController();
-      res.on('close', () => { if (!res.writableEnded) controller.abort(); });
-      async function serve() {
-        const path = new URL(req.url!, origin).pathname;
-        if (path === '/v1/responses') {
-          const parts = [];
-          for await (const chunk of req) parts.push(chunk);
-          const body = JSON.parse(Buffer.concat(parts).toString());
-          h.sent.push({ body });
-          fixture.respond(body.input, res);
-          return;
-        }
-        if (!path.startsWith('/api/ai/')) {
-          const file = path === '/' ? '/index.html' : path;
-          const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
-          const data = await readFile('dist-ask-test' + file).catch(() => null);
-          res.writeHead(data ? 200 : 404, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
-          res.end(data);
-          return;
-        }
-        requests.push(req.method + ' ' + path);
-        const headers = new Headers();
-        for (const key of ['origin', 'content-type', 'sec-fetch-site', 'x-stockpilot-consent', 'x-stockpilot-build']) {
-          const value = req.headers[key];
-          if (typeof value === 'string') headers.set(key, value);
-        }
-        headers.set('Cf-Access-Jwt-Assertion', jwt);
-        const parts = [];
-        for await (const chunk of req) parts.push(chunk);
-        const response = await handleGateway(new Request(origin + path, { headers, method: req.method,
-          body: parts.length ? Buffer.concat(parts).toString() : undefined, signal: controller.signal }), h.deps);
-        res.writeHead(response.status, Object.fromEntries(response.headers));
-        const reader = response.body?.getReader();
-        if (reader) {
-          while (true) {
-            const chunk = await reader.read();
-            if (chunk.done) break;
-            if (!res.destroyed) res.write(chunk.value);
-          }
-        }
-        res.end();
-      }
-      serve().catch(error => { errors.push(error); res.destroy(); });
-    });
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const addr = server.address();
-    if (!addr || typeof addr === 'string') throw Error('Missing loopback listener');
-    const origin = 'http://127.0.0.1:' + addr.port;
-    h.deps.provider = (body, signal) => fetch(origin + '/v1/responses', { method: 'POST', body, signal, redirect: 'error' });
-    fixture.origin = origin;
-    try { await use(fixture); } finally {
-      server.close();
-      server.closeAllConnections();
-      await h.settle();
-      expect(errors).toEqual([]);
-    }
-  },
-  baseURL: async ({ gateway }, use) => { await use(gateway.origin); },
-  page: async ({ page, baseURL }, use) => {
-    const outside: string[] = [];
-    await page.route('**/*', route => {
-      const url = new URL(route.request().url());
-      if (url.origin === baseURL) return route.continue();
-      outside.push(url.origin);
-      return route.abort();
-    });
-    await use(page);
-    expect(outside).toEqual([]);
-  },
-});
 
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true });
 const field = (p: Page) => p.getByLabel('Message StockPilot');
@@ -205,16 +119,16 @@ for (const reason of ['daily_allowance_used', 'monthly_allowance_used', 'paused'
   });
 }
 
-test('a cut-off reply after a tool round publishes no partial text or cards', async ({ page, gateway: g }) => {
+test('a cut-off reply preserves only the completed drafts and asks for shorter lists', async ({ page, gateway: g }) => {
   g.respond = (_, res) => stream(res, g.sent.length === 1 ? completed([purchase]) : [
     { type: 'response.output_text.delta', delta: 'Truncated' },
     { type: 'response.incomplete', response: { output: [], usage: usage(), incomplete_details: { reason: 'max_output_tokens' } } },
   ]);
   await enter(page);
   await send(page, 'Add two');
-  await expect(btn(page, 'Retry AI')).toBeVisible();
+  await expect(page.getByRole('log')).toContainText('Send it in parts of 20 lines.');
   await expect(page.getByText('Truncated')).toHaveCount(0);
-  await expect(page.getByTestId('assistant-card')).toHaveCount(0);
+  await expect(page.getByTestId('assistant-card')).toHaveCount(2);
   expect(g.logs.at(-1)?.outcome).toContain('incomplete');
 });
 
@@ -283,6 +197,24 @@ test.describe('voice with the real gateway and simulated media', () => {
     expect(g.sent).toHaveLength(0);
   });
 
+  test('another tab ended the call, so not_found refreshes the allowance and leaves voice available', async ({ page, gateway: g }) => {
+    await start(page);
+    g.setNow(NOW + 5000);
+    const other = await g.request('POST', 'voice/close', { consent:ENV.CONSENT_VERSION, body:{} });
+    expect(other.status).toBe(200);
+    const close = page.waitForResponse(r => r.url().endsWith('/voice/close'));
+    await page.evaluate(() => {
+      const channel = new BroadcastChannel('stockpilot.voice');
+      channel.postMessage('closed');
+      channel.close();
+    });
+    expect(await (await close).json()).toMatchObject({error:{code:'not_found'}});
+    await btn(page, 'Talk to StockPilot').click();
+    await expect(page.getByRole('dialog')).toContainText('9:55 left');
+    expect(await page.evaluate(() => window.sim.track.stopped)).toBe(true);
+    expect(g.live.closed).toEqual(['sess_1']);
+  });
+
   test('an uncertain start consumes one block and stops the mic without an automatic retry', async ({ page, gateway: g }) => {
     g.live.answer = () => { throw Error('simulated connection loss'); };
     await simulateMedia(page);
@@ -310,4 +242,32 @@ test.describe('voice with the real gateway and simulated media', () => {
     await expect(page.getByRole('log')).toContainText('Text still available');
     expect(g.live.created).toHaveLength(1);
   });
+});
+
+test('100 purchases in five signed rounds fit the shipped gateway limits and stay unsaved', async ({ page, gateway: g }) => {
+  const lines = Array.from({ length:100 }, (_, i) => ({ ...line, name:'Box ' + (i+1), quantity:1, total_cost:i+1 }));
+  const outputs: number[] = [];
+  g.respond = (input, res) => {
+    const round = g.sent.length - 1;
+    if (round) {
+      const reply = JSON.parse(String(input.at(-1)?.output ?? '{}'));
+      outputs.push(reply.drafts?.length ?? -1);
+    }
+    if (round >= 5) return stream(res, completed([message('Check all 100 drafts.')]));
+    const items = lines.slice(round * PURCHASE_LINES_PER_CALL, (round+1) * PURCHASE_LINES_PER_CALL);
+    // Budget the synthetic provider at the full per-response ceiling, including reasoning.
+    stream(res, completed([functionCall('propose_purchase', { items }, 'batch' + round)], usage(12000, 1500)));
+  };
+  await enter(page);
+  await send(page, 'Draft each purchase separately.\n' + lines.map(l => l.name + ' x1 $' + l.total_cost).join('\n'));
+  await expect(btn(page,'Review all 100 new items')).toBeVisible();
+  expect(outputs).toEqual([20,20,20,20,20]);
+  expect(g.sent).toHaveLength(6);
+  for (const req of g.sent) expect(req.body).toMatchObject({ max_output_tokens:1500, store:false });
+  await btn(page,'Review all 100 new items').click();
+  const rows = page.getByTestId('bulk-line');
+  await expect(rows).toHaveCount(100);
+  await expect(rows.last().getByLabel('Item name')).toHaveValue('Box 100');
+  await btn(page,'Cancel').click();
+  await expect(page.getByTestId('assistant-card')).toHaveCount(100);
 });

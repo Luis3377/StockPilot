@@ -3,7 +3,26 @@ import type { AppData, DatasetId, PhotoRecord, Settings } from '../domain/types'
 import { sanitizeAppData, sanitizeSettings } from './sanitize';
 
 export const BACKUP_FORMAT = 'stockpilot-backup';
-export const BACKUP_VERSION = 1;
+/** The newest backup version this build reads. */
+export const BACKUP_VERSION = 2;
+
+/**
+ * The version a backup of `data` is written as. Version 1 is what every StockPilot reads, so it's
+ * used unless the data holds something an older build would misread: a lot split by price paid
+ * (an older build would load it as split by resale estimates, and change its meaning without a
+ * word), or a line's price paid or hand-set cost (which it would drop). Those backups are version
+ * 2, and every older build refuses them with "made by a newer version" instead of restoring them
+ * wrongly. Builds since the backup format began all check this number.
+ */
+export function backupVersionFor(data: AppData): 1 | 2 {
+  const pricePaid = data.lots.some(
+    (lot) =>
+      lot.method === 'price_paid' ||
+      lot.lines.some((l) => l.pricePaid != null || l.adjustedFrom != null) ||
+      lot.history.some((h) => h.previousMethod === 'price_paid' || h.newMethod === 'price_paid' || h.lines.some((c) => c.previousPricePaid != null || c.newPricePaid != null)),
+  );
+  return pricePaid ? 2 : 1;
+}
 
 export interface BackupPhoto {
   id: string;
@@ -26,7 +45,7 @@ export function createBackup(dataset: DatasetId, settings: Settings, data: AppDa
   const referenced = new Set(data.items.flatMap((i) => i.photoIds));
   return {
     format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
+    version: backupVersionFor(data),
     app: 'StockPilot',
     exportedAt: new Date().toISOString(),
     dataset,

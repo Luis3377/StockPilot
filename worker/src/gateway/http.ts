@@ -24,6 +24,10 @@ export const MESSAGES: Record<string, string> = {
   too_early: 'It’s too early to add more time to this call.',
   call_too_long: 'This call has reached its time limit.',
   voice_off: 'Voice is unavailable for now. Chat still works.',
+  unsupported_media: 'StockPilot can read JPEG, PNG and WebP images only.',
+  too_large: 'This file is too large to read.',
+  too_many_pages: 'That’s more pages than StockPilot reads at once.',
+  document_allowance_used: 'You’ve read today’s documents. It resets tomorrow.',
 };
 
 const STATUS: Record<string, number> = {
@@ -32,6 +36,7 @@ const STATUS: Record<string, number> = {
   monthly_allowance_used: 429, voice_allowance_used: 429, paused: 503, budget_exhausted: 503, not_configured: 503,
   ai_error: 502, provider_spend_cap: 502, ai_timeout: 504, not_found: 404,
   voice_busy: 409, too_early: 409, call_too_long: 409, voice_off: 503,
+  unsupported_media: 415, too_large: 413, too_many_pages: 422, document_allowance_used: 429,
 };
 
 export const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
@@ -46,7 +51,8 @@ export function failure(code: string, extra: { retryAfterSeconds?: number; detai
   return response;
 }
 
-export async function readBody(request: Request, maxBytes: number): Promise<string | null> {
+/** A request's (or a provider response's) body as text, or null when it is larger than maxBytes. */
+export async function readBody(request: Pick<Request, 'headers' | 'body'>, maxBytes: number): Promise<string | null> {
   const declared = Number(request.headers.get('Content-Length') ?? '0');
   if (declared > maxBytes) return null;
   const reader = request.body?.getReader();

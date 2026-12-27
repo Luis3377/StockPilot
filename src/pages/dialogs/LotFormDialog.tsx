@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ChevronDown, Info, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { createLot, lotInputErrors, METHOD_LABELS, previewLot, type Allocation, type LotInput } from '../../domain/lots';
+import { receiptPlan, type CostEdits, type ReceiptDetails } from '../../ai/attachments/costs';
+import { Balance, ReceiptCosts } from '../ask/ReceiptCosts';
 import { recordBidPurchase } from '../../domain/bids';
 import { assignSource, guessSourceType, linkToSession, resolveSource } from '../../domain/sourcing';
 import type { SourceType } from '../../domain/types';
@@ -15,7 +17,7 @@ import { formatPercent, fromCents, toCents } from '../../domain/money';
 import { plural } from '../../domain/format';
 import { newId } from '../../domain/ids';
 import type { LotAllocationMethod } from '../../domain/types';
-import { isDomainError } from '../../domain/errors';
+import { DomainError, isDomainError } from '../../domain/errors';
 import { store, useAppState } from '../../data/store';
 import { useMoney } from '../../lib/hooks';
 import { CONDITION_SUGGESTIONS } from '../../lib/modes';
@@ -33,6 +35,7 @@ import { ScanPanel } from './ScanPanel';
 import { EXTRA_COST_SUGGESTIONS, moneyInputText, readMoney, readWhole, Row, SplitCheck, UnitCost } from '../lots/LotParts';
 
 interface LineDraft {
+  identifier?: string;
   key: string;
   name: string;
   quantity: string;
@@ -85,7 +88,8 @@ export interface BidLotPrefill {
   lineBidItemIds: (string | null)[];
 }
 
-function draftFromPrefill(p: BidLotPrefill): Draft {
+export type DocumentLot = { receipt: ReceiptDetails; identifiers: string[]; saved: () => void; input: LotInput; sourceDocument: import('../../domain/types').SourceDocument };
+function draftFromPrefill(p: Pick<BidLotPrefill, 'input' | 'lineBidItemIds'>): Draft {
   const { input } = p;
   return {
     name: input.name,
@@ -165,13 +169,15 @@ function toInput(d: Draft): { input: LotInput; typing: Record<string, string> } 
   };
 }
 
-export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean; onClose: () => void; fromBid?: BidLotPrefill | null }) {
+export function LotFormDialog({ open, onClose, fromBid = null, documentLot: prefill }: { documentLot?: DocumentLot; open: boolean; onClose: () => void; fromBid?: BidLotPrefill | null }) {
   const data = useAppState((s) => s.data);
   const { money, currency } = useMoney();
   const toast = useToast();
+  const documentLot = import.meta.env.MODE === 'askai' ? prefill : undefined;
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [step, setStep] = useState(0);
+  const [edits, setEdits] = useState<CostEdits>({ values: {} });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const createdPhotos = useRef<string[]>([]);
   const saved = useRef(false);
@@ -182,16 +188,24 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
   // Start fresh whenever the dialog opens or closes, so reopening never shows the last lot.
   // (Unsaved scan photos were already discarded by close().)
   useEffect(() => {
-    setDraft(fromBid ? draftFromPrefill(fromBid) : emptyDraft());
+    if (documentLot) {
+      setEdits({ values: {} });
+      const start = draftFromPrefill({ input: documentLot.input, lineBidItemIds: [] });
+      start.lines.forEach((l, i) => { l.identifier = documentLot.identifiers[i]; });
+      setDraft(start);
+    } else setDraft(fromBid ? draftFromPrefill(fromBid) : emptyDraft());
     setStep(0);
     setErrors({});
     createdPhotos.current = [];
     saved.current = false;
-  }, [open, fromBid]);
+  }, [open, fromBid, documentLot]);
 
   const categories = useMemo(() => knownCategories(data), [data]);
 
-  const { input, typing } = toInput(draft);
+  const { input: base, typing } = toInput(draft);
+  let plan: ReturnType<typeof receiptPlan> | null = null;
+  let input = base;
+  if (documentLot && !input.purchaseDate) typing.purchaseDate = 'Enter the purchase date.';
   const totalCents = toCents(input.purchasePrice ?? 0) + input.extraCosts.reduce((c, x) => c + toCents(x.amount ?? 0), 0);
   // The review step re-splits live as estimates change, and shows why when it can't.
   let preview: Allocation | null = null;
@@ -199,12 +213,18 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
   if (step === 2) {
     try {
       if (Object.keys(typing).length) live = typing;
-      else preview = previewLot(input, todayISO());
+      else if (import.meta.env.MODE === 'askai' && documentLot) {
+        plan = receiptPlan(documentLot.receipt, base, draft.lines.map(l => l.key), edits, todayISO());
+        input = plan.input;
+        preview = plan.preview;
+      } else preview = previewLot(input, todayISO());
     } catch (e) {
       if (!isDomainError(e)) throw e;
       live = Object.keys(e.fields).length ? e.fields : { form: e.message };
     }
   }
+  const receiptMismatch = plan && (plan.problem || plan.left !== 0 ||
+    plan.rows.some((r,i) => r.final !== toCents(preview?.lines[i]?.allocatedCost ?? -1)));
   const reviewError = (key: string) => errors[key] ?? live[key];
   const splitProblem = errors.method ?? live.method ?? (Object.keys(live).some((k) => k.startsWith('line.')) ? 'Some items need an estimated resale value before the cost can be split by value.' : null);
 
@@ -308,6 +328,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
   };
 
   const save = () => {
+    if (receiptMismatch || !preview || saved.current) return;
     const found = errorsFor(2);
     if (Object.keys(found).length) {
       setErrors(found);
@@ -322,12 +343,27 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
         const src = resolveSource(made.data, draft.source, draft.sourceType);
         let next = src.sourceId ? assignSource(src.data, 'lot', made.lot.id, src.sourceId, undefined, { newRecord: true }) : src.data;
         next = linkToSession(next, 'lot', made.lot.id, draft.sessionId || null);
+        if (documentLot) {
+          // Reject inside commit, before any write, even if a later engine change
+          // causes createLot to disagree with the last on-screen preview.
+          if (!plan || made.lot.method !== plan.method || made.lot.lines.length !== plan.rows.length ||
+              made.lot.lines.some((l,i) => l.quantity !== plan.rows[i].quantity ||
+                (l.pricePaid ?? null) !== plan.rows[i].paid || toCents(l.allocatedCost) !== plan.rows[i].final ||
+                preview.lines[i].unitCost !== made.items[i].unitCost)) {
+            throw new DomainError('The costs changed. Review the receipt again before saving.');
+          }
+          const ids = new Map(made.lot.lines.map((line, i) => [line.itemId, draft.lines[i].identifier]));
+          next = { ...next,
+            items: next.items.map(item => ids.get(item.id) ? { ...item, sourceIdentifier: ids.get(item.id) } : item),
+            lots: next.lots.map(l => l.id === made.lot.id ? { ...l, sourceDocument: documentLot.sourceDocument } : l) };
+        }
         return { ...made, data: next };
       });
       saved.current = true;
       toast.success(`Saved “${r.lot.name}” and added ${plural(r.items.length, 'item')} to inventory.${fromBid ? ' The plan’s original estimate is kept for comparison.' : ''}`);
-      onClose();
-      navigate(`/inventory/lots/${r.lot.id}`);
+      if (documentLot) documentLot.saved();
+      else onClose();
+      if (!documentLot) navigate(`/inventory/lots/${r.lot.id}`);
     } catch (e) {
       if (!isDomainError(e)) throw e;
       setErrors(Object.keys(e.fields).length ? e.fields : { form: e.message });
@@ -339,7 +375,9 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
     <div className="flex w-full flex-wrap items-center justify-between gap-2">
       {step === 2 && (
         <p className="w-full text-sm text-ink" data-testid="lot-method-summary">
-          Cost split: <strong>{METHOD_LABELS[draft.method]}</strong>
+          {import.meta.env.MODE === 'askai' && plan ?
+            <><strong>{plan.method === 'price_paid' ? 'By price paid' : 'Equal split'}</strong> · <Balance plan={plan} /></> :
+            <>Cost split: <strong>{METHOD_LABELS[draft.method]}</strong></>}
           {draft.method === 'equal' && hasEstimates ? ' · You entered resale estimates: splitting by estimated resale value is usually more accurate.' : ''}
         </p>
       )}
@@ -355,7 +393,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
           Next: {STEPS[step + 1]} <ArrowRight className="size-4" />
         </Button>
       ) : (
-        <Button variant="primary" onClick={save} disabled={!preview} data-testid="lot-save">
+        <Button variant="primary" onClick={save} disabled={!preview || !!receiptMismatch} data-testid="lot-save">
           Save lot & add {plural(draft.lines.length, 'item')}
         </Button>
       )}
@@ -366,8 +404,8 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
     <Dialog
       open={open}
       onClose={close}
-      title={fromBid ? 'Record the purchase' : 'Add bulk lot'}
-      description={fromBid ? 'Add the lot you bought to your inventory, with its cost split across the items.' : 'Bought several items for one price? Split what you paid across them.'}
+      title={documentLot ? (step === 2 ? 'Review receipt costs' : 'Review purchase') : fromBid ? 'Record the purchase' : 'Add bulk lot'}
+      description={documentLot ? undefined : fromBid ? 'Add the lot you bought to your inventory, with its cost split across the items.' : 'Bought several items for one price? Split what you paid across them.'}
       size="lg"
       footer={footer}
       dismissOnBackdrop={false}
@@ -404,6 +442,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
       {step === 0 && (
         <div className="space-y-4" data-testid="lot-step-purchase">
           <TextField label="Lot name" required value={draft.name} onChange={(v) => set('name', v)} error={errors.name} placeholder="e.g. Estate sale box" maxLength={120} data-autofocus />
+          {documentLot ? <p>Check the amounts below. To correct tax, shipping or the purchase price, return to the receipt.</p> : <>
           <MoneyField
             label="Total purchase price"
             required
@@ -448,7 +487,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
                 Add a cost
               </Button>
             )}
-          </fieldset>
+          </fieldset></>}
           <div className="rounded-2xl bg-surface-2 p-3" data-testid="lot-total">
             <Row label="Purchase price" value={money(input.purchasePrice ?? 0)} />
             {input.extraCosts.map((c, i) => (
@@ -471,10 +510,11 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
 
       {step === 1 && (
         <div className="space-y-3" data-testid="lot-step-items">
+          {documentLot ? <p>Check the item details. Go back to the receipt to change quantities or remove a line.</p> :
           <p className="text-sm text-ink-2">
             Add each kind of item in the lot. For each one, enter how many and what you think <strong className="text-ink">one</strong> would sell for. Estimates decide each item’s share of
             the {money(fromCents(totalCents))}; you can change them on the next step.
-          </p>
+          </p>}
           {errors.lines && (
             <p className="text-sm text-bad-text" role="alert">
               {errors.lines}
@@ -494,7 +534,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
                       {line.scanOpen ? 'Hide scanner' : 'Scan with AI'}
                     </Button>
                   )}
-                  {draft.lines.length > 1 && (
+                  {!documentLot && draft.lines.length > 1 && (
                     <IconButton label={`Remove item ${i + 1}`} size="sm" onClick={() => removeLine(i)}>
                       <Trash2 className="size-4" />
                     </IconButton>
@@ -528,9 +568,10 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
                   error={errors[`line.${i}.name`]}
                   maxLength={200}
                 />
-                <QuantityField label="Quantity" min={1} value={line.quantity} onChange={(v) => setLine(i, { quantity: v }, 'quantity')} error={errors[`line.${i}.quantity`]} />
+                {documentLot ? <Row label="Quantity" value={line.quantity} /> :
+                  <QuantityField label="Quantity" min={1} value={line.quantity} onChange={(v) => setLine(i, { quantity: v }, 'quantity')} error={errors[`line.${i}.quantity`]} />}
               </div>
-              <MoneyField
+              {!documentLot && <MoneyField
                 className="mt-3"
                 label="Est. resale value, per item"
                 currency={currency}
@@ -538,7 +579,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
                 onChange={(v) => setLine(i, { estimate: v }, 'estimate')}
                 error={errors[`line.${i}.estimate`]}
                 hint="Your own estimate of what one sells for. Leave empty to split the cost equally."
-              />
+              />}
               <button type="button" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-accent-text" onClick={() => setLine(i, { showMore: !line.showMore })} aria-expanded={line.showMore}>
                 {line.showMore ? 'Fewer details' : 'Category, condition, notes'}
                 <ChevronDown className={cn('size-3.5 transition-transform', line.showMore && 'rotate-180')} />
@@ -552,7 +593,7 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
               )}
             </fieldset>
           ))}
-          {draft.lines.length < 200 && (
+          {!documentLot && draft.lines.length < 200 && (
             <Button icon={<Plus className="size-4" />} onClick={() => setDraft((d) => ({ ...d, lines: [...d.lines, newLine()] }))} data-testid="lot-add-line">
               Add another item
             </Button>
@@ -560,7 +601,12 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
         </div>
       )}
 
-      {step === 2 && (
+      {documentLot && step === 2 && !plan && <p role="alert">{Object.values(live)[0] ?? 'Check the receipt details before saving.'}</p>}
+      {import.meta.env.MODE === 'askai' && plan && <>
+        <ReceiptCosts plan={plan} edits={edits} change={setEdits} />
+        {!plan.problem && receiptMismatch && <p role="alert">Check all line costs before saving.</p>}
+      </>}
+      {step === 2 && !documentLot && (
         <div className="space-y-4" data-testid="lot-step-review">
           <MethodChoice value={draft.method} onChange={(m) => set('method', m)} />
           {draft.method === 'relative_value' ? (
@@ -647,15 +693,18 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
   );
 }
 
-function MethodChoice({ value, onChange }: { value: LotAllocationMethod; onChange: (m: LotAllocationMethod) => void }) {
-  const values = ['relative_value', 'equal'] as const;
+const SPLIT_CHOICES: readonly LotAllocationMethod[] = ['relative_value', 'equal'];
+
+/** `values`: the splits offered (by price paid only where every line has a price). */
+function MethodChoice({ value, onChange, values = SPLIT_CHOICES }: { value: LotAllocationMethod; onChange: (m: LotAllocationMethod) => void; values?: readonly LotAllocationMethod[] }) {
   const radio = useRadioGroup(values, value, onChange);
   const hints: Record<LotAllocationMethod, string> = {
     relative_value: 'Recommended. Uses your resale estimates.',
     equal: 'For when items are similar, or you can’t estimate them.',
+    price_paid: 'Follows what each line cost on the receipt. Tax and shipping are shared the same way.',
   };
   return (
-    <div role="radiogroup" aria-label="How to split the cost" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div role="radiogroup" aria-label="How to split the cost" className={cn('grid grid-cols-1 gap-2', values.length > 2 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
       {values.map((m) => (
         <button
           key={m}

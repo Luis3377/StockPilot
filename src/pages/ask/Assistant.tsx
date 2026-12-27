@@ -8,6 +8,8 @@ import { assumedZero, stale, stockWarnings, type Card } from '../../ai/assistant
 import { store, useAppState } from '../../data/store';
 import { appendText } from '../../ai/assistant/history';
 import { ChatHistory } from './ChatHistory';
+import { BulkReview } from './BulkReview';
+import { Attachments } from './Attachments';
 import { Reply } from './Reply';
 import { formatDate, todayISO } from '../../domain/dates';
 import { calcContext } from '../../insights/calculations';
@@ -21,6 +23,7 @@ const gateway = new Gateway((url, init) => fetch(url, init));
 export type AssistantControls = {
   active: boolean;
   header: ReactNode;
+  attachments?: (close: () => void) => ReactNode;
   reply: (turn: Turn, last: boolean, prepare?: (text: string) => void) => ReactNode;
   suggestions: string[];
   voice?: () => void;
@@ -281,14 +284,20 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     {consent && status && <Consent status={status} busy={saving}
       close={() => { if (!saving) setConsent(false); }} agree={() => permission(false)} withdraw={() => permission(true)} />}
   </>;
-  const cards = <Cards cards={assistant.cards} disabled={!!pending || !!words.trim()}
-    remove={id => update({ assistant: { ...assistant, cards: assistant.cards.filter(c => c.id !== id) } })} />;
+  const cards = <><BulkReview cards={assistant.cards} disabled={!!pending || !!words.trim()}
+    saved={ids => update({ assistant: { ...assistant, cards: assistant.cards.filter(c => !ids.includes(c.id)) } })} />
+    <Cards cards={assistant.cards} disabled={!!pending || !!words.trim()}
+    remove={id => update({ assistant: { ...assistant, cards: assistant.cards.filter(c => c.id !== id) } })} /></>;
   const last = turns.at(-1);
   const suggestions = !active || !last?.ai || last.voice || pending ? [] : assistant.cards.length ?
     ['Check the draft totals', 'Which costs are missing?'] : salesEnabled(store.getState().settings) ?
     ['Compare with last month', 'Which items earned the most?', 'What should I restock?'] :
     ['What is my collection worth?', 'Show my top items by value'];
-  return children({ header, active, suggestions, reply: (turn, last, prepare) =>
+  const attachments = active && status?.features.attachments && status.limits.attachments &&
+    ['localhost','127.0.0.1','[::1]'].includes(location.hostname) ?
+    (close: () => void) => <Attachments status={status} gateway={gateway} close={close}
+      spent={allowance => setStatus(s => s && { ...s, allowance })} /> : undefined;
+  return children({ header, active, attachments, suggestions, reply: (turn, last, prepare) =>
     <Reply turn={turn} last={last} prepare={prepare} />, voice: canCall ? () => setCalling(true) : undefined, cards, hasCards: !!assistant.cards.length, pending, send,
     stop: () => current.current?.abort('stopped'), limit: active ? status!.limits.maxMessageChars : 400,
     notice: (pending && progress) || notice || (locked ? 'Finish your local draft to switch to AI.' : '') });

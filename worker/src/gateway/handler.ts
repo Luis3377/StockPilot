@@ -5,7 +5,8 @@
 // allowances, total budget) and only then the provider. Logs carry codes and numbers only.
 
 import { checkedCall, parseArguments } from '../../../src/ai/assistant/tools';
-import { PROVIDER_TIMEOUT_MS, type GatewayConfig } from './config';
+import { extractBody, extractReservation, parseExtractRequest, readAnswer } from './attachments';
+import { ATTACHMENT_MAX_BODY_BYTES, ATTACHMENT_TIMEOUT_MS, PROVIDER_TIMEOUT_MS, type GatewayConfig } from './config';
 import { costMicros, readUsage, reservationMicros } from './cost';
 import { accessToken, verifyAccess, type AccessKeys, type Identity } from './identity';
 import type { Allowance, BeginResult, CallResult, CallRow, CloseOutcome, FinishResult, GatewayLimits, PauseState } from './ledger';
@@ -54,6 +55,11 @@ export interface LogEntry {
   outputTokens?: number;
   reservedMicros?: number;
   costMicros?: number;
+  /** Attachments: how many images, lines read, fields replaced as unreadable and lines past the limit. */
+  pages?: number;
+  items?: number;
+  fieldsReplaced?: number;
+  itemsOmitted?: number;
 }
 
 export interface GatewayDeps {
@@ -78,7 +84,7 @@ export async function handleGateway(request: Request, deps: GatewayDeps): Promis
   const log = (entry: Omit<LogEntry, 'requestId' | 'route'>) => deps.log({ requestId, route, ...entry });
   const { config } = deps;
 
-  const known = ['GET /status', 'POST /consent', 'DELETE /consent', 'POST /chat', 'POST /voice/session', 'POST /voice/renew', 'POST /voice/close',
+  const known = ['GET /status', 'POST /consent', 'DELETE /consent', 'POST /chat', 'POST /attachments/extract', 'POST /voice/session', 'POST /voice/renew', 'POST /voice/close',
     'GET /admin/usage', 'POST /admin/pause', 'POST /admin/resume'];
   if (!known.includes(route) || url.search) return failure('not_found');
 
@@ -150,6 +156,8 @@ export async function handleGateway(request: Request, deps: GatewayDeps): Promis
       }
       return (route === 'POST /voice/session' ? voiceStart : voiceRenew)(request, deps, me, (entry) => log({ user, ...entry }));
     }
+    case 'POST /attachments/extract':
+      return extract(request, deps, me, (entry) => log({ user, ...entry }));
     default:
       return chat(request, deps, me, (entry) => log({ user, ...entry }));
   }
@@ -178,13 +186,17 @@ async function statusBody(deps: GatewayDeps, me: Identity, reason: string | null
     contractVersion: CONTRACT_VERSION,
     enabled,
     reason,
-    features: { chat: enabled, voice: enabled && voice, attachments: false },
+    features: { chat: enabled, voice: enabled && voice, attachments: enabled && config.attachments.ready },
     voiceReason: !config.voice.ready ? 'not_configured' : voiceOff ? 'close_unconfirmed' : null,
     realRecords: config.allowRealRecords,
     consent: { required: config.consentVersion, given: await deps.ledger.consentOf(me.userKey) },
     user: { label: me.label },
     allowance: await deps.ledger.allowance(me.userKey, config.limits, now),
-    limits: { ...config.request, voice: { blockSeconds: config.voice.blockSeconds, maxCallSeconds: config.voice.maxCallSeconds } },
+    limits: {
+      ...config.request,
+      voice: { blockSeconds: config.voice.blockSeconds, maxCallSeconds: config.voice.maxCallSeconds },
+      attachments: (({ maxPages, maxPhotos, maxSide, maxImageBytes, maxTotalBytes, mediaTypes, documentsPerDay }) => ({ maxPages, maxPhotos, maxSide, maxImageBytes, maxTotalBytes, mediaTypes, documentsPerDay }))(config.attachments),
+    },
   };
 }
 
@@ -361,4 +373,98 @@ async function chat(request: Request, deps: GatewayDeps, me: Identity, log: (ent
   })();
   deps.waitUntil(work);
   return new Response(readable, { status: 200, headers: { ...HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8' } });
+}
+
+/**
+ * Reads a purchase document or item photos (ATTACHMENTS.md §5). One JSON answer, not a stream.
+ * Checks in order: configured, consent, body size, shape and every image, real records, then the
+ * reservation (pause, pace, documents today, allowances, budget) and only then OpenAI.
+ */
+async function extract(request: Request, deps: GatewayDeps, me: Identity, log: (entry: Omit<LogEntry, 'requestId' | 'route'>) => void): Promise<Response> {
+  const { config } = deps;
+  if (!config.ready || !config.price || !config.attachments.ready) {
+    log({ outcome: 'not_configured' });
+    return failure('not_configured');
+  }
+  if (!(await consentGiven(request, deps, me))) {
+    log({ outcome: 'consent_required' });
+    return failure('consent_required');
+  }
+  const body = await readBody(request, ATTACHMENT_MAX_BODY_BYTES);
+  if (body === null) {
+    log({ outcome: 'request_too_large' });
+    return failure('request_too_large');
+  }
+  const parsed = parseExtractRequest(body, config.attachments);
+  if (!parsed.ok) {
+    log({ outcome: parsed.code });
+    return failure(parsed.code, { detail: parsed.detail });
+  }
+  const req = parsed.request;
+  const pages = req.pages.length;
+  if (req.context.dataset === 'real' && !config.allowRealRecords) {
+    log({ outcome: 'real_records_not_allowed', pages });
+    return failure('real_records_not_allowed');
+  }
+
+  const price = config.price;
+  const reserve = extractReservation(price, config.attachments, req, extractBody(config, req, false));
+  const reservationId = deps.uuid();
+  const begun = await deps.ledger.begin({ userKey: me.userKey, label: me.label, reservationId, feature: 'attachment', estimateMicros: reserve, newTurn: true, limits: config.limits, now: deps.now() });
+  if (!begun.ok) {
+    log({ outcome: begun.error, pages });
+    return failure(begun.error, { retryAfterSeconds: begun.retryAfterSeconds });
+  }
+  const settle = async (usage: unknown, fallbackMicros: number) => {
+    const u = readUsage(usage);
+    const actual = u ? costMicros(price, u) : fallbackMicros;
+    await deps.ledger.finish({ reservationId, actualMicros: actual, now: deps.now() });
+    return { usage: u, actual };
+  };
+  const done = (outcome: string, s: { usage: ReturnType<typeof readUsage>; actual: number }, extra: Partial<LogEntry> = {}) =>
+    log({ outcome, model: config.model, pages, inputTokens: s.usage?.inputTokens, outputTokens: s.usage?.outputTokens, reservedMicros: reserve, costMicros: s.actual, ...extra });
+
+  const upstream = new AbortController();
+  const timer = setTimeout(() => upstream.abort('timeout'), ATTACHMENT_TIMEOUT_MS);
+  if (request.signal?.aborted) upstream.abort('client');
+  request.signal?.addEventListener?.('abort', () => upstream.abort('client'));
+  let answer: unknown = null;
+  try {
+    const response = await deps.provider(extractBody(config, req), upstream.signal, 'application/json');
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      const code = providerErrorCode(response.status, error);
+      done(code + ':' + response.status, await settle(null, 0)); // Refused with an error status: nothing was generated or billed.
+      return failure(code);
+    }
+    const text = await readBody(response, 4 * 1024 * 1024);
+    answer = text === null ? null : JSON.parse(text);
+  } catch {
+    // No readable answer, so no usage report: charge the whole reservation (never undercharge).
+    const timedOut = upstream.signal.reason === 'timeout';
+    done(timedOut ? 'ai_timeout' : upstream.signal.reason === 'client' ? 'client_closed' : 'ai_error', await settle(null, reserve));
+    return failure(timedOut ? 'ai_timeout' : 'ai_error');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
+    done('ai_error:not_an_object', await settle(null, reserve));
+    return failure('ai_error');
+  }
+  const record = answer as Record<string, unknown>;
+  const settled = await settle(record.usage, reserve);
+  const read = readAnswer(record, req.purpose, pages);
+  if (!read.ok) {
+    done('ai_error:' + read.reason, settled);
+    return failure('ai_error');
+  }
+  done('ok', settled, { items: read.items, fieldsReplaced: read.fieldsReplaced, itemsOmitted: read.itemsOmitted });
+  const allowance = await deps.ledger.allowance(me.userKey, config.limits, deps.now());
+  return json(200, {
+    requestId: req.requestId,
+    model: config.model,
+    document: read.document,
+    notes: { fieldsReplaced: read.fieldsReplaced, itemsOmitted: read.itemsOmitted },
+    usage: { inputTokens: settled.usage?.inputTokens ?? null, outputTokens: settled.usage?.outputTokens ?? null, costMicros: settled.actual, allowance: { day: allowance.day, month: allowance.month, documents: allowance.documents } },
+  });
 }

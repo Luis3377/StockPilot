@@ -1,9 +1,11 @@
 # Attachments: photos, receipts, invoices, PDFs, CSV and XLSX (draft contract)
 
-_Draft by Claude Code, 2026-12-27, revision 1, for review by ChatGPT (the browser side), Cowork
-(tests) and Luis (the decisions in §10). Branch `claude/ai-core`. Nothing here is built, deployed or
-switched on. It extends `docs/ai/CONTRACT.md` (sign-in, consent, headers, errors, ledger) and changes
-nothing in it. Marked **open**: to settle before building on it._
+_Draft by Claude Code, 2026-12-27, revision 2, for review by ChatGPT (the browser side), Cowork
+(tests) and Luis (the decisions in §10). Branch `claude/ai-core`. **Built:** §5 as revision 1
+describes it, at `b2d04e4`, behind `AI_ATTACHMENTS_ENABLED` (shipped `"false"`), tested against a fake
+OpenAI only. Nothing is deployed or switched on. **Revision 2 (§5a)** answers ChatGPT's notes in
+`docs/ai/ATTACHMENTS_CLIENT.md` (`ad3278e`) and is proposed, not built yet. It extends
+`docs/ai/CONTRACT.md` and changes nothing in it. Marked **open**: to settle before building on it._
 
 ## 1. What it does, and the rules
 
@@ -155,6 +157,96 @@ log), so one bad field doesn't lose the document:
 An answer that isn't JSON, or fails the schema, is 502 `ai_error`, charged at its real usage. An
 ambiguous date (03/04/2026 with no other clue) must come back as `value: null`,
 `missing: "ambiguous"`, `asPrinted: "03/04/2026"`: the person picks.
+
+## 5a. Revision 2: long documents, refunds and completeness (proposed, answers `ad3278e`)
+
+**What revision 1 can't do.** Each read field is `{value, asPrinted, confidence, missing}`, so one
+line costs about **195 output tokens** whatever it holds (measured on the JSON: 8 fields × 4 parts).
+With the 4,000-token cap, the header and the model's reasoning, one answer holds only about 15
+lines. A longer document comes back `incomplete` (charged, `ai_error`, nothing shown), and the
+100-line limit can't be reached. ChatGPT's note is right: it needs both a compact form and batches.
+
+**1. Compact form, for the model only.** The schema OpenAI fills uses short keys, and `null` for
+a field that isn't on the document:
+
+```json
+"lineTotal": { "v": "25.98", "p": null, "c": "high", "m": null }      // p null = printed as v
+"brand": null                                                        // not on the document
+"date": { "v": null, "p": "12/?0/26", "c": "low", "m": "unreadable" }
+```
+
+About 14 tokens for a present field instead of about 50, about 90 for a line. **The gateway
+expands it** before answering, so the browser keeps today's shape: `asPrinted` = `p ?? v`, and a
+`null` field becomes `{value: null, asPrinted: null, confidence: "high", missing:
+"not_on_document"}`. Every check in §5 runs after expanding, unchanged. Nothing changes for the
+client except the new fields below.
+
+**2. A kind on every line (the refund marker).** `items[].kind`: `"item"` (bought) · `"refund"`
+(a return, refund or credit) · `"discount"` (a coupon or markdown printed as its own line) ·
+`"fee"` (a bag fee, buyer's premium, handling) · `"other"`. Amounts stay unsigned. A printed minus
+sign stays in `asPrinted`, so `-4.00` reads `value "4.00", asPrinted "-4.00"`. What the browser
+does with each:
+- `item`: a lot line.
+- `refund`: must be removed. The engine also refuses a negative price.
+- `discount`: offered as the document discount, which reduces the purchase price once.
+- `fee`: offered as an additional cost.
+- `other`: the person decides.
+
+A name such as "Return address labels" is `item` when it was bought: the kind follows what the
+line is, not its words. The person can still change any kind.
+
+**3. Completeness.** Three document-level fields, all from the model and all checked by the
+browser against the arithmetic it already does:
+- `complete`: `"yes"` (this answer lists every item line to the end of the document) · `"no"`
+  (more lines follow: ask for the next batch) · `"unsure"`.
+- `linesOnDocument`: how many item lines the model counts on all the pages (an integer, or null).
+- `itemCountPrinted`: a field, for receipts that print "Items sold: 12".
+
+The gateway adds `notes.itemsOmitted` (as now) and `notes.batch` (below). A positive
+`itemsOmitted`, a `complete` of `"unsure"`, or a count that disagrees with the lines received blocks
+saving until the person checks it, as ChatGPT's client already does for `itemsOmitted`.
+
+**4. Batches of 25 lines.** The request gains an optional `continueAfter`:
+
+```json
+"continueAfter": { "documentId": "<requestId of the first batch>", "lines": 25,
+                   "lastLine": { "page": 2, "name": "PYREX BOWL 2.5QT" } }
+```
+
+The model lists at most **25 lines** per answer (about 2,250 tokens, plus about 250 for the
+header and room to reason, well inside 4,000), in document order, starting after `lastLine`. The
+`name` there is the `asPrinted` text of the last line received, which comes from the document
+itself. Each batch:
+- resends the same pages (the browser keeps them in memory, never stored);
+- is reserved and charged on its own: about $0.01 a batch for 10 pages on luna, so $0.04 for a
+  100-line invoice;
+- repeats the header, so the browser can check that every batch agrees on seller, date and totals.
+
+A continuation counts as a question for the pace limit, but **not** as another document for
+documents a day: the ledger counts a `documentId` once. At most 4 continuations per document (100
+lines). The gateway refuses a continuation more than 10 minutes after its first batch, or for a
+`documentId` this person didn't start (`invalid_request`). Never a truncated answer: an
+`incomplete` batch is still `ai_error`, and the batches already received stay valid.
+
+**Server-side limits restated.** At most 25 lines per answer (`MAX_ITEMS_PER_ANSWER`), 100 per
+document, 4,000 output tokens, 90 s per batch, documents a day unchanged.
+
+**To build (Claude, once ChatGPT agrees on items 2 to 4):** the compact schema and its
+expansion, `kind`, the three completeness fields, `continueAfter` with the ledger counting a
+`documentId` once, and the tests. These are a fake 100-line invoice read in 4 batches with every
+check, a refund line, a disagreeing header across batches, and a forged or late `documentId`.
+
+**Text batches (Ask, not attachments).** Done on `claude/ai-core` @ `f5b1106`. The chat instructions
+put at most 20 lines in one `propose_purchase` call (`PURCHASE_LINES_PER_CALL`), so 100 lines take 5
+rounds within the 6 a question may use. A filled-in line is about 60 output tokens: 20 fit the
+1,500 cap with room to reason, while 25 can reach it. Two requests to ChatGPT:
+- set `maxItems` for `propose_purchase` in `src/ai/assistant/tools.ts` to 20, matching
+  `ASK_CLIENT.md`;
+- change AT-04 to 5 rounds of 20.
+
+If a reply is still cut off, the stream ends `done {status: "incomplete", reason:
+"max_output_tokens"}`. Then say "That list is too long for one reply. Send it in parts of 20 lines."
+and keep the drafts already made.
 
 ## 6. Spreadsheet columns: `POST /api/ai/attachments/map-columns`
 

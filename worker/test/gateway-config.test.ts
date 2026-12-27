@@ -15,7 +15,9 @@ describe('gateway settings', () => {
     const c = loadGatewayConfig(ENV);
     expect(c.problems).toEqual([]);
     expect(c.ready).toBe(true);
-    expect(c.limits).toEqual({ personDayMicros: 500_000, personMonthMicros: 3_000_000, personTurnsPerMinute: 6, personRequestsPerMinute: 40, totalDayMicros: 2_000_000, totalMonthMicros: 10_000_000, voiceDaySeconds: 0, voiceMonthSeconds: 0 });
+    expect(c.limits).toEqual({ personDayMicros: 500_000, personMonthMicros: 3_000_000, personTurnsPerMinute: 6, personRequestsPerMinute: 40, totalDayMicros: 2_000_000, totalMonthMicros: 10_000_000, voiceDaySeconds: 0, voiceMonthSeconds: 0, documentsPerDay: 30 });
+    // Attachments stay off until switched on by their own setting.
+    expect(c.attachments).toMatchObject({ ready: false, problems: ['AI_ATTACHMENTS_ENABLED is not "true"'], maxPages: 10, maxPhotos: 4, documentsPerDay: 30 });
     expect(c.owners.has('owner@example.com') && c.users.has('owner@example.com')).toBe(true);
     expect(c.allowRealRecords).toBe(false);
   });
@@ -28,6 +30,8 @@ describe('gateway settings', () => {
     const c = loadGatewayConfig(vars);
     expect(c.ready).toBe(false);
     expect(c.problems).toContain('AI_ENABLED is not "true"');
+    expect(vars).not.toHaveProperty('AI_ATTACHMENTS_ENABLED', 'true');
+    expect(c.attachments.ready).toBe(false);
     expect(c.problems).toContain('OPENAI_API_KEY is not set');
     // Everything it does set is valid: the only problems are the switch and what the owner adds.
     expect(c.problems.filter((p) => !/AI_ENABLED|OPENAI_API_KEY|ACCESS_|PEPPER|SIGNING_KEY|AI_USERS/.test(p))).toEqual([]);

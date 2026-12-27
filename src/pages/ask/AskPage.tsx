@@ -289,7 +289,8 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
         <Button variant="primary" onClick={() => { setExplained(true); setSpeechNotice(false); mic.toggle(); }}>Start dictation</Button>
       </Dialog>}
 
-      {attachments && <Dialog open onClose={() => setAttachments(false)} title="Add to inventory" size="sm" confirmDiscard={false}>
+      {attachments && ai?.attachments && !hasDraft && ai.attachments(() => setAttachments(false))}
+      {attachments && (!ai?.attachments || hasDraft) && <Dialog open onClose={() => setAttachments(false)} title="Add to inventory" size="sm" confirmDiscard={false}>
         {hasDraft ? <div className="space-y-4">
           <p className="text-sm text-ink-2">Finish or discard your current draft before importing other items.</p>
           {draft?.kind === 'purchase' && canReview && <Button className="w-full" icon={<ImagePlus className="size-4" />}

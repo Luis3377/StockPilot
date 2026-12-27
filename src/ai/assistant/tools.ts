@@ -91,7 +91,7 @@ export function validArguments(name: string, args: unknown): boolean {
 }
 
 export function parseArguments(raw: string): Record<string, unknown> | null {
-  if (raw.length > 16384) return null;
+  if (raw.length > 98304) return null;
   try {
     const obj = JSON.parse(raw);
     return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : null;

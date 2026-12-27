@@ -94,7 +94,11 @@ export async function readRound(res: Response, signal: AbortSignal, seen: Set<st
         allowance = data.allowance;
         break;
       case 'done': {
-        if (data.status === 'incomplete') throw new Error('incomplete');
+        if (data.status === 'incomplete') {
+          if (data.reason !== 'max_output_tokens' || items?.length !== 0 || pending.length || !allowance)
+            throw new Error('incomplete');
+          return { truncated: true, items: [], calls: [], allowance, reply: '' };
+        }
         if (!items?.length || !allowance) throw invalid();
         const calls = items.map(i => i.item).filter((i): i is Call => i.type === 'function_call');
         if (calls.length !== pending.length || data.status !== (calls.length ? 'requires_tool_results' : 'completed')) throw invalid();
@@ -102,7 +106,7 @@ export async function readRound(res: Response, signal: AbortSignal, seen: Set<st
           const p = pending[index], args = parseArguments(call.arguments);
           if (p.id !== call.call_id || p.name !== call.name || !sameValue(args, p.args)) throw invalid();
         }
-        return { items, calls, allowance, reply };
+        return { truncated: false, items, calls, allowance, reply };
       }
     }
   }

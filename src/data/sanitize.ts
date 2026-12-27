@@ -69,6 +69,7 @@ import {
   type Item,
   type Lot,
   type LotChange,
+  type LotAllocationMethod,
   type LotExtraCost,
   type LotLine,
   type LotLineChange,
@@ -133,6 +134,20 @@ function arr(o: Obj, key: string, where: string): unknown[] {
   return v;
 }
 
+// Optional, backwards compatible provenance. Never deserialize a page or OCR text.
+function provenance(raw: unknown) {
+  const hash = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
+  if (!isObj(raw) || !hash(raw.sha256) || typeof raw.addedAt !== 'string' || !isValidISODate(raw.addedAt)) return {};
+  const kind = raw.kind;
+  if (kind !== 'receipt' && kind !== 'invoice' && kind !== 'order_confirmation' && kind !== 'packing_slip' && kind !== 'item_photo') return {};
+  const sourceDocument: import('../domain/types').SourceDocument = {
+    kind, sha256: raw.sha256, addedAt: raw.addedAt,
+    ...(Array.isArray(raw.otherPages) ? { otherPages: raw.otherPages.filter(hash).slice(0, 3) } : {}),
+    ...(hash(raw.purchaseKey) ? { purchaseKey: raw.purchaseKey } : {}),
+  };
+  return { sourceDocument };
+}
+
 function sanitizeItem(raw: unknown, n: number): Item {
   const where = `Item ${n}`;
   if (!isObj(raw)) fail(where, 'is not an object');
@@ -143,6 +158,9 @@ function sanitizeItem(raw: unknown, n: number): Item {
   return {
     id: str(raw, 'id', where, true),
     name: str(raw, 'name', where, true),
+    ...provenance(raw.sourceDocument),
+    ...(typeof raw.sourceIdentifier === 'string' && /^[^\x00-\x1f\x7f]{1,200}$/.test(raw.sourceIdentifier)
+      ? { sourceIdentifier: raw.sourceIdentifier.trim() } : {}),
     sku: str(raw, 'sku', where),
     category: str(raw, 'category', where),
     quantity: num(raw, 'quantity', where, { integer: true, min: 0 }),
@@ -285,7 +303,8 @@ function sanitizeSnapshot(raw: unknown): ValueSnapshot | null {
   return { date: d, units: units as number, cost: cost as number, value: value as number };
 }
 
-const isMethod = (v: unknown) => v === 'relative_value' || v === 'equal';
+const LOT_METHODS: readonly LotAllocationMethod[] = ['relative_value', 'equal', 'price_paid'];
+const isMethod = (v: unknown): v is LotAllocationMethod => LOT_METHODS.includes(v as LotAllocationMethod);
 
 function sanitizeExtraCost(raw: unknown, where: string): LotExtraCost {
   if (!isObj(raw)) fail(where, 'has an invalid extra cost');
@@ -302,6 +321,9 @@ function sanitizeLotLine(raw: unknown, where: string): LotLine {
     estimatedUnitValue: optNum(raw, 'estimatedUnitValue', where, { min: 0 }),
     estimateSource: 'user',
     allocatedCost: num(raw, 'allocatedCost', where),
+    // Newer fields (split by price paid): added only when present, so older data loads as it was.
+    ...(raw.pricePaid !== undefined && raw.pricePaid !== null ? { pricePaid: num(raw, 'pricePaid', where, { min: 0 }) } : {}),
+    ...(raw.adjustedFrom !== undefined && raw.adjustedFrom !== null ? { adjustedFrom: num(raw, 'adjustedFrom', where, { min: 0 }) } : {}),
   };
 }
 
@@ -321,6 +343,7 @@ function sanitizeLotLineChange(raw: unknown): LotLineChange | null {
     newRemainingCost: n('newRemainingCost'),
     previousEstimate: optN('previousEstimate'),
     newEstimate: optN('newEstimate'),
+    ...(optN('previousPricePaid') !== null || optN('newPricePaid') !== null ? { previousPricePaid: optN('previousPricePaid'), newPricePaid: optN('newPricePaid') } : {}),
   };
 }
 
@@ -337,8 +360,8 @@ function sanitizeLotChange(raw: unknown): LotChange | null {
     note: typeof raw.note === 'string' ? raw.note : '',
     previousTotal: n('previousTotal'),
     newTotal: n('newTotal'),
-    previousMethod: isMethod(raw.previousMethod) ? (raw.previousMethod as LotChange['previousMethod']) : 'relative_value',
-    newMethod: isMethod(raw.newMethod) ? (raw.newMethod as LotChange['newMethod']) : 'relative_value',
+    previousMethod: isMethod(raw.previousMethod) ? raw.previousMethod : 'relative_value',
+    newMethod: isMethod(raw.newMethod) ? raw.newMethod : 'relative_value',
     lockedCost: n('lockedCost'),
     lines: (Array.isArray(raw.lines) ? raw.lines : []).map(sanitizeLotLineChange).filter((l): l is LotLineChange => l !== null),
   };
@@ -352,12 +375,13 @@ function sanitizeLot(raw: unknown, n: number): Lot {
   return {
     id: str(raw, 'id', where, true),
     name: str(raw, 'name', where, true),
+    ...provenance(raw.sourceDocument),
     purchasePrice: num(raw, 'purchasePrice', where, { min: 0 }),
     extraCosts: arr(raw, 'extraCosts', where).map((c) => sanitizeExtraCost(c, where)),
     purchaseDate: optDate(raw, 'purchaseDate', where),
     source: str(raw, 'source', where),
     notes: str(raw, 'notes', where),
-    method: raw.method === 'equal' ? 'equal' : 'relative_value',
+    method: isMethod(raw.method) ? raw.method : 'relative_value',
     lines,
     history: arr(raw, 'history', where)
       .map(sanitizeLotChange)

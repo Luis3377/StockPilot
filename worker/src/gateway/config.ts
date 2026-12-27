@@ -3,7 +3,7 @@
 // and every limit, each within range. The reasons are listed for the owner, never shown to people.
 
 import { MAX_MONTHLY_BUDGET_USD } from '../config';
-import { PRICES, VOICE_PRICES, type Price } from './cost';
+import { IMAGE_TOKENS, PRICES, VOICE_PRICES, type Price } from './cost';
 import { emailList, type AccessConfig } from './identity';
 import type { GatewayLimits } from './ledger';
 
@@ -32,6 +32,9 @@ export interface GatewayEnv {
   AI_VOICE_MONTH_MINUTES?: string;
   AI_VOICE_MODEL?: string;
   AI_VOICE_MAX_CALL_MINUTES?: string;
+  AI_ATTACHMENTS_ENABLED?: string;
+  AI_ATTACHMENT_MAX_PAGES?: string;
+  AI_PERSON_DOCUMENTS_PER_DAY?: string;
 }
 
 export interface VoiceConfig {
@@ -43,6 +46,28 @@ export interface VoiceConfig {
   blockSeconds: number;
   maxCallSeconds: number;
 }
+
+/** Reading documents and item photos (docs/ai/ATTACHMENTS.md §3, §5). */
+export interface AttachmentConfig {
+  /** Allowed: chat ready, switched on, and the model has an image-token rule in cost.ts. */
+  ready: boolean;
+  problems: string[];
+  maxPages: number;
+  maxPhotos: number;
+  maxSide: number;
+  maxImageBytes: number;
+  maxTotalBytes: number;
+  mediaTypes: readonly string[];
+  documentsPerDay: number;
+  patchMultiplier: number;
+}
+
+export const ATTACHMENT_MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+/** At most 12 MB of images, in base64 (4 characters per 3 bytes), plus room for the JSON around them. */
+export const ATTACHMENT_MAX_BODY_BYTES = 17 * 1024 * 1024;
+export const ATTACHMENT_MAX_OUTPUT_TOKENS = 4000;
+/** No answer within this time ends the request (ai_timeout). Reading ten pages takes longer than chat. */
+export const ATTACHMENT_TIMEOUT_MS = 90_000;
 
 /** A call is reserved in blocks of this many seconds (contract §9.1). */
 export const VOICE_BLOCK_SECONDS = 60;
@@ -85,6 +110,7 @@ export interface GatewayConfig {
   limits: GatewayLimits;
   request: RequestLimits;
   voice: VoiceConfig;
+  attachments: AttachmentConfig;
 }
 
 const MICROS = 1_000_000;
@@ -161,6 +187,27 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
   if (!voiceDay || !voiceMonth) voiceProblems.push('AI_VOICE_DAY_MINUTES and AI_VOICE_MONTH_MINUTES are 0');
   const maxCall = whole(env.AI_VOICE_MAX_CALL_MINUTES, 10);
   if (maxCall === null || maxCall < 1 || maxCall > 15) voiceProblems.push('AI_VOICE_MAX_CALL_MINUTES must be 1 to 15');
+  const attachmentProblems: string[] = [];
+  if (text(env.AI_ATTACHMENTS_ENABLED) !== 'true') attachmentProblems.push('AI_ATTACHMENTS_ENABLED is not "true"');
+  const imageRule = Object.hasOwn(IMAGE_TOKENS, model) ? IMAGE_TOKENS[model] : null;
+  if (!imageRule) attachmentProblems.push('AI_MODEL has no image-token rule in cost.ts');
+  const maxPages = whole(env.AI_ATTACHMENT_MAX_PAGES, 10);
+  if (maxPages === null || maxPages < 1 || maxPages > 20) attachmentProblems.push('AI_ATTACHMENT_MAX_PAGES must be 1 to 20');
+  const documentsPerDay = whole(env.AI_PERSON_DOCUMENTS_PER_DAY, 30);
+  if (documentsPerDay === null || documentsPerDay < 1 || documentsPerDay > 200) attachmentProblems.push('AI_PERSON_DOCUMENTS_PER_DAY must be 1 to 200');
+  const attachments: AttachmentConfig = {
+    ready: problems.length === 0 && attachmentProblems.length === 0,
+    problems: attachmentProblems,
+    maxPages: maxPages ?? 10,
+    maxPhotos: 4,
+    maxSide: 2048,
+    maxImageBytes: 2 * 1024 * 1024,
+    maxTotalBytes: 12 * 1024 * 1024,
+    mediaTypes: ATTACHMENT_MEDIA_TYPES,
+    documentsPerDay: documentsPerDay ?? 30,
+    patchMultiplier: imageRule?.patchMultiplier ?? 0,
+  };
+
   const voice: VoiceConfig = {
     ready: problems.length === 0 && voiceProblems.length === 0,
     problems: voiceProblems,
@@ -172,6 +219,7 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
 
   return {
     voice,
+    attachments,
     ready: problems.length === 0,
     problems,
     access,
@@ -196,6 +244,7 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
       totalMonthMicros: totalMonth,
       voiceDaySeconds: (voiceDay ?? 0) * 60,
       voiceMonthSeconds: (voiceMonth ?? 0) * 60,
+      documentsPerDay: documentsPerDay ?? 30,
     },
     request: REQUEST_LIMITS,
   };

@@ -78,7 +78,13 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
     update({ ...state });
   }
   function closeServer(id: string) {
-    return gateway.voice('close', { callId: id }, AbortSignal.timeout(12000));
+    return gateway.voice('close', { callId: id }, AbortSignal.timeout(12000)).catch(async error => {
+      if (error.message !== 'not_found') throw error;
+      // A second tab already ended this specific call. Refresh rather than
+      // reusing its reserved seconds or closing a newer call.
+      const current = await gateway.status(AbortSignal.timeout(8000));
+      return { allowance: current.allowance };
+    });
   }
   function end(message = 'Call ended. Microphone off.', busy = false) {
     if (signal.aborted) return;

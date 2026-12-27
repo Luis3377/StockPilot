@@ -31,7 +31,7 @@ export type Parsed = { ok: true; request: ChatRequest } | Refusal;
 
 /** Currencies the app offers (src/lib/modes.ts CURRENCIES). */
 export const CURRENCIES = ['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'MXN', 'JPY'] as const;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CALL_ID = /^[A-Za-z0-9_-]{1,128}$/;
 // People type newlines and tabs; no other control characters.
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
@@ -40,7 +40,7 @@ const refuse = (detail: string, status: Refusal['status'] = 400, code: Refusal['
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const exactKeys = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every((k) => Object.hasOwn(v, k));
 
-function realDate(value: unknown): value is string {
+export function realDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [y, m, d] = value.split('-').map(Number);
   const t = new Date(Date.UTC(y, m - 1, d));

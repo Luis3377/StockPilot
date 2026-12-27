@@ -1,0 +1,42 @@
+// Images for the attachment tests. The four strings were drawn on a 37 × 23 canvas in Chromium and
+// saved with toDataURL (JPEG at 0.85, PNG, WebP at 0.85 and at 1), as the browser side sends pages.
+// The builders make headers of any size, padded to any length; nothing decodes the pixels.
+
+export const CHROMIUM = {
+  jpeg: '/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAXACUDASIAAhEBAxEB/8QAGQABAQADAQAAAAAAAAAAAAAAAAYCAwUE/8QAJhAAAgICAAMJAQAAAAAAAAAAAQIAAwQRFBXRBQYSISJTVJKTMf/EABgBAQEAAwAAAAAAAAAAAAAAAAAFBAYH/8QAIxEAAQMEAgEFAAAAAAAAAAAAAQAFEQIDBAYhIhIxMkFCof/aAAwDAQACEQMRAD8Aluz8O3NuNVTIrBfF6ida2Os93IMz3aPsekw7t21VZztbYlamojbMAN7EoONw/l0foJX1xias3CF3KqiqT9o/Fd3Lan5sczj4NE24B9k8n15XC5Bme7R9j0nLuraq56mILIxU6/mwZY8bh/Lo/QSSz2Vs7IZSGU2sQQfIjZmHtLO3YFq3ViGSSZ7T8KjomxPDtkXaHCmBSAR18eZWiIiaUumJERCJERCJERCL/9k=',
+  png: 'iVBORw0KGgoAAAANSUhEUgAAACUAAAAXCAYAAACMLIalAAAAXklEQVR4AezSsQkAIAwEwOBKOpPOpDO5k1bpvwgkDy+ENF88Z9rt/VWbZgWfSqGfwiO15rXIQYU8xyPljbO2pFB5SUkKFUBzPDe1z7DIQYU8xyPljbO2pFB5SVFLfQAAAP//lO9lGwAAAAZJREFUAwC5/Y1ElJjpcgAAAABJRU5ErkJggg==',
+  webp: 'UklGRrYCAABXRUJQVlA4WAoAAAAgAAAAJAAAFgAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggyAAAAJAHAJ0BKiUAFwA+USCMRCOiIRVWADgFBLQAZbKgnofy/8OfyA5ALsBaAMEY/U3fQOAA8o72RvKZAjeY7m+GQ+eidjHwAAD+6LndJKu9YqokDSg0Zbj78+7uX/qhyK4KerM/v+lqxZ/mnFwGtXb/0sOnMEQcmqOuX8dmaUgX/4lrJr+2hYdvPExUnPgnUKYadVCi5Yk2P9fZb4ytJt1JweiuEf5opH+GWsq25kt8L9wVip/v/5wjnxJEbTq62pmh81lfinXyAAAA',
+  webpLossless: 'UklGRhgCAABXRUJQVlA4WAoAAAAgAAAAJAAAFgAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDhMKgAAAC8kgAUAD/BMzc9knuZ//oMHCtq2Ycak/EnufwQR/Z8HERHsgIi/ReEFAA==',
+} as const;
+
+const be16 = (n: number) => [(n >> 8) & 0xff, n & 0xff];
+const be32 = (n: number) => [(n >>> 24) & 0xff, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+const le16 = (n: number) => [n & 0xff, (n >> 8) & 0xff];
+const le24 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff];
+const text = (s: string) => [...s].map((c) => c.charCodeAt(0));
+
+function padded(head: number[], length: number): Uint8Array {
+  const out = new Uint8Array(Math.max(length, head.length));
+  out.set(head);
+  return out;
+}
+
+/** A JPEG header (APP0, then a baseline frame header) of this size. */
+export const jpeg = (width: number, height: number, length = 64) =>
+  padded([0xff, 0xd8, 0xff, 0xe0, ...be16(16), ...text('JFIF'), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xc0, ...be16(17), 8, ...be16(height), ...be16(width), 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xda], length);
+
+export const png = (width: number, height: number, length = 64) =>
+  padded([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), ...text('IHDR'), ...be32(width), ...be32(height), 8, 2, 0, 0, 0, 0, 0, 0, 0], length);
+
+/** Lossy WebP (VP8). */
+export const webpLossy = (width: number, height: number, length = 64) =>
+  // A 3-byte frame tag, then the start code 9d 01 2a, then width and height (14 bits each).
+  padded([...text('RIFF'), ...le24(length - 8), 0, ...text('WEBP'), ...text('VP8 '), ...le24(length - 20), 0, 0x50, 0x01, 0x00, 0x9d, 0x01, 0x2a, ...le16(width), ...le16(height)], length);
+
+/** Lossless WebP (VP8L): 14 bits of width − 1, then 14 of height − 1. */
+export function webpLossless(width: number, height: number, length = 64) {
+  const bits = ((width - 1) & 0x3fff) | (((height - 1) & 0x3fff) << 14);
+  return padded([...text('RIFF'), ...le24(length - 8), 0, ...text('WEBP'), ...text('VP8L'), ...le24(length - 20), 0, 0x2f, bits & 0xff, (bits >> 8) & 0xff, (bits >> 16) & 0xff, (bits >>> 24) & 0xff], length);
+}
+
+export const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');

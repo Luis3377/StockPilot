@@ -291,6 +291,7 @@ test('the gateway receives full stock counts when only one sample row was reques
   await agree(page);
   await post(page, 'How many units do I have?');
   await expect(field(page)).toHaveValue('');
+  await expect.poll(() => bodies.length).toBeGreaterThanOrEqual(2);
   const result = output(bodies[1]);
   expect(result.items).toHaveLength(1);
   expect(result.truncated).toBe(true);

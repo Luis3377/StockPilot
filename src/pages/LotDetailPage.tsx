@@ -28,6 +28,7 @@ const FIELD_LABELS: Record<string, string> = {
   extraCosts: 'additional costs',
   method: 'split method',
   estimates: 'resale estimates',
+  prices: 'prices paid',
 };
 
 export function LotDetailPage() {
@@ -223,6 +224,7 @@ export function LotDetailPage() {
                   <dt className="text-xs text-muted">Allocated cost</dt>
                   <dd className="tabular text-ink" data-testid="lot-item-allocated">
                     {money(l.line.allocatedCost)}
+                    {l.line.adjustedFrom != null && <span className="block text-xs text-muted">Set by hand · the split gave {money(l.line.adjustedFrom)}</span>}
                   </dd>
                 </div>
                 <div>
@@ -238,6 +240,12 @@ export function LotDetailPage() {
                   <dt className="text-xs text-muted">Est. resale / item</dt>
                   <dd className="tabular text-ink">{l.line.estimatedUnitValue === null ? 'Not estimated' : money(l.line.estimatedUnitValue)}</dd>
                 </div>
+                {l.line.pricePaid != null && (
+                  <div>
+                    <dt className="text-xs text-muted">Price paid (line)</dt>
+                    <dd className="tabular text-ink" data-testid="lot-item-price">{money(l.line.pricePaid)}</dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-xs text-muted">Realized profit</dt>
                   <dd className={cn('tabular', l.realizedProfit < 0 ? 'text-bad-text' : 'text-ink')}>{l.unitsSold ? money(l.realizedProfit) : '—'}</dd>
@@ -302,10 +310,24 @@ function HistoryEntry({ entry }: { entry: LotChange }) {
                   {entry.lines.map((l) => (
                     <li key={l.lineId} className="break-words">
                       {l.itemName}: {money(l.previousUnitCost)} → {money(l.newUnitCost)} per item ({plural(l.unitsAffected, 'unit')})
+                      {(l.previousPricePaid ?? null) !== (l.newPricePaid ?? null) &&
+                        `; price paid ${l.previousPricePaid == null ? 'none' : money(l.previousPricePaid)} → ${l.newPricePaid == null ? 'none' : money(l.newPricePaid)}`}
                     </li>
                   ))}
                 </ul>
               )}
+            </>
+          )}
+          {entry.kind === 'created' && entry.lines.length > 0 && (
+            <>
+              <p className="mt-1 text-ink-2">Set by hand before saving:</p>
+              <ul className="mt-0.5 space-y-0.5 text-ink-2">
+                {entry.lines.map((l) => (
+                  <li key={l.lineId} className="break-words">
+                    {l.itemName}: the split gave {money(l.previousRemainingCost)}, set to {money(l.newRemainingCost)}
+                  </li>
+                ))}
+              </ul>
             </>
           )}
           {entry.note && <p className="mt-1 text-ink-2 italic">“{entry.note}”</p>}

@@ -28,6 +28,7 @@ interface EditDraft {
   notes: string;
   method: LotAllocationMethod;
   estimates: Record<string, string>;
+  prices: Record<string, string>;
 }
 
 const draftOf = (lot: Lot): EditDraft => ({
@@ -39,7 +40,11 @@ const draftOf = (lot: Lot): EditDraft => ({
   notes: lot.notes,
   method: lot.method,
   estimates: Object.fromEntries(lot.lines.map((l) => [l.id, moneyInputText(l.estimatedUnitValue)])),
+  prices: Object.fromEntries(lot.lines.map((l) => [l.id, moneyInputText(l.pricePaid ?? null)])),
 });
+
+/** A lot bought from a receipt or invoice: its lines have prices paid, so it can be split by them. */
+const hasPrices = (lot: Lot) => lot.method === 'price_paid' || lot.lines.every((l) => l.pricePaid != null);
 
 function toEditInput(d: EditDraft): { input: LotEditInput; typing: Record<string, string> } {
   const typing: Record<string, string> = {};
@@ -58,6 +63,7 @@ function toEditInput(d: EditDraft): { input: LotEditInput; typing: Record<string
       notes: d.notes,
       method: d.method,
       estimates: Object.fromEntries(Object.entries(d.estimates).map(([id, text], i) => [id, money(text, `estimate:${id}:${i}`)])),
+      prices: Object.fromEntries(Object.entries(d.prices).map(([id, text], i) => [id, money(text, `price:${id}:${i}`)])),
     },
     typing,
   };
@@ -97,9 +103,14 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
     setErrors({});
   };
 
-  // Typing errors for estimates use the same keys the domain uses (line.<index>.estimate).
+  // Typing errors for estimates and prices use the same keys the domain uses (line.<index>.estimate).
   const normalise = (typing: Record<string, string>) =>
-    Object.fromEntries(Object.entries(typing).map(([k, v]) => (k.startsWith('estimate:') ? [`line.${lineIndex.get(k.split(':')[1])}.estimate`, v] : [k, v])));
+    Object.fromEntries(
+      Object.entries(typing).map(([k, v]) => {
+        const [kind, id] = k.split(':');
+        return kind === 'estimate' || kind === 'price' ? [`line.${lineIndex.get(id)}.${kind}`, v] : [k, v];
+      }),
+    );
 
   const review = () => {
     const { input, typing } = toEditInput(draft);
@@ -162,8 +173,12 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
             <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
             Completed sales keep the cost they were recorded with, so past profit doesn’t change.{' '}
             {plan.mode === 'redistribute'
-              ? 'The cost still in stock is re-split across the unsold items using the new estimates and method.'
-              : 'The change is shared across the unsold items in proportion to their estimated value.'}
+              ? plan.lot.method === 'price_paid'
+                ? 'The cost still in stock is re-split across the unsold items by what each line cost.'
+                : 'The cost still in stock is re-split across the unsold items using the new estimates and method.'
+              : plan.lot.method === 'price_paid'
+                ? 'The change is shared across the unsold items in proportion to what they cost.'
+                : 'The change is shared across the unsold items in proportion to their estimated value.'}
           </p>
           <div>
             <h3 className="mb-2 text-sm font-semibold text-ink">Unsold items</h3>
@@ -267,12 +282,14 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
         </fieldset>
         <div>
           <div className="mb-1.5 text-sm font-medium text-ink">How the cost is split</div>
-          <MethodChoice value={draft.method} onChange={(m) => set('method', m)} />
+          <MethodChoice value={draft.method} onChange={(m) => set('method', m)} values={hasPrices(lot) ? ['price_paid', 'relative_value', 'equal'] : undefined} />
           {errors.method && <p className="mt-1.5 text-xs font-medium text-bad-text">{errors.method}</p>}
         </div>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-ink">Est. resale value per item</legend>
-          <p className="text-xs text-muted">Changing an estimate re-splits only the cost still in unsold items.</p>
+          <p className="text-xs text-muted">
+            {draft.method === 'price_paid' ? 'Estimates don’t change a split by price paid.' : 'Changing an estimate re-splits only the cost still in unsold items.'}
+          </p>
           {lot.lines.map((line, i) => (
             <MoneyField
               key={line.id}
@@ -289,6 +306,22 @@ export function LotEditDialog({ open, lotId, onClose }: { open: boolean; lotId: 
             />
           ))}
         </fieldset>
+        {hasPrices(lot) && (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-ink">Price paid per line</legend>
+            <p className="text-xs text-muted">What each line cost on the receipt, before tax and shipping. Changing one re-splits only the cost still in unsold items.</p>
+            {lot.lines.map((line, i) => (
+              <MoneyField
+                key={line.id}
+                label={<span className="break-words">{data.items.find((x) => x.id === line.itemId)?.name ?? line.itemName}</span>}
+                currency={currency}
+                value={draft.prices[line.id] ?? ''}
+                onChange={(v) => set('prices', { ...draft.prices, [line.id]: v })}
+                error={errors[`line.${i}.price`]}
+              />
+            ))}
+          </fieldset>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <TextField label="Purchase date" type="date" value={draft.purchaseDate} onChange={(v) => set('purchaseDate', v)} error={errors.purchaseDate} max={todayISO()} />
           <TextField label="Where you bought it" value={draft.source} onChange={(v) => set('source', v)} error={errors.source} maxLength={120} />

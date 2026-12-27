@@ -36,7 +36,9 @@ minute. The seventh question must stop before reaching the provider.
 
 Use `--mode askai` alone. The server branch correctly rejects combining it
 with the beta channel. The client uses the gateway's argument parser even
-for a malformed tool call and accepts empty state for an incomplete reply.
+for a malformed tool call. On a token cutoff, only completed drafts survive.
+The client requires empty state and valid usage for that round, discards partial
+text and keeps the prior conversation history for the next turn.
 
 ## What to review
 

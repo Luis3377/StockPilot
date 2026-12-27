@@ -4,7 +4,15 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { nav, noHorizontalOverflow, onboard, recordSale, reloadWhenSaved, solidPng, cancelAndDiscard } from './helpers';
+import { dismissWelcome, nav, noHorizontalOverflow, onboard, recordSale, reloadWhenSaved, solidPng, cancelAndDiscard } from './helpers';
+import { createBackup } from '../src/data/backup';
+import { createLot } from '../src/domain/lots';
+import { defaultSettings, emptyData } from '../src/domain/types';
+
+async function axeClean(page: Page, where: string) {
+  const { violations } = await new AxeBuilder({ page }).exclude('.animate-toast-in').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(violations.map((v) => `${where}: ${v.id} — ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+}
 
 interface LotLine {
   name: string;
@@ -351,4 +359,80 @@ test.describe('with the AI scanner', () => {
     await expect(page.getByTestId('item-title')).toHaveText('Sony WH-1000XM4 Headphones');
     await expect(page.getByRole('img', { name: 'Sony WH-1000XM4 Headphones' }).first()).toBeVisible();
   });
+});
+
+test('a receipt split by price paid: prices, costs set by hand, a corrected price, and its backup', async ({ page }) => {
+  // No form creates one yet (the receipt reader will), so it arrives in a backup made by the app's own code.
+  const { data } = createLot(
+    emptyData(),
+    {
+      name: 'Thrift store receipt',
+      purchasePrice: 40,
+      extraCosts: [{ label: 'Sales tax', amount: 4 }],
+      purchaseDate: '2026-10-01',
+      source: 'Northside Thrift',
+      notes: '',
+      method: 'price_paid',
+      lines: [
+        { name: 'Brass lamp', quantity: 1, estimatedUnitValue: null, pricePaid: 10, adjustedCost: 12 },
+        { name: 'Wool jacket', quantity: 3, estimatedUnitValue: null, pricePaid: 30, adjustedCost: 32 },
+      ],
+    },
+    { now: new Date('2026-10-01T12:00:00Z') },
+  );
+  const backup = createBackup('real', { ...defaultSettings(), onboarded: true }, data, []);
+  expect(backup.version).toBe(2);
+  await page.goto('./');
+  await page.getByTestId('onboarding-restore').getByRole('button', { name: 'Restore a backup' }).click();
+  const restore = page.getByTestId('restore-dialog');
+  await restore.getByTestId('restore-file').setInputFiles({ name: 'receipt.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+  await restore.getByRole('button', { name: 'Replace my data' }).click();
+  await expect(restore).toBeHidden();
+  await dismissWelcome(page);
+
+  await nav(page, 'Inventory');
+  await page.getByTestId('lots-link').click();
+  await page.getByTestId('lot-card').first().click();
+  await expect(page.getByText('Northside Thrift · Split by price paid')).toBeVisible();
+  await expect(page.getByTestId('lot-item-price')).toHaveText(['$10.00', '$30.00']);
+  await expect(page.getByTestId('lot-item-allocated')).toHaveText(['$12.00Set by hand · the split gave $11.00', '$32.00Set by hand · the split gave $33.00']);
+  const created = page.getByTestId('lot-history-entry').first();
+  await expect(created).toContainText('Lot created · $44.00 split by price paid');
+  await expect(created).toContainText('Brass lamp: the split gave $11.00, set to $12.00');
+  await expect(page.getByTestId('lot-reconciled')).toBeVisible();
+  await noHorizontalOverflow(page);
+  await axeClean(page, 'lot page');
+
+  // The lamp was misread: it cost $20.
+  await page.getByTestId('lot-edit-open').click();
+  const edit = page.getByTestId('lot-edit');
+  await expect(edit.getByRole('radio', { name: /By price paid/ })).toHaveAttribute('aria-checked', 'true');
+  const prices = edit.getByRole('group', { name: 'Price paid per line' });
+  await expect(prices.getByLabel('Wool jacket')).toHaveValue('30');
+  await prices.getByLabel('Brass lamp').fill('20');
+  await noHorizontalOverflow(page);
+  await axeClean(page, 'edit dialog');
+  await edit.getByTestId('lot-edit-save').click();
+  const confirm = page.getByTestId('lot-confirm');
+  await expect(confirm).toContainText('re-split across the unsold items by what each line cost');
+  await expect(confirm.getByTestId('lot-confirm-line')).toHaveCount(2);
+  await confirm.getByLabel('Reason (optional)').fill('Misread the lamp price');
+  await confirm.getByTestId('lot-confirm-apply').click();
+  await expect(confirm).toBeHidden();
+
+  // $44 re-split 20 : 30, and the costs set by hand are replaced (the history keeps them).
+  await expect(page.getByTestId('lot-item-price')).toHaveText(['$20.00', '$30.00']);
+  await expect(page.getByTestId('lot-item-allocated')).toHaveText(['$17.60', '$26.40']);
+  const latest = page.getByTestId('lot-history-entry').first();
+  await expect(latest).toContainText('Changed: prices paid.');
+  await expect(latest).toContainText('Brass lamp: $12.00 → $17.60 per item (1 unit); price paid $10.00 → $20.00');
+  await expect(page.getByTestId('lot-history-entry').last()).toContainText('set to $12.00');
+
+  // A backup of it is version 2, which older builds refuse instead of misreading.
+  await reloadWhenSaved(page);
+  await nav(page, 'Settings');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download backup' }).click()]);
+  const file = JSON.parse(readFileSync(await download.path(), 'utf8'));
+  expect(file.version).toBe(2);
+  expect(file.data.lots[0]).toMatchObject({ method: 'price_paid', lines: [{ pricePaid: 20, allocatedCost: 17.6 }, { pricePaid: 30, allocatedCost: 26.4 }] });
 });

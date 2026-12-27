@@ -1,3 +1,5 @@
+import { decode, type Purpose } from '../attachments/review';
+import type { Limits, Prepared } from '../attachments/media';
 import type { CalcContext } from '../../insights/calculations';
 import type { DatasetId } from '../../domain/types';
 import { BUILD_ID } from '../../lib/buildInfo';
@@ -14,13 +16,13 @@ export type Status = {
   contractVersion: number;
   enabled: boolean;
   reason: string | null;
-  features: { chat: boolean; voice?: boolean };
+  features: { chat: boolean; voice?: boolean; attachments?: boolean };
   voiceReason?: string | null;
   realRecords: boolean;
   user: { label: string };
   consent: { required: string; given: string | null };
   allowance: Allowance;
-  limits: { maxMessageChars: number; maxItems: number; maxRequestBytes: number; maxToolRounds: number; voice?: { blockSeconds: number; maxCallSeconds: number } };
+  limits: { maxMessageChars: number; maxItems: number; maxRequestBytes: number; maxToolRounds: number; attachments?: Limits; voice?: { blockSeconds: number; maxCallSeconds: number } };
 };
 export type Turn = {
   ctx: CalcContext; dataset: DatasetId; status: Status; text: string; cards: Card[]; history: History;
@@ -51,7 +53,7 @@ function encode(history: History, latest: Item[], turnId: string, context: objec
 export class Gateway {
   constructor(private request: typeof fetch) {}
 
-  private async send(path: 'status' | 'consent' | 'chat' | 'voice/session' | 'voice/renew' | 'voice/close', method: string, signal: AbortSignal, body?: string) {
+  private async send(path: 'attachments/extract' | 'status' | 'consent' | 'chat' | 'voice/session' | 'voice/renew' | 'voice/close', method: string, signal: AbortSignal, body?: string) {
     signal.throwIfAborted();
     const res = await this.request('/api/ai/' + path, {
       method, signal, body, keepalive: path === 'voice/close', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
@@ -68,6 +70,29 @@ export class Gateway {
   async voice(action: 'session' | 'renew' | 'close', body: object, signal: AbortSignal) {
     const res = await this.send(`voice/${action}`, 'POST', signal, JSON.stringify(body));
     return res.json();
+  }
+
+  async extract(input: Prepared, purpose: Purpose, ctx: CalcContext, dataset: DatasetId, status: Status, signal: AbortSignal) {
+    check(status);
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || dataset !== 'demo' ||
+        status.consent.given !== CONSENT_VERSION || !status.features.attachments || !status.limits.attachments)
+      throw Error('Only sample documents in the local demo are supported.');
+    const requestId = crypto.randomUUID();
+    const context = { mode: ctx.settings.mode, currency: ctx.settings.currency, today: ctx.today,
+      salesEnabled: salesEnabled(ctx.settings), dataset };
+    const body = JSON.stringify({ requestId, purpose, pages: input.pages, context });
+    if (body.length > 17000000) throw Error('Document too large. Split it first.');
+    let result: unknown;
+    try {
+      const response = await this.send('attachments/extract', 'POST', signal, body);
+      result = await response.json();
+    } catch (e) {
+      if (e instanceof Error && ['document_allowance_used','daily_allowance_used','monthly_allowance_used'].includes(e.message))
+        throw Error('Allowance used. Try again after the reset.');
+      signal.throwIfAborted();
+      throw Error('Could not read the sample. No retry was made.');
+    }
+    return decode(result, requestId, purpose, input.pages.length);
   }
 
   async status(signal: AbortSignal): Promise<Status> {
@@ -102,6 +127,11 @@ export class Gateway {
       const res = await this.send('chat', 'POST', signal, body);
       const result = await readRound(res, signal, seen, delta);
       signal.throwIfAborted();
+      // Retain only previously completed tool rounds. Never replay the cut-off turn.
+      if (result.truncated) return {
+        reply: 'That list is too long for one reply. Send it in parts of 20 lines.',
+        history, cards: session.cards, allowance: { ...status.allowance, ...result.allowance },
+      };
       latest.push(...result.items);
       if (!result.calls.length) {
         const { reply } = result;

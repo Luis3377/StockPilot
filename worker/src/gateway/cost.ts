@@ -30,8 +30,27 @@ export const VOICE_PRICES: Readonly<Record<string, { microsPerSecond: number }>>
   'gpt-live-1.2': { microsPerSecond: 1000 },
 };
 
+/**
+ * Image input (docs/ai/ATTACHMENTS.md §9). OpenAI bills an image as ceil(width/32) × ceil(height/32)
+ * patches times a per-model multiplier, at the model's input price, after shrinking it to the
+ * model's patch budget (images-vision guide, checked 2026-12-27). gpt-6-luna and gpt-6.1-terra
+ * aren't in that table yet. The nearest rows (gpt-5.6-luna and -terra) are 1.2× with at most
+ * 2,500 patches, so at most 3,000 tokens an image. The reservation here assumes 2.5× and no patch
+ * budget at all: about 3.4 times that, which is still at most $0.001 a 2048 × 2048 page on luna. A
+ * model without a row can't read attachments, and a bill above the bound is recorded as an overrun.
+ */
+export const IMAGE_TOKENS: Readonly<Record<string, { patchMultiplier: number }>> = {
+  'gpt-6-luna': { patchMultiplier: 2.5 },
+  'gpt-6.1-terra': { patchMultiplier: 2.5 },
+};
+
 export const TOKENS_PER_ITEM = 16;
 export const TOKENS_PER_REQUEST = 256;
+
+/** The most input tokens one image of this size can count for, framing included. */
+export function imageTokenBound(rule: { patchMultiplier: number }, width: number, height: number): number {
+  return Math.ceil(Math.ceil(width / 32) * Math.ceil(height / 32) * rule.patchMultiplier) + TOKENS_PER_ITEM;
+}
 
 /** UTF-8 length in bytes, without allocating. */
 export function utf8Bytes(text: string): number {
