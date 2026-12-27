@@ -52,7 +52,10 @@ All paths are relative: `/api/ai/...` on the **same origin as the app**. Recomme
 Functions on the beta's Pages project, with the usage ledger in a companion Worker, so the existing
 Access sign-in covers the API and no cross-site cookies or CORS are needed. The alternative, a
 separate Worker host, needs its own Access app and a second sign-in that a `fetch` can't follow on
-an iPhone. The code is the same either way; only the wiring differs.
+an iPhone. The code is the same either way; only the wiring differs. The server code is on
+`claude/ai-core` in `worker/src/gateway/`, with its own Worker config (`worker/wrangler.gateway.toml`,
+Worker `stockpilot-ai-gateway`, AI switched off, demo and practice records only). It never touches the
+live scanner Worker or the owner voice Worker.
 
 Browser requests: `fetch` with `credentials: 'same-origin'`, JSON bodies, and two headers:
 - `X-StockPilot-Build`: the build ID from `version.json`.
@@ -161,9 +164,13 @@ in this order:
 | `meta` | `{ "requestId", "model", "reservedMicros" }` | Always first |
 | `text.delta` | `{ "text" }` | Part of the assistant's words, to show as they arrive |
 | `tool_call` | `{ "call_id", "name", "arguments" }` | One per function call of this round, in order; `arguments` parsed from JSON, or `null` if it isn't valid JSON |
-| `state` | `{ "items": [ … ] }` | The `server_item` entries of this round, to append to `items` (§5.1) |
+| `state` | `{ "items": [ … ] }` | The `server_item` entries of this round, to append to `items` (§5.1); empty when the round is incomplete |
 | `usage` | `{ "inputTokens", "outputTokens", "costMicros", "allowance": { "day", "month" } }` | Real cost of this call |
 | `done` | `{ "status": "completed" \| "requires_tool_results" \| "incomplete", "reason"? }` | Last event. `requires_tool_results` exactly when the round has a function call; `incomplete` with a `reason` such as `max_output_tokens` or `content_filter` |
+
+An incomplete round can hold a cut-off item that OpenAI would refuse to replay, so it relays no
+`tool_call` events and its `state.items` is empty: nothing is appended. The words already shown stay on
+screen for the person, marked as cut off, but aren't sent back.
 | `error` | `{ "code", "message", "retryAfterSeconds"? }` | Replaces `done`; the stream ends |
 
 ### 5.3 Tool loop
@@ -228,12 +235,14 @@ show.
 | 422 | `tool_rounds_exceeded` | More than `maxToolRounds` rounds in one turn |
 | 429 | `rate_limited` | Too many requests a minute (`retryAfterSeconds`) |
 | 429 | `daily_allowance_used` / `monthly_allowance_used` | The person's allowance |
+| 429 | `voice_allowance_used` | The person's voice seconds (phase C) |
 | 503 | `paused` | The owner's switch is off |
 | 503 | `budget_exhausted` | The total daily or monthly budget is used |
 | 503 | `not_configured` | No key, or AI switched off in the server settings |
 | 502 | `ai_error` | OpenAI failed; nothing charged beyond what it reported |
 | 502 | `provider_spend_cap` | OpenAI refused because of the project's own spend limit |
 | 504 | `ai_timeout` | No answer within 60 s |
+| 404 | `not_found` | Unknown path, a query string, or an owner path for someone not an owner |
 
 The browser treats every error as "AI unavailable for now" and keeps the rules-based Ask working.
 

@@ -1,0 +1,44 @@
+# StockPilot AI gateway (contract docs/ai/CONTRACT.md): a SEPARATE Worker from the live scanner
+# ("stockpilot-scanner") and the owner voice trial, with its own name, ledger and secrets.
+# Deploying this config can never change either of them. Nobody deploys it without the owner.
+#
+# It ships with AI switched OFF and no key. It answers only /api/ai/*; where it is hosted so the
+# app reaches it on the same origin (behind Cloudflare Access) is the owner's decision (§2).
+# Secrets, never here (`npx wrangler secret put … -c wrangler.gateway.toml`): OPENAI_API_KEY,
+# USER_KEY_PEPPER, STATE_SIGNING_KEY. The Access team address, the audience and the people's
+# addresses are set in the dashboard, never committed: this repository is public.
+
+name = "stockpilot-ai-gateway"
+main = "src/gateway/index.ts"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "GATEWAY_LEDGER"
+class_name = "GatewayLedger"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GatewayLedger"]
+
+[vars]
+# OFF. Only the owner turns it on, after approving spending.
+AI_ENABLED = "false"
+AI_MODEL = "gpt-6-luna"
+AI_REASONING_EFFORT = "low"
+AI_MAX_OUTPUT_TOKENS = "1500"
+# Demo and practice records only, until the owner approves sending real inventory.
+ALLOW_REAL_RECORDS = "false"
+CONSENT_VERSION = "2027-01-v1"
+# Dollar caps, enforced before every call (the total can't be set above $100 in code).
+AI_TOTAL_MONTH_USD = "10"
+AI_TOTAL_DAY_USD = "2"
+AI_PERSON_MONTH_USD = "3"
+AI_PERSON_DAY_USD = "0.50"
+AI_PERSON_PER_MINUTE = "6"
+AI_VOICE_DAY_MINUTES = "0"
+AI_VOICE_MONTH_MINUTES = "0"
+
+[observability]
+enabled = true
