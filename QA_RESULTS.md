@@ -14,7 +14,7 @@ Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile o
 | The call | — | Luis, on his iPhone; done by 9:32 PM Central, Dec 26; "went very well" (relayed by Cowork) |
 | `off` (`7d26ec6`) | 52051222308, approved by Luis3377, finished 03:38 UTC | Cloudflare: voice `false`; address, trial ID, both secrets and the trial store binding unchanged. Signed out: same redirects; previews off |
 | Scanner, beta, production, PR #23 | — | Unchanged against the snapshot after every stage |
-| Actual usage and cost | — | **Pending**: Cowork reads OpenAI's Usage and Cost pages in Luis's browser |
+| Actual usage and cost | — | Read by Cowork from OpenAI at about 9:39 PM Central: **$0.09** in total (`gpt-live-1.2` audio $0.09; `gpt-6-luna` under $0.001), 11 requests, 23,783 tokens. Figures may still lag. Estimate was about $0.25. Cowork also saw `enabled: false` signed in |
 
 No public log contains the account ID, the address or a token. Each stage commit changed only
 `owner-voice-stage`, with the workflow byte-for-byte as reviewed at `1753898`.

@@ -8,8 +8,11 @@
 #   origin  voice off, page address set
 #   live    voice on (paid calls possible): needs the owner's separate approval first
 #   off     voice off again, page address kept
-# The push's commit message must be exactly "Owner voice stage: <stage>" for the same stage; it is
-# the run's name, so the owner sees the stage when approving. Runs only in Luis3377/StockPilot (not
+# The push's commit message must be exactly
+#   Owner voice stage: <stage>, trial <TRIAL_ID>, app <first 7 characters of REVIEWED_COMMIT>
+# for the same stage and the values below; it is the run's name, so the owner sees what he approves.
+# A new trial (new code, new one-call allowance) is a reviewed change to REVIEWED_COMMIT and TRIAL_ID
+# below, never anything else. Runs only in Luis3377/StockPilot (not
 # in forks; pull requests never trigger it).
 # The upload job runs in the GitHub environment "owner-voice", which only the owner approves.
 # Its secrets: CLOUDFLARE_API_TOKEN (Workers Scripts: Edit + Account Settings: Read, short expiry),
@@ -31,6 +34,7 @@ concurrency:
 
 env:
   REVIEWED_COMMIT: cca26b3913de10b2980654dd7ab81432a68bc3eb
+  TRIAL_ID: owner-trial-1
 
 jobs:
   build:
@@ -50,8 +54,10 @@ jobs:
         run: |
           stage=$(tr -d '[:space:]' < request/owner-voice-stage)
           case "$stage" in closed|origin|live|off) ;; *) echo "Unknown stage '$stage'"; exit 1 ;; esac
-          if [ "$COMMIT_MESSAGE" != "Owner voice stage: $stage" ]; then
-            echo "The commit message must be exactly 'Owner voice stage: $stage' (it is the run's name the owner approves)"; exit 1
+          [[ "$TRIAL_ID" =~ ^owner-trial-[0-9]+$ && "$REVIEWED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "TRIAL_ID or REVIEWED_COMMIT is malformed"; exit 1; }
+          expected="Owner voice stage: $stage, trial $TRIAL_ID, app ${REVIEWED_COMMIT:0:7}"
+          if [ "$COMMIT_MESSAGE" != "$expected" ]; then
+            echo "The commit message must be exactly '$expected' (it is the run's name the owner approves)"; exit 1
           fi
           echo "Stage: $stage"
           echo "stage=$stage" >> "$GITHUB_OUTPUT"
@@ -128,9 +134,10 @@ jobs:
             closed) vars=() ;;
             origin|off|live)
               [[ "$OWNER_VOICE_ORIGIN" =~ ^https://stockpilot-owner-voice\.[a-z0-9-]+\.workers\.dev$ ]] || { echo "OWNER_VOICE_ORIGIN must be the Worker's own workers.dev address"; exit 1; }
-              vars=(--var "OWNER_ORIGIN:$OWNER_VOICE_ORIGIN" --var TRIAL_ID:owner-trial-1)
+              [[ "$TRIAL_ID" =~ ^owner-trial-[0-9]+$ ]] || { echo "TRIAL_ID is malformed"; exit 1; }
+              vars=(--var "OWNER_ORIGIN:$OWNER_VOICE_ORIGIN" --var "TRIAL_ID:$TRIAL_ID")
               if [ "$STAGE" = live ]; then vars+=(--var VOICE_ENABLED:true); fi ;;
             *) echo "Unknown stage"; exit 1 ;;
           esac
-          echo "Stage $STAGE: voice $([ "$STAGE" = live ] && echo ON || echo off), page address $([ "$STAGE" = closed ] && echo empty || echo set)"
+          echo "Stage $STAGE: voice $([ "$STAGE" = live ] && echo ON || echo off), page address $([ "$STAGE" = closed ] && echo empty || echo set), trial $([ "$STAGE" = closed ] && echo none || echo "$TRIAL_ID"), app $REVIEWED_COMMIT"
           npx wrangler deploy -c wrangler.voice-owner.toml "${vars[@]}"

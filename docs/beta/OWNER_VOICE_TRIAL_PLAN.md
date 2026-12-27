@@ -66,6 +66,33 @@ passes. Claude and Cowork recheck ChatGPT's commit before Luis's go.
 The trial pass works **once**. If the call fails after it starts (for example no sound), another try
 needs Luis's approval, a new `TRIAL_ID` and a new `VOICE_PASS`.
 
+## Second test (draft for Cowork's review; not approved)
+
+Luis plans one more test before Monday, possibly with new features. Nothing below happens without his
+explicit yes. The first trial cost **$0.09** (OpenAI, read by Cowork; figures may still lag).
+
+**Why a new trial ID is needed.** The Worker's one-call flag lives in a store named
+`'owner:' + TRIAL_ID` (`worker/src/voiceOwner.ts`). `owner-trial-1` is used, so another call needs a new
+ID. A new ID gives exactly one new call.
+
+**How the workflow takes them (drafted on `claude/rc4-voice-docs`).** `REVIEWED_COMMIT` and `TRIAL_ID` are
+two lines at the top of `.github/workflows/deploy-owner-voice.yml`. A second test changes those two lines
+and nothing else, and Cowork reviews that diff. Every stage commit message must then be exactly
+`Owner voice stage: <stage>, trial <TRIAL_ID>, app <first 7 characters of REVIEWED_COMMIT>`. It is the
+run's name, so when Luis approves he sees the stage, the trial and the code. The run refuses a mismatch,
+a malformed trial ID (`owner-trial-<number>`) or a commit that isn't 40 hex characters.
+
+| # | Step | Who | Needs |
+| --- | --- | --- | --- |
+| A | ChatGPT commits the features on PR #23 (new commit X) | ChatGPT | Luis's feature list |
+| B | Claude and Cowork review X: owner-voice, app and Worker tests, the local call rehearsals, the deploy dry run, no owner code in the beta or regular builds, and any change to `worker/wrangler.voice-owner.toml` (bindings, migrations) | Claude, Cowork | A |
+| C | Claude changes the two lines: `REVIEWED_COMMIT` = X, `TRIAL_ID` = `owner-trial-2`; Cowork reviews the diff | Claude, Cowork | B |
+| D | **Luis's explicit go** for one more paid call of up to three minutes | **Luis** | C |
+| E | Claude pushes to `claude/owner-voice-deploy`, in one push: a commit bringing the reviewed workflow byte for byte, then `Owner voice stage: origin, trial owner-trial-2, app <X>`. One run: new code, voice off | Claude pushes; **Luis approves the run** | D |
+| F | Signed-out checks; Cowork checks signed in that the page says voice off | Claude, Cowork | E |
+| G | `Owner voice stage: live, trial owner-trial-2, app <X>`, then the call, then `off` | Claude pushes; **Luis approves each run** | F, and D covers it |
+| H | Afterwards: usage and cost, then revoke the key and delete both Cloudflare tokens (they expire 2027-01-03 anyway) | Cowork, **Luis** | G |
+
 ## The call (iPhone, Safari)
 
 Before: open the page in Safari and sign in through Cloudflare Access. Turn the volume up and the

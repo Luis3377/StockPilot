@@ -39,9 +39,10 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   `closed` 52044367185, `origin` 52045651475, `live` 52046898654, `off` 52051222308. Luis made his one
   paid call on his iPhone (9:32 PM Central, Dec 26: "went very well"). Now: voice `false`, Access for Luis
   only, previews off; secrets, trial ID and trial store untouched (one call only: `owner-trial-1` is
-  used). Scanner, beta and production unchanged throughout. Open: the actual usage and cost (Cowork
-  reads them), Luis's acceptance notes, revoking the key and deleting both Cloudflare tokens. No further
-  paid call without Luis's approval. Plan: `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`.
+  used). Scanner, beta and production unchanged throughout. Actual cost $0.09 (OpenAI, read by Cowork;
+  may still lag). Luis plans one more test before Monday, possibly with new features: not approved yet,
+  so he keeps the key and tokens for now. The workflow change for a new reviewed commit and trial ID is
+  drafted on this branch for Cowork's review. No further paid call without Luis's approval. Plan: `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`.
 - **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
   (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by
@@ -190,9 +191,10 @@ the owner's explicit approval.
 
 ## Decisions needed from the owner
 
-- **Owner voice trial (2026-12-27):** the call is done and voice is off. Luis's: revoke the OpenAI key,
-  delete the two 7-day Cloudflare tokens (Claude's environment and the GitHub environment), give his
-  acceptance notes, and decide what comes next. Any further paid call needs his separate approval.
+- **Owner voice, second test (planned by Luis, not approved):** the features he wants (he'll explain),
+  then his explicit go for a second paid call with a new trial ID. Until then nothing is pushed to
+  `claude/owner-voice-deploy`. The key and both 7-day Cloudflare tokens stay (his choice; the tokens
+  expire 2027-01-03).
 
 Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
 `docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:
