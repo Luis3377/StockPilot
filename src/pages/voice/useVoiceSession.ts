@@ -58,13 +58,13 @@ export function useVoiceSession(turn: (words: string) => string) {
   function speak(reply: string, resume: boolean) {
     clearAudio();
     const id = generation.current;
-    const unavailable = () => pause('No local English voice available. Read the reply below and tap to continue.');
+    const playbackFailed = () => pause('Playback stopped. Read the reply below and tap to continue.');
     if (document.hidden) return pause();
     try {
       const synth = window.speechSynthesis;
       const voices = synth?.getVoices().filter(v => v.localService && /^en(?:-|_|$)/i.test(v.lang));
       const voice = voices?.find(v => v.default) ?? voices?.find(v => v.lang === 'en-US') ?? voices?.[0];
-      if (!voice || !window.SpeechSynthesisUtterance) return unavailable();
+      if (!voice || !window.SpeechSynthesisUtterance) return pause('No local English voice available. Read the reply below and tap to continue.');
       const utterance = new SpeechSynthesisUtterance(reply);
       utterance.voice = voice;
       utterance.lang = voice.lang;
@@ -81,10 +81,10 @@ export function useVoiceSession(turn: (words: string) => string) {
           if (generation.current === id) listen();
         }, 350);
       };
-      utterance.onerror = () => { if (generation.current === id) unavailable(); };
+      utterance.onerror = () => { if (generation.current === id) playbackFailed(); };
       timer.current = window.setTimeout(() => pause('Voice paused. Tap to continue.'), 35000);
       synth.speak(utterance);
-    } catch { unavailable(); }
+    } catch { playbackFailed(); }
   }
 
   function listen() {

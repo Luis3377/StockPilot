@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, AudioLines, Mic, Pause, RotateCcw } from 'lucide-react';
 import { useAppState } from '../../data/store';
 import { chooseItem, respond, reviewable, welcome, type Session } from '../../domain/conversation';
@@ -12,7 +12,7 @@ import { useDialogs } from '../dialogs/DialogHub';
 import { useVoiceSession } from './useVoiceSession';
 import './conversation.css';
 
-type Exchange = { user: string; reply: string };
+type Exchange = { id: number; user: string; reply: string };
 
 export function ConversationDialog({ onClose }: { onClose: () => void }) {
   const dialogs = useDialogs();
@@ -26,13 +26,15 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
   const [resetting, setResetting] = useState(false);
   const transcript = useRef<HTMLDivElement>(null);
   const current = useRef(session);
+  const nextId = useRef(0);
   const draft = session.draft;
   const hasWork = !!(draft || session.pending || words.trim());
 
   function record(user: string, next: Session) {
     current.current = next;
     setSession(next);
-    setHistory(h => [...h, { user, reply: next.reply }].slice(-8));
+    const exchange = { id: nextId.current++, user, reply: next.reply };
+    setHistory(h => [...h, exchange].slice(-8));
     return next.reply;
   }
   function turn(text: string) {
@@ -43,10 +45,21 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
   const speaking = audio.phase === 'speaking';
   const live = listening || speaking;
 
-  useEffect(() => {
+  const latestId = history.at(-1)?.id;
+  const lastRevealed = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
     const log = transcript.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [history, audio.interim]);
+    const body = log?.closest<HTMLElement>('[data-dialog-body]');
+    if (!log || !body || (!audio.interim && lastRevealed.current === latestId)) return;
+    lastRevealed.current = latestId;
+    // Only new speech or a new exchange moves the log. Leave the outer scroll
+    // position alone while someone is using the picker or another body control.
+    log.scrollTop = log.scrollHeight;
+    if (body.contains(document.activeElement) && !log.contains(document.activeElement)) return;
+    const bottom = body.getBoundingClientRect().bottom;
+    const gap = log.getBoundingClientRect().bottom - bottom;
+    body.scrollTop = Math.max(0, body.scrollTop + gap + 6);
+  }, [latestId, audio.interim]);
 
   const selected = data.items.find(i => i.id === session.itemId);
   const sale = draft?.kind === 'sale' ? draft : null;
@@ -77,12 +90,19 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
   const suggestPrice = draft?.kind === 'purchase' && salesEnabled(settings) && !session.comparing;
   const choices = !history.length ? examples : session.choices ?? (suggestPrice
     ? ['What if I sell ' + (draft.item.quantity === 1 ? 'it' : 'them') + ' for 35 each?'] : []);
-  const micLabel = speaking ? 'Interrupt and speak' : listening ? 'Pause microphone' : history.length ? 'Resume voice' : 'Start voice';
+  const micLabel = speaking ? 'Interrupt and speak' : listening ? 'Listening… Pause microphone' : history.length ? 'Resume voice' : 'Start voice';
 
   return (
     <Dialog open onClose={onClose} onRequestClose={() => audio.pause()} testId="conversation" title="Voice conversation"
       dismissOnBackdrop={false} hasDraft={hasWork} confirmDiscard={hasWork}
-      footerTop={
+      footerTop={<>
+        {draft && !resetting && <div data-testid="pinned-draft"
+          className="mb-2 flex flex-wrap items-baseline gap-x-2 rounded-lg bg-accent-soft px-2 py-1.5 text-xs font-semibold text-ink">
+          <span>Unsaved {sale ? 'sale' : 'purchase'}</span>
+          <span className="whitespace-nowrap tabular-nums">{draft.kind === 'purchase' ? draft.item.quantity : draft.quantity} ×</span>
+          <span className="min-w-0 flex-1 truncate">{draft.kind === 'purchase' ? draft.item.name : selected?.name ?? draft.name}</span>
+          <span className="whitespace-nowrap tabular-nums">{money(draft.total)} total</span>
+        </div>}
         <form className="mb-3 flex items-center gap-2" onSubmit={e => { e.preventDefault(); submit(words); }}>
           <input className={inputClass + ' border-line-strong'} aria-label="Your reply" placeholder="Type a reply…" autoComplete="off"
             value={words} disabled={resetting} maxLength={400} onFocus={() => audio.pause()}
@@ -90,7 +110,7 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
           <IconButton label="Send reply" disabled={!words.trim() || resetting} type="submit"
             className="size-11 shrink-0 bg-accent text-accent-ink hover:bg-accent-hover"><ArrowUp className="size-5" /></IconButton>
         </form>
-      }
+      </>}
       footer={<>
         <DialogCancel>{hasWork ? 'Cancel' : 'Done'}</DialogCancel>
         {draft && !resetting && <Button variant="primary" disabled={!reviewable(session, ctx) || !!words.trim() || !!audio.interim}
@@ -98,7 +118,7 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
       </>}
     >
       <div className="space-y-3">
-        {!resetting && <section className="rounded-2xl bg-surface-2 px-3 py-3 text-center">
+        {!resetting && <section className="rounded-2xl bg-surface-2 px-3 py-3 text-center" data-has-turns={history.length > 0}>
           {audio.supported && <div className="flex flex-wrap items-center justify-center gap-2">
             <button type="button" className="inline-flex items-center gap-3 rounded-full px-2 text-sm font-semibold text-ink"
               disabled={!!words.trim()} aria-label={micLabel} onClick={() => listening ? audio.pause() : audio.listen()}>
@@ -113,14 +133,15 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
             {audio.notice || (speaking ? 'Speaking… Tap Interrupt to take your turn.' : listening ? 'Say “pause” to stop listening.' :
               !audio.supported ? 'Type or use keyboard dictation. Your keyboard may send speech to its provider.' :
               words.trim() ? 'Send or clear your reply to resume voice.' :
+              history.length ? 'Replies play aloud. Your browser may send audio to its speech provider.' :
               'Voice reads replies aloud and listens again after each turn. Your browser may send audio to its speech provider. StockPilot keeps no recording.')}
           </p>
         </section>}
 
-        <div ref={transcript} role="log" aria-label="Conversation" aria-live="polite"
+        <div ref={transcript} role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"
           className="max-h-[28dvh] space-y-3 overflow-y-auto overscroll-contain text-sm [overflow-wrap:anywhere]" tabIndex={0}>
           {!history.length && <p className="text-base font-medium text-ink">{welcome.reply}</p>}
-          {history.map((turn, index) => <div key={index} className="space-y-2">
+          {history.map(turn => <div key={turn.id} className="space-y-2">
             <p className="ml-auto w-fit max-w-[92%] rounded-2xl rounded-br-sm bg-accent px-3 py-2 text-accent-ink">
               <span className="sr-only">You said </span>{turn.user}
             </p>
@@ -130,12 +151,12 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         {draft && <div className="space-y-1 rounded-xl bg-accent-soft p-3 text-sm text-ink [overflow-wrap:anywhere]">
-          <p className="text-xs font-semibold text-accent-text">Unsaved {sale ? 'sale' : 'purchase'}</p>
+          <p className="text-xs font-semibold text-accent-text">{sale ? 'Sale details' : 'Purchase details'}</p>
           {draft.kind === 'purchase' ? <>
             <p className="font-semibold">{draft.item.quantity} × {draft.item.name} · {money(draft.total)} total</p>
             <p>{[formatDate(draft.item.purchaseDate), draft.item.condition, draft.item.source].filter(Boolean).join(' · ')}</p>
           </> : <>
-            <p className="font-semibold">{draft.quantity} × {draft.name} · {money(draft.total)} total</p>
+            <p className="font-semibold">{draft.quantity} × {selected?.name ?? draft.name} · {money(draft.total)} total</p>
             <p>{[formatDate(draft.saleDate), draft.platform].filter(Boolean).join(' · ')}</p>
             <p>Fees {money(draft.fees ?? 0)} · Shipping {money(draft.shipping ?? 0)} · Other {money(draft.otherExpenses ?? 0)}</p>
             <SelectField label="Confirm inventory item" disabled={!!session.clarification} value={selected?.id ?? ''} onFocus={() => audio.pause()}

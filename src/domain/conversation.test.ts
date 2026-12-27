@@ -185,3 +185,113 @@ describe('clarifying corrections before review', () => {
     expect(s.choices).toBeUndefined();
   });
 });
+
+describe('SP-050 contextual replies', () => {
+  it('asks for the missing count before pricing plural items and keeps source and date', () => {
+    const start = chat('I bought lamps at a garage sale yesterday');
+    expect(start.reply).toMatch(/how many/i);
+    expect(respond(start, '45 total', ctx).draft).toBeUndefined();
+    expect(respond(start, 'two', ctx).reply).toMatch(/how much/i);
+    expect(chat('I bought lamps at a garage sale yesterday', 'make it three', '45 total').draft)
+      .toMatchObject({ item: { name: 'lamps', quantity: 3, source: 'garage sale', unitCost: 15, purchaseDate: '2026-12-25' } });
+  });
+  it('keeps an existing price and still clarifies the basis after the count', () => {
+    expect(chat('I bought lamps for 50 total').draft).toBeUndefined();
+    expect(chat('I bought lamps for 50 total', '2 items').draft).toMatchObject({ total: 50, item: { quantity: 2 } });
+    expect(chat('I sold Xbox controllers at 30', '2').choices).toEqual(['Total', 'Each']);
+    expect(chat('I sold Xbox controllers at 30', '2', 'each').draft).toMatchObject({ quantity: 2, total: 60 });
+    expect(chat('I bought a pair of shoes for 50').draft).toMatchObject({ item: { quantity: 1 } });
+  });
+  it('accepts make it as a number only when the app asked how many', () => {
+    const limited = { ...ctx, data: withItem({ name: 'lamp', quantity: 2 }).data };
+    const s = respond(welcome, 'I sold 3 lamps for 30 each', limited);
+    expect(s.reply).toMatch(/How many/);
+    const changed = respond(s, 'make it 2', limited);
+    expect(changed.draft).toMatchObject({ quantity: 2, total: 60 });
+    expect(reviewable(changed, limited)).toBe(true);
+    expect(reviewable(respond(changed, 'make it 3', limited), limited)).toBe(false);
+    expect(respond(changed, 'make it 3', limited).reply).toContain('3 items or');
+  });
+  it.each(['12 pounds total', '12 euros each', 'actually £12 total'])('explains currency corrections for %s', text => {
+    const s = chat('Bought three lamps for 45 total');
+    const next = respond(s, text, ctx);
+    expect(next.draft).toEqual(s.draft);
+    expect(next.reply).toMatch(/currency.*USD/i);
+  });
+  it('explains refused future dates and retains the draft', () => {
+    const s = chat('Bought a lamp for 20');
+    const next = respond(s, 'change the date to tomorrow', ctx);
+    expect(next.reply).toMatch(/future|today or yesterday/i);
+    expect(next.draft).toEqual(s.draft);
+  });
+});
+
+describe('SP-050 over-stock quantity retries', () => {
+  const stock = { ...ctx, data: withItem({ name: 'lamp', quantity: 6 }).data };
+
+  it('accepts a valid count after a dollar amount without changing the sale total', () => {
+    const original = respond(welcome, 'I sold ten lamps for 100 total', stock);
+    expect(original.reply).toContain('Only 6 available');
+    const rejected = respond(original, '$2', stock);
+    expect(rejected.reply).toContain('positive whole quantity');
+    expect(rejected.draft).toEqual(original.draft);
+    expect(reviewable(rejected, stock)).toBe(false);
+
+    const corrected = respond(rejected, '2', stock);
+    expect(corrected.draft).toMatchObject({ kind: 'sale', quantity: 2, total: 100 });
+    expect(reviewable(corrected, stock)).toBe(true);
+    expect(respond(corrected, 'make it 3', stock).choices).toContain('Price');
+  });
+
+  it('keeps asking after multiple bad answers and another excessive count, preserving each pricing', () => {
+    let s = respond(welcome, 'I sold ten lamps for 10 each with 4 fees', stock);
+    for (const answer of ['0', '1.5', 'seven', '$2', 'sorry']) {
+      s = respond(s, answer, stock);
+      expect(reviewable(s, stock)).toBe(false);
+    }
+    const corrected = respond(s, 'make it two', stock);
+    expect(corrected.draft).toMatchObject({ quantity: 2, total: 20, fees: 4 });
+    expect(reviewable(corrected, stock)).toBe(true);
+  });
+
+  it('does not let a number bypass an intervening fee confirmation', () => {
+    const original = respond(welcome, 'I sold ten lamps for 100 total', stock);
+    const fee = respond(original, 'fees were 10 percent', stock);
+    const stillAsking = respond(fee, '2', stock);
+    expect(stillAsking.draft).toEqual(original.draft);
+    expect(stillAsking.clarification?.kind).toBe('fee');
+    const corrected = respond(respond(stillAsking, 'yes', stock), '2', stock);
+    expect(corrected.draft).toMatchObject({ quantity: 2, total: 100, fees: 10 });
+  });
+});
+
+describe('SP-052 price-shaped answers to a stock count question', () => {
+  const stock = { ...ctx, data: withItem({ name: 'lamp', quantity: 6 }).data };
+  const original = respond(welcome, 'I sold ten lamps for 100 total', stock);
+
+  it.each(['two total', '2 total', 'two each', 'make it 2 each', 'actually two in total', '2 per item'])('clarifies %s without editing either value', answer => {
+    const ask = respond(original, answer, stock);
+    expect(ask.reply).toContain('2 items or $2.00');
+    expect(ask.draft).toEqual(original.draft);
+    expect(reviewable(ask, stock)).toBe(false);
+    const quantity = respond(ask, 'Quantity', stock);
+    expect(quantity.draft).toMatchObject({ quantity: 2, total: 100 });
+    expect(reviewable(quantity, stock)).toBe(true);
+    expect(respond(ask, 'Keep original', stock).draft).toEqual(original.draft);
+  });
+
+  it.each([['two total', 2], ['2 each', 20]] as const)('keeps the basis on an explicit price choice after %s', (words, total) => {
+    const chosen = respond(respond(original, words, stock), 'Price', stock);
+    expect(chosen.draft).toMatchObject({ quantity: 10, total });
+    expect(chosen.reply).toContain('$' + total + '.00');
+    expect(chosen.reply).toContain('How many');
+    expect(respond(chosen, '2', stock).draft).toMatchObject({ quantity: 2, total: total === 2 ? 2 : 4 });
+  });
+
+  it('reads an explicit change back even when the quantity is still too high', () => {
+    const s = respond(original, 'two dollars each', stock);
+    expect(s.draft).toMatchObject({ total: 20, quantity: 10 });
+    expect(s.reply).toMatch(/\$20.00.*Only 6 available/);
+    expect(respond(original, 'the total was 2 total', stock).draft?.total).toBe(2);
+  });
+});

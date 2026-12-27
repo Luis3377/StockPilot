@@ -58,13 +58,13 @@ problem with a workaround · **S4** minor polish.
 | SP-044 | A bare correction can multiply a purchase or sale quantity | S2 | Voice / Drafts | Fixed, live in the beta since 2026-12-26 (`d4a1126`, run 5) |
 | SP-045 | Price phrasing, count changes before price and possessives can block matching | S3 | Voice / Drafts | Fixed, live in the beta since 2026-12-26 (`d4a1126`, run 5) |
 | SP-046 | Worker integration check failed once in CI: the dev server's proxy reported a refused upload as a 500 | S4 | Tests / AI backend | Fixed (test only), `claude/rc4-voice-docs` |
-| SP-047 | Voice conversation: from the 9th exchange, screen readers get no new reply (or the whole log again) | S3 | Voice / Accessibility | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
+| SP-047 | Voice conversation: from the 9th exchange, screen readers get no new reply (or the whole log again) | S3 | Voice / Accessibility | Fixed, live in the beta since 2026-12-27 (`f2c84b9`, run 6); retest pending |
 | SP-048 | Voice conversation: screen reader announcements happen while the microphone is open, and replies are spoken twice | S3 | Voice / Accessibility | Open, live in `d4a1126`; needs a real screen reader check |
-| SP-049 | Voice conversation on phones: the unsaved draft card slides out of view while Review stays available | S3 | Voice / Layout | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
-| SP-050 | Voice conversation: small wording gaps and a label mismatch | S4 | Voice | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
-| SP-051 | Voice conversation on phones: the window jumps back to the transcript and hides the item picker you scrolled to | S3 | Voice / Layout | Fixed on PR #22 (`f2c84b9`), confirmed in Claude’s review; not deployed |
-| SP-052 | Voice conversation: answering "How many did you sell?" with "two total" changes the sale price instead | S3 | Voice / Drafts | Live in `d4a1126`. Fixed on PR #22 (`f2c84b9`), confirmed in Claude’s review; not deployed |
-| SP-053 | Voice conversation on phones: the newest reply slides out of view when the keyboard shrinks the window, and the item picker starts below the fold | S4 | Voice / Layout | Open: noted in Claude’s review of `f2c84b9`; not a blocker |
+| SP-049 | Voice conversation on phones: the unsaved draft card slides out of view while Review stays available | S3 | Voice / Layout | Fixed, live in the beta since 2026-12-27 (`f2c84b9`, run 6); retest pending |
+| SP-050 | Voice conversation: small wording gaps and a label mismatch | S4 | Voice | Fixed, live in the beta since 2026-12-27 (`f2c84b9`, run 6); retest pending |
+| SP-051 | Voice conversation on phones: the window jumps back to the transcript and hides the item picker you scrolled to | S3 | Voice / Layout | Fixed, live in the beta since 2026-12-27 (`f2c84b9`, run 6); retest pending |
+| SP-052 | Voice conversation: answering "How many did you sell?" with "two total" changes the sale price instead | S3 | Voice / Drafts | Live in `d4a1126`. Fixed, live in the beta since 2026-12-27 (`f2c84b9`, run 6); retest pending |
+| SP-053 | Voice conversation on phones: the newest reply slides out of view when the keyboard shrinks the window, and the item picker starts below the fold | S4 | Voice / Layout | Open, live in `f2c84b9` (since 2026-12-27); noted in Claude’s review; not a blocker |
 
 ## Details
 
@@ -739,3 +739,47 @@ and the sale review browser test cover the fix. See `docs/beta/VOICE_RETEST.md`.
   item" picker is below the footer (already so on `d4a1126`). Saying the SKU works.
 - **Fix suggestion:** re-reveal the newest reply on a resize only while focus is in the reply box or
   nowhere in the dialog; bring the picker into view when the reply asks to choose.
+
+### SP-047 to SP-052 — ChatGPT’s notes on the fixes (PR #22, live as `f2c84b9`)
+
+#### SP-047 — Transcript identity
+Claude Code found that using list positions as keys in `d4a1126` rewrote all eight nodes
+when a ninth arrived. Each exchange now gets its own ID before the state update.
+The browser test tracks the seven retained DOM nodes and the single addition.
+Screen reader behavior still needs device confirmation.
+
+#### SP-048 — Competing speech
+The app and a screen reader can both speak a reply, and announcements may reach the
+microphone. Keep this open separately from SP-047. Test speaker playback and microphone
+reopening with real VoiceOver before outside testing. See the device checklist.
+
+#### SP-049 — Draft visibility
+After several exchanges on a phone, the scrolling body could show a hypothetical sale
+and hide the purchase being reviewed. The footer now shows the real quantity, item
+and total. The latest reply is brought into view above it. The phone tests check both
+the visible amount and the values passed to Review.
+
+#### SP-050 — Conversation context and messages
+Previously “I bought lamps” assumed one, and “make it two” prompted for a price even
+when the app had asked how many. The conversation now handles those count prompts
+explicitly. It also explains rejected currencies and future dates. The microphone's
+accessible name includes its visible listening label, and interrupted playback gets a
+different message from a missing local voice. See `src/domain/conversation.test.ts`
+and `e2e/conversation.spec.ts`.
+
+Cowork found a retry regression in `df9dc44`. After “Only 6 available”, an invalid
+answer such as “$2” cleared the quantity question, leaving a valid “2” stuck in
+the rejection path. The question now stays active until the stock check succeeds.
+Fee and price confirmations take precedence. Unit and browser tests cover the retry.
+
+#### SP-051 — Inventory picker jumps on phones
+Claude Code reproduced this on `4bdb23e` with two brass lamps. Focusing the
+picker paused audio and revealed the transcript again. The layout effect now
+runs on new turns or interim words and respects focus in the dialog body.
+The SP-051 browser test covers microphone pause and resizing with focus.
+
+#### SP-052 — Unexpected repricing during a quantity prompt
+With six lamps, enter ten sold for $100 total and answer “two total”. The price
+parser used to change the total to $2. The count prompt now requires an explicit
+choice and retains the price basis. The stock warning includes the current total.
+See the SP-052 cases in `conversation.test.ts` and `conversation.spec.ts`.

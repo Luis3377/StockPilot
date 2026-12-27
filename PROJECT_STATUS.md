@@ -1,6 +1,14 @@
 # Project status
 
-_Last updated: 2026-12-26 (voice conversation live in the private beta as build `d4a1126-my4zfjnw`; PR #22, voice follow-ups, under review; owner-only AI test on `claude/ai-owner-test`)_
+_Last updated: 2026-12-27 (voice follow-ups live in the private beta as build `f2c84b9-my54tkya`; PR #23, owner-only live voice prototype, approved for one owner trial but not set up; owner-only AI test on `claude/ai-owner-test`)_
+
+## Voice follow-ups · 2026-12-27
+
+PR #22 (`f2c84b9`, SP-047 and SP-049 to SP-052) passed Claude Code's review and Cowork's tests on the
+same commit, and is live in the private beta since 2026-12-27 (run 6, approved by Luis). Keep SP-048
+open until the microphone and announcement behavior is tested on an iPhone with VoiceOver; SP-053 (S4)
+is open for the same retest. Resolve and verify SP-047 through SP-049 on a real phone before inviting
+outside testers.
 
 ## Review before beta deployment
 
@@ -11,22 +19,19 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
 
 ## Where things stand
 
-- **Voice conversation is live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
-  Cloudflare Access): build **`d4a1126-my4zfjnw`**, commit `d4a1126287efeafd846199689e059cd837fb9ca9`
-  (`beta` = `codex/voice-conversation`, PR #21 = `dc5925d` + spoken back-and-forth, corrections,
-  percentage fees, resale what-ifs and the SP-042 to SP-045 fixes), deployed 2026-12-26 22:23 UTC by
-  run 52017081053 (run 5); new deployment `a7350b1f.stockpilot-beta.pages.dev`. The owner's go for
-  `d4a1126`, private beta only, was relayed by Cowork from his chat (4:12 PM Central); `beta` was
-  fast-forwarded from `dc5925d` (no force) and the run waited until **Luis3377 approved it in
-  GitHub**. Before the push: Claude's review and full release checks on `d4a1126`, Cowork's test pass
-  on the same commit. After: feedback link inserted, no form address in either log or the artifact,
-  every address `302`s signed out, production untouched (`QA_RESULTS.md`). Cowork kept a tab open on
-  `dc5925d`, so the update notice can finally be checked.
-- **Voice follow-ups (PR #22, `codex/voice-followups`), next beta candidate `f2c84b9`, not deployed:**
-  SP-047, SP-049 to SP-052 fixed. Claude's review and release checks on `f2c84b9` (2026-12-27): approve
-  for the beta (full suite 531 passed, 0 failed; upgrade, version guard, paid-AI guard all pass). Needs
-  Cowork's pass on the same commit, then Luis's go and his approval of the run. SP-048 and SP-053 (S4)
-  stay open for the real-phone retest.
+- **Voice follow-ups are live in the private beta** (`https://stockpilot-beta.pages.dev`, behind
+  Cloudflare Access): build **`f2c84b9-my54tkya`**, commit `f2c84b9a08ac40ab4c37766d46bae393d8d068bd`
+  (`beta` = `codex/voice-followups`, PR #22 = `d4a1126` + SP-047, SP-049 to SP-052), deployed
+  2026-12-27 00:54 UTC by run 52033949479 (run 6); new deployment `65f1cef3.stockpilot-beta.pages.dev`.
+  Luis answered "yes" to putting `f2c84b9` on the private beta (6:49 PM Central, relayed by Cowork);
+  `beta` was fast-forwarded from `d4a1126` (no force) and the run waited until **Luis3377 approved it in
+  GitHub**. Before: Claude's review and release checks and Cowork's pass on the same commit. After:
+  feedback link inserted, no form address in either log, every address `302`s signed out, production
+  untouched (`QA_RESULTS.md`). Next: Cowork's signed-in retest on Luis's desktop.
+- **Voice conversation was live in the private beta** (2026-12-26 22:23 UTC to 2026-12-27 00:54 UTC):
+  build `d4a1126-my4zfjnw` (PR #21), run 52017081053 (run 5), deployment `a7350b1f`, approved by
+  Luis3377 after his go relayed by Cowork.
+
 - **Owner-only live voice prototype (PR #23, `codex/owner-live-voice`), not deployed, paid AI off:**
   Claude's re-review of `02d9c94` (2026-12-27): all five conditions from `f04f4cc` met; approve for one
   owner-only trial. Needs Luis's go for that commit, his own Access, OpenAI project, key and hard limit,
@@ -128,12 +133,12 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
 
 ## Next step
 
-1. **Cowork, on `d4a1126`:** the update notice in the tab kept open on `dc5925d`; the baseline figures;
-   the rest of the RC4 retest (the guide's "Status" lists what's left); the voice checklist with a real
-   microphone and a real iPhone (Luis), including SP-048 with VoiceOver on the speaker.
-2. **PR #22 (voice follow-ups):** Claude's review and Cowork's pass on the same final commit, then the
-   owner's go for that named commit, Claude's release checks, the fast-forward and his approval of the
-   run. Cowork keeps a tab open on `d4a1126` beforehand.
+1. **Cowork, on `f2c84b9`:** the signed-in retest on Luis's desktop (the update notice in the tab kept
+   open on `d4a1126`, SP-051, SP-052); the rest of the RC4 retest; the voice checklist with a real
+   microphone and a real iPhone (Luis), including SP-048 with VoiceOver on the speaker and SP-053.
+2. **PR #23 (owner-only live voice, `02d9c94`):** approved by Claude for one owner-only trial. Needs the
+   owner's go for that exact commit and his own setup (Access, OpenAI project, key, hard limit); nothing
+   is set up, and no key or spending is authorized.
 3. **Owner:** publish and open both feedback forms before inviting anyone (checklist B4a); the About
    wording for dictation (decision 10); then the rest of checklist part B and the "go" to invite
    testers.
@@ -223,6 +228,15 @@ version guard, it can't open them at all).
 _None._
 
 ## Session log
+
+### Session (voice follow-ups live) — 2026-12-27
+- Reviewed PR #22 at `f2c84b9` and ran every release check on a clean checkout: approve (SP-051 and
+  SP-052 fixed; SP-053, S4, filed). Cowork passed the same commit (533 passed in the full suite).
+- Re-reviewed PR #23 at `02d9c94`: all five earlier conditions met; approve for one owner-only trial.
+- Owner's "yes" for `f2c84b9`, relayed by Cowork. `beta` fast-forwarded `d4a1126..f2c84b9` (no force).
+  Run 52033949479 (run 6): build passed; Luis3377 approved the deploy himself. Post-deploy: "Feedback
+  link inserted", no form address in the logs, every address `302`s signed out, production still
+  `281d57b`.
 
 ### Session (voice conversation live) — 2026-12-26
 - Owner's go for `d4a1126`, private beta only, relayed by Cowork. Release checks on a clean checkout

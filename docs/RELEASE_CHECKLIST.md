@@ -79,6 +79,15 @@ back-and-forth, corrections, percentage fees and what-ifs)
 | R18 | Your **"go" for the named commit**; `beta` fast-forwarded, the build passes, the run waits for your approval in GitHub | Owner → Claude | Done 2026-12-26: go relayed by Cowork; run 52017081053 (run 5) approved by the owner; build `d4a1126-my4zfjnw`, deployment `a7350b1f`; log says "Feedback link inserted"; every address `302`s signed out |
 | R19 | Retest on the live beta: the update notice (tab kept open on `dc5925d`), baseline figures, the voice retest (`docs/beta/VOICE_RETEST.md`) with a real microphone and iPhone, SP-048 with a real screen reader | Cowork, Owner | Open |
 
+**Voice follow-ups** (`codex/voice-followups`, PR #22, `f2c84b9` = `d4a1126` + SP-047, SP-049 to SP-052)
+
+| # | Item | Who | Status |
+| --- | --- | --- | --- |
+| R20 | Claude's independent review and Cowork's test pass on the same commit; findings filed | Claude, Cowork | Done 2026-12-27: both passed `f2c84b9`; SP-053 (S4) filed (`QA_RESULTS.md`) |
+| R21 | Full browser suite and unit runs on the commit; upgrade check (Oct 28 release and `d4a1126`), version guard, paid-AI refusal, feedback-link step, layout specs with CI's fonts | Claude | Done 2026-12-27, all passed |
+| R22 | Your **"go" for the named commit**; `beta` fast-forwarded, the build passes, the run waits for your approval in GitHub | Owner → Claude | Done 2026-12-27: go relayed by Cowork; run 52033949479 (run 6) approved by the owner; build `f2c84b9-my54tkya`, deployment `65f1cef3`; log says "Feedback link inserted"; every address `302`s signed out |
+| R23 | Retest on the live beta: the update notice (tab kept open on `d4a1126`), SP-051 and SP-052 signed in, the voice retest on a real iPhone, SP-048 with VoiceOver, SP-053 | Cowork, Owner | Open |
+
 ## B. Go / no-go before inviting testers
 
 | # | Item | Who | Status |

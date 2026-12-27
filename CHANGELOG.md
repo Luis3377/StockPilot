@@ -4,7 +4,20 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
-## [Unreleased] — voice conversation, `codex/voice-conversation` (PR #21, on top of `dc5925d`; in the private beta since 2026-12-26 as build `d4a1126-my4zfjnw`)
+## [Unreleased] — Voice review fixes (PR #22, `f2c84b9`; in the private beta since 2026-12-27 as build `f2c84b9-my54tkya`)
+
+- The inventory picker stays in place when listening stops or the dialog resizes.
+- During a stock shortage, “two total” now prompts for quantity or price before
+  changing the draft. The stock warning also reads the sale total back.
+
+## [Unreleased] — Voice conversation follow-ups (PR #22; in the private beta since 2026-12-27, build `f2c84b9-my54tkya`)
+
+- If a sale exceeds stock, you can retry the quantity after an invalid reply without starting over. The original price basis stays in place.
+- Longer conversations keep the seven most recent exchanges intact when the eighth slot rolls over. The new exchange enters the transcript once.
+- A pinned summary keeps the current purchase or sale and its total above the reply box, even while the conversation compares hypothetical prices.
+- Voice conversation now asks for a count when it recognizes an uncounted plural such as “lamps”. After “How many did you sell?”, it accepts “make it two”. Other ambiguous corrections still require clarification. Currency, date and playback messages are more specific.
+
+## [Unreleased] — voice conversation, `codex/voice-conversation` (PR #21, on top of `dc5925d`; in the private beta 2026-12-26 as build `d4a1126-my4zfjnw`, now inside `f2c84b9-my54tkya`)
 
 - Ambiguous corrections now ask whether the number is a count or a price. Review stays disabled until the question is resolved. You can correct a count while the price is still missing.
 - Both voice modes understand “a dozen” and “at 10 each”. Sale matching handles “my”, “our” and “the”. Conversation mode confirms a percentage fee against the sale total and checks again if that total changes.
@@ -17,7 +30,7 @@ All notable user-visible changes to StockPilot. Format follows
 
 - **Talk to StockPilot** on Overview and Inventory prepares editable purchase and sale drafts, finds items by name or SKU and answers supported questions. Browser speech recognition is optional. The paid scanner stays off.
 
-## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; in the private beta since 2026-12-26, first as part of build `dc5925d-my4vwefl`, now inside `d4a1126-my4zfjnw`)
+## [Unreleased] — beta release candidate 4, `claude/beta-rc-4` (on top of `claude/beta-rc-3`; in the private beta since 2026-12-26, first as part of build `dc5925d-my4vwefl`, now inside `f2c84b9-my54tkya`)
 
 Database version (2), backup format and stored records are unchanged.
 

@@ -5,6 +5,20 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Voice follow-ups (`f2c84b9`) deployed to the private beta (run 6)
+
+| Check | Result |
+| --- | --- |
+| Owner's go | "yes" to "Do you approve putting the voice update (version f2c84b9) on your private beta?", 6:49 PM Central, relayed by Cowork; covers that commit and the private beta only |
+| Push | `beta` fast-forwarded `d4a1126..f2c84b9` (no force); the three commits are PR #22's, reviewed and passed by Claude and Cowork |
+| Run 52033949479 (run 6) | Build: 840 unit tests, beta build with the stand-in address. Deploy waited in the `beta` environment until **Luis3377 approved it**; finished 00:54 UTC; build `f2c84b9-my54tkya`, deployment `65f1cef3.stockpilot-beta.pages.dev` |
+| Feedback link | "Feedback link inserted (1 place(s) in 1 file(s))"; no form address in the build or deploy log |
+| Signed out | `302` to Cloudflare Access on the root, `/version.json`, `/manifest.webmanifest`, `/assets/`, `65f1cef3` (root and `/version.json`), and the older `a7350b1f`, `a5f8bec8`, `d0efa57c` |
+| Records | GitHub deployment for `f2c84b9`: success (`d4a1126` now inactive). Production still `281d57b`; last Pages run Oct 28 |
+
+Next: Cowork's signed-in retest on Luis's desktop (update notice in the tab kept on `d4a1126`, SP-051,
+SP-052), then the real-iPhone voice retest (SP-048, SP-053).
+
 ## 2026-12-27 — Re-review of the owner-only live voice prototype at `02d9c94` (PR #23), read only
 
 Against the five conditions from the `f04f4cc` review. The app code outside `src/ownerVoice` matches
@@ -203,6 +217,28 @@ clean checkout of `dc5925d`.
   and **SP-043** (S4: hints for other currencies and over-large cents point at the wrong thing;
   listening stops silently when the app is hidden).
 - **Lessons:** the voice button is hidden while practicing, and no lesson step points at it.
+## 2026-12-26 — PR #22 review fixes
+
+The new unit cases reproduced SP-052 on `4bdb23e`. The previous local phone build
+also reproduced SP-051 and the $2 total. After the changes, typecheck, 840 unit
+tests and all 26 conversation browser checks passed. Two new tests cover focus
+and resize with duplicate SKUs and a quantity clarification preserving $100.
+Chromium desktop and phone sizes used simulated speech. Real Safari remains open.
+
+## 2026-12-26 — SP-050 quantity retry on PR #22
+
+Two new tests reproduced the dead end on `df9dc44`. After the fix all 831 unit tests passed,
+including the intervening fee confirmation and repeated invalid count cases. A local beta build
+passed the targeted Playwright test on desktop and phone-sized Chromium. With six lamps in
+stock, “$2” kept Review disabled. “2” then enabled Review for two lamps at 100 total.
+
+## 2026-12-26 — Voice follow-ups from d4a1126
+
+- SP-047, SP-049 and SP-050 on `codex/voice-followups`. Seven new unit cases failed on the original commit. The updated voice suites passed 79/79. TypeScript and the local regular and beta builds passed.
+- The existing AI question mapping test hit its 5 second timeout during concurrent browser testing. The full app suite passed 828/828 with one worker after the browser runs ended, with unchanged assertions and timeouts.
+- Playwright with local Chromium on desktop and phone-sized layouts passed 18/18 conversation checks. After refining short-screen scrolling, 8/8 focused checks passed on the updated build. These runs overlap. Turn nine retained seven original DOM nodes. At 320 × 640 the projected profit and the pinned purchase total were both in view.
+- Audio events were simulated. Physical VoiceOver and microphone testing remain open. This work does not resolve SP-048 or change the owner-only candidate. See the [retest steps](docs/beta/VOICE_RETEST.md).
+
 ## 2026-12-26 — Cowork voice corrections on PR #21
 
 - Before changes, 17 new cases failed on `643da89`. After changes, 72/72 focused unit tests passed. The full app check passed with 821 tests, TypeScript and the regular build. The final combined quantity and price confirmation was also covered by the focused rerun.

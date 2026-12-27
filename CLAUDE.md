@@ -53,12 +53,12 @@ approval; never create or push `beta` without the owner's explicit "go".
 - **Beta release candidate 2:** `claude/beta-rc-2` = `claude/beta-rc-1` @ `4c938a7` + the fixes
   from the first beta's QA (SP-018 to SP-033). Deployed 2026-12-25 as `f5261ab` (build
   `f5261ab-my3espgm`), replaced by RC3. Move `beta` only by fast-forward, never force.
-- **What's live in the beta: voice conversation,** `beta` = `d4a1126` (build `d4a1126-my4zfjnw`,
-  run 52017081053, approved by the owner 2026-12-26). `codex/voice-conversation` (ChatGPT, PR #21) =
-  `dc5925d` (RC4 + voice entry, `codex/voice-entry-beta`) + spoken back-and-forth. **Start new work
-  from `d4a1126`.** ChatGPT's follow-ups are on `codex/voice-followups` (PR #22): until those are
-  finished, stay out of `src/pages/voice` and `src/domain/voice*`. Retest guides:
-  `docs/beta/VOICE_RETEST.md`, `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`.
+- **What's live in the beta: voice follow-ups,** `beta` = `f2c84b9` (build `f2c84b9-my54tkya`,
+  run 52033949479, approved by the owner 2026-12-27). `codex/voice-followups` (ChatGPT, PR #22) =
+  `d4a1126` (voice conversation, PR #21) + SP-047, SP-049 to SP-052. **Start new work from `f2c84b9`.**
+  ChatGPT's owner-only live voice prototype is on `codex/owner-live-voice` (PR #23, not deployed, paid
+  AI off): stay out of `src/pages/voice`, `src/domain/voice*` and `src/ownerVoice` while ChatGPT works
+  there. Retest guides: `docs/beta/VOICE_RETEST.md`, `docs/beta/COWORK_RC4_RETEST_HANDOFF.md`.
 - **Beta release candidate 4:** `claude/beta-rc-4` = `claude/beta-rc-3` + the damaged-backup
   message, SP-041, a clean-browser restore test and the feedback link inserted at deploy time from
   the secret `BETA_FEEDBACK_URL` (never put the link in the repository: it's public). Live as part
