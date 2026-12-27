@@ -1,0 +1,127 @@
+import { recordedPurchaseDate } from '../../domain/actions';
+import { computeSale, daysWithoutSale, itemCostValue, salesByItem, salesInRange, stockStatus } from '../../domain/calc';
+import { isValidISODate, periodRange, type DateRange } from '../../domain/dates';
+import { formatMoney, fromCents, toCents } from '../../domain/money';
+import type { Item } from '../../domain/types';
+import { matchItem } from '../../insights/assistant';
+import {
+  expensesCalculation, inventoryCostCalculation, inventorySpendCalculation, inventoryWorthCalculation,
+  itemRankingCalculation, profitCalculation, projectedProfitCalculation, revenueCalculation,
+  slowMovingCalculation, type CalcContext, type Calculation,
+} from '../../insights/calculations';
+import { lowStockSection } from '../../insights/rules';
+import { salesEnabled } from '../../lib/modes';
+import type { Args, ToolCall } from './tools';
+
+export const failure = (error: 'invalid' | 'not_allowed' | 'not_found', message: string) => ({ ok: false as const, error, message });
+export const noSales = () => failure('not_allowed', 'Selling is turned off in this mode.');
+export const missing = () => failure('not_found', 'Check the record ID. Look it up again.');
+export function amount(ctx: CalcContext, n: number) {
+  return { cents: toCents(n), formatted: formatMoney(n, ctx.settings.currency) };
+}
+
+type Period = Args<'rank_items'>['period'];
+function dates(p: Period, today: string): DateRange | null {
+  if ('preset' in p) return periodRange(p.preset === 'last_30_days' ? 'last_30' : p.preset, today);
+  if (!isValidISODate(p.from) || !isValidISODate(p.to) || p.from > p.to || p.to > today) return null;
+  return { start: p.from, end: p.to, label: p.from + ' – ' + p.to };
+}
+
+const realized = { profit: profitCalculation, revenue: revenueCalculation, expenses: expensesCalculation };
+const inventory = { inventory_cost: inventoryCostCalculation, inventory_worth: inventoryWorthCalculation,
+  projected_profit: projectedProfitCalculation, spend: inventorySpendCalculation };
+
+function figure(ctx: CalcContext, c: Calculation, period: string | DateRange) {
+  return { label: c.title, period, basis: c.period ? 'realized' : c.basis === 'estimate' ? 'projected' : 'recorded',
+    value: c.value === null ? null : amount(ctx, c.value),
+    breakdown: c.lines.map(l => ({ label: l.label, basis: l.basis ?? c.basis, operation: l.op, amount: amount(ctx, l.negative ? -l.amount : l.amount) })),
+    warnings: c.warnings.slice(0, 4) };
+}
+
+function brief(item: Item) {
+  return { item_id: item.id, name: item.name, sku: item.sku, quantity: item.quantity, status: stockStatus(item) };
+}
+const invalidPeriod = () => failure('invalid', 'Supply a valid period ending no later than today.');
+export type ReadCall = Exclude<ToolCall, { name: `propose_${string}` }>;
+
+// Explicit projections only. Never serialize source records, notes, photos, locations or order numbers.
+export function read(ctx: CalcContext, call: ReadCall) {
+  const { data: { items, sales }, settings, today } = ctx;
+  const selling = salesEnabled(settings);
+  const money = (n: number) => amount(ctx, n);
+  const limit = 'limit' in call.args ? call.args.limit ?? 10 : 10;
+  const current = { as_of: today, basis: 'recorded' };
+  switch (call.name) {
+    case 'find_items': {
+      const q = call.args.query.trim().toLowerCase();
+      const best = q === '*' ? null : matchItem(q, items);
+      const matches = items.filter(i => q === '*' || i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q) || i === best);
+      if (best) matches.sort((a, b) => Number(b === best) - Number(a === best));
+      return { ...current, count: matches.length, items: matches.slice(0, limit).map(brief) };
+    }
+    case 'get_item': {
+      const item = items.find(i => i.id === call.args.item_id);
+      if (!item) return missing();
+      const recent = selling ? sales.filter(s => s.itemId === item.id).sort((a, b) => b.saleDate.localeCompare(a.saleDate)).slice(0, 5) : [];
+      return { ...current, ...brief(item), category: item.category, condition: item.condition,
+        purchase_date: recordedPurchaseDate(ctx.data, item), unit_cost: money(item.unitCost), on_hand_cost: money(itemCostValue(item)),
+        asking_price: item.askingPrice === null ? null : money(item.askingPrice),
+        estimated_value: item.estimatedValue === null ? null : money(item.estimatedValue),
+        days_without_sale: selling ? daysWithoutSale(item, sales, today) : undefined,
+        recent_sales: recent.map(s => {
+          const f = computeSale(s);
+          return { sale_id: s.id, date: s.saleDate, quantity: s.quantity, platform: s.platform,
+            revenue: money(f.revenue), realized_profit: money(f.netProfit) };
+        }) };
+    }
+    case 'get_figures': {
+      const { metric, period } = call.args;
+      if (!selling && (metric in realized || metric === 'projected_profit')) return noSales();
+      if (metric === 'profit' || metric === 'revenue' || metric === 'expenses') {
+        const range = period && dates(period, today);
+        if (!range) return invalidPeriod();
+        return figure(ctx, realized[metric](ctx, salesInRange(sales, range), range), range);
+      }
+      if (period) return failure('invalid', 'Historical snapshots unavailable. Use null for current inventory or all-time spend.');
+      return figure(ctx, inventory[metric](ctx), metric === 'spend' ? 'all time' : 'as of ' + today);
+    }
+    case 'compare_periods': {
+      if (!selling) return noSales();
+      const a = dates(call.args.a, today), b = dates(call.args.b, today);
+      if (!a || !b) return invalidPeriod();
+      // changeCalculation assumes adjacent calendar months and profit. Compare the same
+      // domain calculations directly so arbitrary ranges, expenses and revenue also work.
+      const calculate = (r: DateRange) => realized[call.args.metric](ctx, salesInRange(sales, r), r);
+      const first = calculate(a), second = calculate(b);
+      return { a: figure(ctx, first, a), b: figure(ctx, second, b),
+        a_minus_b: money(fromCents(toCents(first.value!) - toCents(second.value!))) };
+    }
+    case 'rank_items': {
+      if (!selling) return noSales();
+      const range = dates(call.args.period, today);
+      if (!range) return invalidPeriod();
+      const ranked = itemRankingCalculation(ctx, salesInRange(sales, range), range, call.args.by);
+      return { period: range, basis: 'realized', label: ranked.title, count: ranked.records.length,
+        items: ranked.records.slice(0, limit).map(r => ({ item_id: r.id, name: r.label, detail: r.detail,
+          units: r.parts.units, revenue: money(r.parts.revenue), profit: money(r.parts.profit) })) };
+    }
+    case 'slow_movers': {
+      if (!selling) return noSales();
+      const days = call.args.min_days ?? settings.slowMovingDays;
+      const slow = slowMovingCalculation({ ...ctx, settings: { ...settings, slowMovingDays: days } });
+      const byId = new Map(items.map(i => [i.id, i]));
+      return { ...current, min_days: days, count: slow.records.length, total_cost: money(slow.value!),
+        items: slow.records.slice(0, limit).map(r => {
+          const item = byId.get(r.id)!;
+          return { ...brief(item), days_without_sale: daysWithoutSale(item, sales, today), cost: money(r.parts.cost) };
+        }) };
+    }
+    case 'restock_candidates': {
+      const alerts = lowStockSection(items);
+      const pace = salesByItem(salesInRange(sales, periodRange('last_30', today)));
+      return { ...current, summary: alerts.insufficient ?? alerts.summary, count: alerts.findings.length,
+        items: alerts.findings.slice(0, limit).map(({ item }) => ({ ...brief(item), alert_level: item.lowStockThreshold,
+          units_sold_last_30_days: selling ? (pace.find(p => p.key === item.id)?.unitsSold ?? 0) : undefined })) };
+    }
+  }
+}
