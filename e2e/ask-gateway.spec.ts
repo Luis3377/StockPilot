@@ -12,7 +12,7 @@ import { nav, onboard } from './helpers';
 type Upstream = (input: Record<string, unknown>[], response: ServerResponse) => void;
 const test = base.extend<{ gateway: Harness & { respond: Upstream; requests: string[]; origin: string } }>({
   gateway: async ({}, use) => {
-    const h = harness({ ...ENV, APP_ORIGIN: '', AI_PERSON_PER_MINUTE: '30' });
+    const h = harness({ ...ENV, APP_ORIGIN: '' });
     const jwt = await accessJwt('tester@example.com');
     const requests: string[] = [];
     const fixture = Object.assign(h, { requests, origin: '', respond: (() => { throw Error('Unexpected upstream'); }) as Upstream });
@@ -225,4 +225,26 @@ test('gateway provider timeout settles the reservation and restores input', asyn
   expect(g.logs.at(-1)).toMatchObject({ outcome: 'ai_timeout', costMicros: expect.any(Number) });
   expect(g.logs.at(-1)?.costMicros).toBe(g.logs.at(-1)?.reservedMicros);
   expect(g.sent).toHaveLength(1);
+});
+
+test('GW-01 · six quick questions can each use two tool rounds before the seventh is refused', async ({ page, gateway: g }) => {
+  test.setTimeout(60_000);
+  expect(ENV.AI_PERSON_TURNS_PER_MINUTE).toBe('6');
+  expect(ENV.AI_PERSON_REQUESTS_PER_MINUTE).toBe('40');
+  // The harness clock is fixed, so every reservation here falls in one minute.
+  g.respond = (_, res) => {
+    const n = g.sent.length;
+    const item = n % 3 ? functionCall('find_items', { query: n % 3 === 1 ? 'lamp' : 'games', limit: 1 }, 'q' + n)
+      : message('Finished question ' + n / 3, 'm' + n);
+    stream(res, completed([item]));
+  };
+  await enter(page);
+  for (let i = 1; i <= 6; i++) {
+    await send(page, 'Look up both categories ' + i);
+    await expect(page.getByText('Finished question ' + i, { exact: true })).toBeVisible();
+  }
+  await send(page, 'Seventh question');
+  await expect(btn(page, 'Retry AI')).toBeVisible();
+  expect(g.logs.at(-1)?.outcome).toBe('rate_limited');
+  expect(g.sent).toHaveLength(18);
 });

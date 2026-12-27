@@ -24,7 +24,8 @@ export interface GatewayEnv {
   APP_ORIGIN?: string;
   AI_PERSON_DAY_USD?: string;
   AI_PERSON_MONTH_USD?: string;
-  AI_PERSON_PER_MINUTE?: string;
+  AI_PERSON_TURNS_PER_MINUTE?: string;
+  AI_PERSON_REQUESTS_PER_MINUTE?: string;
   AI_TOTAL_DAY_USD?: string;
   AI_TOTAL_MONTH_USD?: string;
   AI_VOICE_DAY_MINUTES?: string;
@@ -121,8 +122,13 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
   if (totalDay > totalMonth) problems.push('AI_TOTAL_DAY_USD is above AI_TOTAL_MONTH_USD');
   if (personMonth > totalMonth) problems.push('AI_PERSON_MONTH_USD is above AI_TOTAL_MONTH_USD');
   if (personDay > personMonth) problems.push('AI_PERSON_DAY_USD is above AI_PERSON_MONTH_USD');
-  const perMinute = whole(env.AI_PERSON_PER_MINUTE, null);
-  if (perMinute === null || perMinute < 1 || perMinute > 60) problems.push('AI_PERSON_PER_MINUTE must be 1 to 60');
+  const turnsPerMinute = whole(env.AI_PERSON_TURNS_PER_MINUTE, null);
+  if (turnsPerMinute === null || turnsPerMinute < 1 || turnsPerMinute > 60) problems.push('AI_PERSON_TURNS_PER_MINUTE must be 1 to 60');
+  const requestsPerMinute = whole(env.AI_PERSON_REQUESTS_PER_MINUTE, null);
+  // One question with every tool round allowed must always fit in the raw ceiling.
+  const oneTurn = REQUEST_LIMITS.maxToolRounds + 1;
+  if (requestsPerMinute === null || requestsPerMinute < oneTurn || requestsPerMinute > 240) problems.push(`AI_PERSON_REQUESTS_PER_MINUTE must be ${oneTurn} to 240`);
+  else if (turnsPerMinute !== null && requestsPerMinute < turnsPerMinute) problems.push('AI_PERSON_REQUESTS_PER_MINUTE is below AI_PERSON_TURNS_PER_MINUTE');
   const voiceDay = whole(env.AI_VOICE_DAY_MINUTES, null);
   const voiceMonth = whole(env.AI_VOICE_MONTH_MINUTES, null);
   if (voiceDay === null || voiceDay > 600) problems.push('AI_VOICE_DAY_MINUTES must be 0 to 600');
@@ -148,7 +154,8 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
     limits: {
       personDayMicros: personDay,
       personMonthMicros: personMonth,
-      personPerMinute: perMinute ?? 1,
+      personTurnsPerMinute: turnsPerMinute ?? 1,
+      personRequestsPerMinute: requestsPerMinute ?? oneTurn,
       totalDayMicros: totalDay,
       totalMonthMicros: totalMonth,
       voiceDaySeconds: (voiceDay ?? 0) * 60,

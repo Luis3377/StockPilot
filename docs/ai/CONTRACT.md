@@ -1,7 +1,7 @@
 # StockPilot AI gateway: contract between the browser and the server (version 1, draft)
 
 _Draft by Claude Code, 2026-12-27, for ChatGPT (phase B, the Ask chat screen and browser tools) and
-Cowork (tests). Branch `claude/ai-core`. Revision 3 (same day): signed server items and exactly what
+Cowork (tests). Branch `claude/ai-core`. Revision 4 (same day): voice (§9). Revision 3: signed server items and exactly what
 the client echoes (§5.1), every tool call relayed (§5.3), ChatGPT's `tools.ts` as the one tool source
 (§6), edit forms for saved records (§6), local reset times (§3), prices and a safe token bound (§8)._
 
@@ -271,13 +271,131 @@ test; a model without a price is refused. Cowork checked OpenAI's prices on Dec 
 
 Which model the gateway uses is Luis's decision.
 
-## 9. Voice (phase C; this part is a placeholder and will be filled in before C starts)
+## 9. Voice (revision 4: ready for ChatGPT to build against)
 
-`POST /api/ai/voice/session` with an SDP offer returns an SDP answer, as the owner trial does
-(`codex/owner-live-voice`). Differences from the trial: per-person seconds instead of one claim per
-trial ID; the server reserves a block of seconds, arms an alarm, and closes the session over the
-side channel when the block runs out and no more allowance is left; the same tools and the same
-draft-only rule as chat; consent and the real-records rule as in §1.
+Live voice runs over WebRTC **directly between the browser and OpenAI**. The gateway only creates the
+call (with the key the browser never sees), sets everything about it, reserves time in blocks,
+and ends the call. Audio, captions and tool results never pass through the gateway. Same rules as
+chat: the person's consent, demo and practice records only (§1), the same ten tools from
+`tools.ts`, drafts only, nothing saved during a call.
+
+What the server sets and the browser can't change: the live model, its instructions, the delegated
+text model with the tools (`delegation: { type: "responses" }`, as in the owner trial), `store: false`,
+and the only three events the page may send over the data channel (`response.item.create`,
+`response.create`, `session.close`; never `session.update`).
+
+### 9.1 Time and money
+- A call is reserved in **blocks of 60 seconds**: the first when it starts, then one at each renewal.
+  Seconds count against the person's daily and monthly voice allowance (`allowance.voiceSeconds`) and
+  money against their allowance and the total budget (§8), both reserved before the block starts.
+- One call lasts at most `maxCallSeconds` (10 minutes in tests).
+- Charged on **wall-clock seconds** from the moment OpenAI created the call until it closed,
+  rounded up, at a fixed rate in code: `gpt-live-1.2` costs $0.05 a minute of active voice (the owner
+  trial's plan, checked Dec 26; the trial's real cost, $0.09, fits it). The gateway reserves and charges
+  **$0.06 a minute** (1,000 micros a second), which also covers the delegated `gpt-6-luna` calls.
+  Silence is counted too, so the charge is never below OpenAI's. A 10-minute call is at most $0.60.
+
+### 9.2 Start: `POST /api/ai/voice/session`
+Headers as for chat (consent, build). JSON body, at most 64 KB:
+
+```json
+{ "offer": "v=0\r\n…", "context": { "mode": "reseller", "currency": "USD", "salesEnabled": true,
+  "today": "2026-12-27", "dataset": "demo" } }
+```
+
+`offer` is the page's complete SDP offer, ICE gathering finished, with exactly one `m=audio` and one
+`m=application` section. Checks in order: sign-in, AI list, voice configured, consent, body and offer,
+context (real records refused, 409), **no other call for this person** (409 `voice_busy`), then the
+first block is reserved and OpenAI is asked to create the call (15 s timeout). The server stores the
+call and schedules its cutoff **before** it returns the answer, so no audio flows without a cutoff.
+201:
+
+```json
+{ "callId": "6f1c…", "answer": "v=0\r\n…",
+  "block": { "seconds": 60, "endsAt": "2026-12-27T21:05:00.000Z" },
+  "maxCallSeconds": 600,
+  "remaining": { "daySeconds": 540, "monthSeconds": 3540 } }
+```
+
+`callId` is the gateway's own ID; OpenAI's session ID stays on the server. If OpenAI created the call
+but anything after fails, the server closes it at once and charges the first block.
+
+### 9.3 Renew: `POST /api/ai/voice/renew` with `{ "callId": "…" }`
+The page renews when 20 seconds or fewer are left in the block, only while the call is live and the
+page is visible. Earlier than 30 seconds before `endsAt` is refused (409 `too_early`), so a page can't
+stock up. 200 with the new `block` and `remaining`; the cutoff moves to the new end.
+
+A refused renewal (`voice_allowance_used`, `daily_allowance_used`, `monthly_allowance_used`, `paused`,
+`budget_exhausted`, 409 `call_too_long`) doesn't cut the call: it runs to the end of the block it has.
+The page says how long is left ("About 20 seconds left") and ends the call at `endsAt`. 404 means the
+call has already ended.
+
+### 9.4 Close: `POST /api/ai/voice/close` with `{ "callId": "…" }`, or `{}` for the person's call wherever it runs
+The page first sends `session.close` over the data channel, then calls this with `keepalive: true`.
+The server also closes the call on OpenAI's side channel (it sends `session.close` and waits up to 8 s
+for `session.closed`), then settles the seconds and money. 200 `{ "usedSeconds", "chargedMicros",
+"allowance" }`. Closing twice is fine; the second answers 404.
+
+**The cutoff:** 5 seconds after `endsAt` (or at `maxCallSeconds`), the server closes the call the same
+way, whatever the page does. If it can't confirm the close, it retries (about six times over a
+minute). If it still can't, it charges every reserved second, **switches voice off for everyone**
+(`status.reason` stays as is for chat; `features.voice` becomes false with `voiceReason:
+"close_unconfirmed"`) and shows it in the owner's report until he resumes. Chat keeps working.
+
+The side channel may replay audio and captions; the server reads only the close acknowledgement and
+keeps or logs nothing else.
+
+### 9.5 In the browser (what ChatGPT builds)
+From OpenAI, over the `oai-events` data channel:
+
+| Event | Use |
+| --- | --- |
+| `session.started` | The call is live: start the block timer |
+| `session.input_transcript.delta` / `session.output_transcript.delta` (`delta`) | Live captions: "You" / "StockPilot" |
+| `response.event` `{ delegation_id, event }` | The delegated text model: `response.created`, `response.output_item.done` (a `function_call` item), `response.completed` / `failed` / `incomplete` / `cancelled` |
+| `session.closed` | The call has ended (by the page, the server or OpenAI) |
+| `error` | End the call: "Voice unavailable. Call stopped." |
+
+Tool loop, as in the owner trial (`src/ownerVoice/events.ts`): collect the `function_call` items of one
+delegated response; when it completes, run each with `checkedCall()` and the same `ToolSession` as
+chat (a failing call answered with `{ ok: false, error: "invalid" }`), send one `response.item.create`
+with a `function_call_output` per call, then one `response.create`. Ignore duplicates and calls of a
+response that failed or was cancelled. At most 4 tool rounds in a row and 12 in a call; past that,
+end the call ("Tool limit reached"). Drafts become the same review cards as in chat.
+
+Captions and cards stay in the page while Ask is open, like the chat transcript: never saved, never
+sent to the gateway. In version 1 a call's captions are shown in the conversation as a finished
+"Voice call" entry but aren't sent to the chat model afterwards.
+
+**Spoken figures can't be checked before they're heard.** The instructions require every figure to
+come from a tool result, the tool's figures appear on screen in the cards, and the call screen says
+"Check figures on screen before you rely on them." That is weaker than chat's rule, where the engine
+checks the words first: Luis's decision whether it's acceptable for testers.
+
+### 9.6 Dropped connections, a locked phone, two tabs
+- **Connection lost:** `failed` or `closed` ends the call at once. `disconnected` waits up to 5 seconds
+  for recovery, then ends it. There's no automatic reconnection or retry: a new call needs a tap and
+  makes a new reservation.
+- **Phone locked, app switched, tab hidden or closed:** the page ends the call on `visibilitychange`
+  (hidden) and on `pagehide`, by data channel and `/voice/close` with `keepalive`. If the page is frozen
+  before it can send, the server's cutoff ends the call at most 65 seconds later, charged until then.
+- **Two tabs, or two devices:** one call per person. The page claims the call for one tab with a
+  `BroadcastChannel` (like lesson ownership in `src/learn/session.ts`); a second start anywhere gets
+  409 `voice_busy` with `retryAfterSeconds`, and the page offers "End the other call" (`/voice/close`
+  with `{}`).
+- **Reload during a call:** the old page's `pagehide` closes it; if not, the new page sees `voice_busy`
+  and can end it.
+- **Midnight UTC during a call:** the next block counts against the new day, and is checked against it.
+- **The owner's pause** refuses new calls and renewals **and closes every running call at once**.
+
+### 9.7 Status, errors and limits
+- `status.features.voice` is true when voice is configured (a priced live model, voice minutes above
+  0, AI on). New fields: `status.voiceReason` (`null`, `"not_configured"` or `"close_unconfirmed"`) and
+  `status.limits.voice: { "blockSeconds": 60, "maxCallSeconds": 600 }`.
+- New errors: 409 `voice_busy` (another call is running), 409 `too_early` (renewal more than 30 s
+  ahead), 409 `call_too_long` (renewal past `maxCallSeconds`), 400 `invalid_request` with `detail:
+  "offer"` for a bad SDP offer. Existing: 429 `voice_allowance_used`, 404 `not_found`.
+- Test limits: 10 minutes a day, 60 a month per person; 10 minutes a call.
 
 ## 10. Owner only
 

@@ -11,6 +11,9 @@
 name = "stockpilot-ai-gateway"
 main = "src/gateway/index.ts"
 compatibility_date = "2026-10-01"
+# Pressing Stop must stop the OpenAI call: an incoming request's signal fires on disconnect only
+# with this flag before compatibility date 2026-11-17 (Cloudflare's compatibility flags page).
+compatibility_flags = ["enable_request_signal"]
 workers_dev = false
 preview_urls = false
 
@@ -36,7 +39,10 @@ AI_TOTAL_MONTH_USD = "10"
 AI_TOTAL_DAY_USD = "2"
 AI_PERSON_MONTH_USD = "3"
 AI_PERSON_DAY_USD = "0.50"
-AI_PERSON_PER_MINUTE = "6"
+# New questions a minute, and every request a minute (tool rounds included; at least 7, so one
+# question with all 6 tool rounds always finishes).
+AI_PERSON_TURNS_PER_MINUTE = "6"
+AI_PERSON_REQUESTS_PER_MINUTE = "40"
 AI_VOICE_DAY_MINUTES = "0"
 AI_VOICE_MONTH_MINUTES = "0"
 
