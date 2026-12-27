@@ -5,6 +5,68 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — iPhone keyboard fix `12e628e` (SP-061, SP-059, SP-060): Claude's review
+
+`codex/ask-stockpilot` @ `12e628e1f8c573057ffe1dc338880b11c78f186e` (ChatGPT), one commit on the live
+`e1e3dba`. Reviewed read-only in a clean checkout; nothing deployed. **Verdict: approve for the private
+beta**, with phone testers still waiting for Luis's real-iPhone retest (`docs/beta/ASK_RETEST.md`), as
+the commit itself says.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` (typecheck, unit tests, build) | Pass, 842 tests |
+| `npm run test:tz` (Chicago, Los Angeles, Tokyo) | Pass, 842 × 3 |
+| `npm run test:worker` | Pass, 88 |
+| Full browser suite, `CI=1`, desktop + iPhone 13 | 567 passed, 0 failed, 0 flaky, 21 skipped (18.0 min) |
+| `scripts/upgrade-check/run.sh` | Passed: no differences |
+| `scripts/version-guard-check/run.sh` | Passed |
+| `scripts/beta-ai-guard-check/run.sh` | Passed |
+| New web addresses in the diff | None |
+
+**What changed.** `src/pages/phoneViewport.ts` makes the Ask screen (and the two Talk sheets, through a
+new `overlayRef` on `Dialog`) follow Safari's *visual* viewport: `top` = `visualViewport.offsetTop`,
+`height` = `visualViewport.height`, updated on its `resize` and `scroll` events and on window resize.
+On phones the Ask shell is `position: fixed`, so the document no longer scrolls and Safari's pan can't
+push the composer above the screen. While the keyboard is open (`innerHeight - visualViewport.height >
+100`) the header, demo banner, tabs and hint hide, "· Demo mode" moves into the title, and a short
+landscape view puts the title beside the composer. SP-059: a stock change while a sale draft is open now
+reopens the count question, so "1" is accepted. SP-060: the test fix proposed in my `e1e3dba` review.
+
+**Extra phone probe** (beta build, iPhone 13 profile, Safari-style reports where only the visual viewport
+changes; `scratchpad/sp061/probe.cjs`), all pass:
+- a pan in five steps (0 to 336 px): Send and the field stay inside the visible area; the document stays
+  at scroll 0; demo mode stays labelled;
+- 60 scroll events with random pans: the shell lands on the last one;
+- a 60 px difference (hardware keyboard bar): no compact layout; pinch zoom (scale 2): inline sizes cleared;
+- a browser whose whole page shrinks with the keyboard (Firefox on Android works this way): the composer
+  stays visible, without the compact layout; `e1e3dba` scrolled the document by up to 52 px there, this
+  build doesn't;
+- rotation with the keyboard open (portrait, 844 × 340 landscape, back): title, field and Send visible,
+  76 px of transcript, no sideways scroll; keyboard closed: full height again;
+- leaving Ask with the keyboard layout on: nothing left behind on Inventory;
+- Talk over an inventory scrolled to 400 px: field and Preview visible, and the inventory keeps 400 px
+  through opening, typing and closing (same as `e1e3dba`);
+- desktop 1366 × 900 and a 1024 × 1366 tablet: the phone rules don't apply.
+
+**Reading of real iOS Safari behaviour** (not testable in Chromium; for Luis's retest):
+- `window.innerHeight` stays at the layout viewport height when Safari's keyboard opens (only the visual
+  viewport shrinks), so the keyboard test works there. If a browser shrinks `innerHeight` too, only the
+  compact layout is lost; the composer still follows the visible area (probe above).
+- The `scroll` listener fires during Safari's keyboard animation. Each event moves the fixed shell, which
+  can trail by a frame: a brief shake while the keyboard opens would be cosmetic.
+- Home Screen app: the same viewport rules apply. Two things to look at: after closing the keyboard,
+  WebKit has sometimes left the viewport offset until the next event (a gap at the bottom); and the top
+  safe-area padding stays while typing, which may show as an empty strip at the top.
+- Rotation: Safari can report a stale height for one event while rotating; the next event corrects it.
+- `Dialog` `overlayRef`: a stable module-level ref callback with React 19 cleanup; only the two Talk sheets
+  pass it. On the `fixed inset-0` overlay, an inline `height` with `top` makes `bottom: 0` ignored, as
+  intended. Closing the sheet runs the cleanup.
+- Outside the fix: screens 1024 px wide and up (an iPad in landscape, a 12.9-inch iPad upright) use the
+  desktop layout, where Safari scrolls the field into view itself. Check an iPad if any tester uses one.
+
+Small notes, not blocking: Cowork's retest should include closing the keyboard in the Home Screen app,
+and watching for a shake as the keyboard opens.
+
 ## 2026-12-27 — Ask StockPilot (`e1e3dba`) deployed to the private beta (run 7)
 
 | Check | Result |

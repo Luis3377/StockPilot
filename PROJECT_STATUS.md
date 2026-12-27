@@ -1,6 +1,15 @@
 # Project status
 
-_Last updated: 2026-12-27 (Ask StockPilot `e1e3dba` live in the private beta as build `e1e3dba-my5fa7h0`, run 7 approved by Luis; owner-only live voice trial done, $0.09, voice off; owner-only AI test on `claude/ai-owner-test`)_
+_Last updated: 2026-12-27 (iPhone keyboard fix `12e628e` approved by Claude Code, awaiting Luis's real-iPhone retest; Ask StockPilot `e1e3dba` live in the private beta as build `e1e3dba-my5fa7h0`, run 7 approved by Luis; owner-only live voice trial done, $0.09, voice off; owner-only AI test on `claude/ai-owner-test`)_
+
+## iPhone keyboard fix · 2026-12-27
+
+Luis's real-iPhone test of `e1e3dba` found SP-061 (S2): the keyboard panned the page and pushed the Ask
+composer off the top. ChatGPT's fix `12e628e` on `codex/ask-stockpilot` (with SP-059 and SP-060) passed
+Claude Code's review: every check and the full suite pass, plus an extra phone probe (`QA_RESULTS.md`).
+Phone testers stay on hold until Luis retests on his iPhone in Safari and the Home Screen app
+(`docs/beta/ASK_RETEST.md`). Deploying it needs Luis's "go" for that commit. AI work continues on
+`claude/ai-core` (gateway contract `docs/ai/CONTRACT.md`) and, for ChatGPT, `codex/ask-ai`.
 
 ## Ask StockPilot Phase A · 2026-12-27
 
