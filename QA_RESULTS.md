@@ -5,6 +5,67 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — `codex/ai-full` @ `93fd13f` (ChatGPT): Claude's review
+
+`93fd13f8e2040a2724b53d686367cda6d4d74898` merges, in one commit:
+- `80cd568` (the owner-test candidate);
+- `8563bfe` (`claude/ai-core`: the extract route and long lists);
+- `ead75cc` (`claude/price-paid`);
+- `ad3278e` (ChatGPT's receipt review).
+
+The merge commit also changes 18 files itself (+424/−272 beyond a plain merge of its parents), so
+those were read line by line. **Verdict: approve, for the owner-only test on demo records** as the
+next candidate after `80cd568`. Not for the beta, and nothing deployed.
+
+| Check | Result |
+| --- | --- |
+| Receipt screen uses only the price-paid engine | Yes. `receiptPlan` (`src/ai/attachments/costs.ts`) no longer splits anything: it builds a `LotInput` with `method`, each line's `pricePaid` (from `pricePaidForLine`) and `adjustedCost` for an edited row, and shows `previewLot`'s `splitCost` and `share`. Unbalanced edits are refused by the engine's `allocation` error. No `splitCents` left in the attachments code |
+| What the person confirms is what is saved | Yes. Save stays disabled until a second engine preview matches every row on screen, cent for cent, and the costs add up to the receipt. Inside the commit, before any write, each saved line's method, quantity, price paid, cost and unit cost are checked against the review, else *"The costs changed. Review the receipt again before saving."* A document's lines can't be added, removed or re-counted in the lot form, so receipt prices can't land on the wrong line. Typed costs go through `parseMoneyInput` |
+| Backup and restore, both ways | Scratch tests through the real review path (`decode`, `receiptDetails`, `lotInput`, `receiptPlan` with a cent moved, `createLot`, the document fields), then `createBackup`/`parseBackup`. A price-paid receipt lot is a version-2 backup and restores here identical, `sourceDocument` and `sourceIdentifier` included. Run in a `12e628e` checkout (the live beta), that backup is refused (*"newer version"*). A receipt with no prices (equal split) is version 1: the beta opens it with the same costs but **drops** `sourceDocument` and `sourceIdentifier` (note 1). A backup made by `12e628e` restores in `93fd13f` unchanged. The browser test pins $10 + $30 with $4 tax, $2 shipping and a $2 discount → $11 and $33, with and without a hand-set cent, and restores both an older backup and the new one |
+| Extract route wiring | The client sends the contract's body to `POST /api/ai/attachments/extract`, and reads `notes.itemsOmitted` (the route always sends it; any line left out blocks the result) and the document allowance. The client only runs on a loopback address with demo records, the `attachments` feature on and current consent. The owner Worker sets no `AI_ATTACHMENTS_ENABLED`, so the route is off there (it needs `"true"`). The browser tests drive the real gateway handler (`e2e/localGateway.ts`) with a fake OpenAI |
+| Long lists (from my notes) | `propose_purchase` now caps at 20 lines. A reply cut off at the token cap keeps the drafts already made and says "That list is too long for one reply. Send it in parts of 20 lines." (the gateway sends an empty `state`, the client checks it). A browser test covers it through the real gateway |
+| Earlier review note 3 (`3d45795`) | Fixed: a `not_found` close after "End the other call" refreshes the status instead of failing |
+| `npm run check` | Pass: 928 tests in 64 files, typecheck, build |
+| Worker | Typecheck clean; 277 tests in 21 files |
+| Browser, desktop + iPhone 13 | `attachments`, `ask-gateway`, `lots` and `restore-drill` specs: **86 passed**, no retries |
+| Owner rehearsal (`scripts/ask-owner-rehearsal/run.sh`) | Passed (2.0 min): the same stages, calls and totals as on `80cd568` ($0.1126 spent, nothing held, 8 requests, 1 min 52 s of voice) |
+| Builds, 19 markers | Public and beta: no AI marker (no `/api/ai/`, extract route, PDF reader, receipt screen, consent header, voice events), apart from the old "Chat history" string in 1 beta file. Owner AI build: all present, plus the PDF reader's 2 files. "By price paid" is in every build: it is the non-AI engine (note 2) |
+
+Notes (none blocks the owner test):
+1. **Older builds drop the document fields from a version-1 backup.** `backupVersionFor` counts only
+   price-paid data, so a receipt lot split equally without prices, or an item from a photo, opens in
+   the beta without `sourceDocument` (duplicate check) and `sourceIdentifier` (the reviewed barcode or
+   SKU). The costs are unchanged. It matters only once attachments reach the beta. Either count these
+   fields as version 2 or accept it, as for earlier fields.
+2. **Price paid is in every build of this branch**, not only the AI one. It must not reach the beta
+   before the database guard (`docs/PRICE_PAID_GUARD.md`, awaiting Luis).
+3. Nit: the receipt total and discount use `Number()` after a strict format check that blocks
+   anything else. Not a defect, but the house rule is `parseMoneyInput`.
+4. Process: 424 lines of new code inside a merge commit are hard to review and to revert. Next time,
+   commit fixes separately and merge without changes.
+5. Before attachments can be tried at the owner's address, two things need Luis's separate go:
+   - the client's loopback-only check must allow that address;
+   - `AI_ATTACHMENTS_ENABLED` must be switched on.
+
+## 2026-12-27 — Owner-only AI test, stage closed: run started, waiting for Luis's approval
+
+Luis's go (5:39 PM CT, relayed by Cowork): *"Yes, I approve uploading 80cd568 with AI off to its own
+private address, setting up the GitHub approval step, and restricting Cloudflare sign-in to my
+email."* Paid AI, extra spending, real records and tester access still need his separate approval.
+
+- `claude/ask-owner-deploy` @ `93303ca` = `80cd568` + one commit: `REVIEWED_COMMIT` pinned to
+  `80cd5688ef7f7f7b1b04681f85e271eecdae16ff`, `ask-owner-stage` = `closed`. The commit message is
+  exactly `Ask owner stage: closed, app 80cd568`, the line the workflow requires (no co-author
+  lines, which would break that match). `claude/ask-owner` is unchanged at `80cd568`.
+- Before the push, the workflow's own checks were run locally on `80cd568`:
+  - the AI client is in the build, and no test hooks are;
+  - the page's inline script matches the Worker's security policy;
+  - the Worker is `stockpilot-ask-owner` with `AI_ENABLED = "false"` and voice at 0 minutes;
+  - `wrangler deploy --dry-run` bundles it (103.6 KiB).
+- Run [52190274806](https://github.com/Luis3377/StockPilot/actions/runs/52190274806): the build job
+  passed. The upload job is **waiting for the `ask-owner` environment, reviewer Luis3377 only**.
+  Claude doesn't approve it.
+
 ## 2026-12-27 — Owner-only AI test candidate `80cd568` (`claude/ask-owner`): Claude's verdict
 
 `80cd5688ef7f7f7b1b04681f85e271eecdae16ff` = `72a2691` (Claude: one Worker for the app and the

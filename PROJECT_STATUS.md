@@ -43,6 +43,14 @@ paid service. **No upload, GitHub environment, key or paid call has been made.**
   - continuity between voice and text: `docs/ai/CONTRACT.md` §12, `claude/ai-core` @ `925ade6`;
   - the database guard: `docs/PRICE_PAID_GUARD.md`, `claude/price-paid` @ `7568d8f`.
 
+**Then (5:39 PM CT): Luis's go for stage closed only.**
+- Run [52190274806](https://github.com/Luis3377/StockPilot/actions/runs/52190274806)
+  (`claude/ask-owner-deploy` @ `93303ca`, app `80cd568`, AI off) is waiting for his approval.
+- Claude reviewed ChatGPT's `codex/ai-full` @ `93fd13f` (owner test plus the price-paid receipt
+  review and the extract route): **approve** for the owner-only demo test, not the beta. Details in
+  `QA_RESULTS.md`.
+- Nothing past stage closed without his separate go.
+
 **Decision for Luis (before price paid reaches the beta, not before):** the browser database guard
 (`docs/PRICE_PAID_GUARD.md`).
 - **Why it's needed.** An older build's next save of anything would rewrite every lot in that
