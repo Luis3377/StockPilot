@@ -5,6 +5,27 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — PR #22 at `f2c84b9` (SP-051, SP-052): review and release checks, read only
+
+`codex/voice-followups` = `4bdb23e` + one commit. `d4a1126` (live) is an ancestor, so `beta` can
+fast-forward to it. Checked on a clean checkout of `f2c84b9`.
+
+| Check | Result |
+| --- | --- |
+| `npm run check`, `npm run test:tz`, Worker tests, feedback-link tests | Pass: 840 unit tests (and 840 in each of Chicago, Los Angeles, Tokyo), Worker 88, 5 |
+| Full browser suite (`CI=1`, desktop + iPhone 13, 4 workers) | 531 passed, 0 failed, 21 skipped, 19.7 min; 2 marked flaky (`count.spec.ts:76`, `:108`, desktop): the first attempts hit "This screen couldn’t be loaded" because Claude's own `npm run check` rebuilt `dist/` (the folder the test server serves) at that moment. The whole count file then passed 40/40 (5 repeats, both projects, no retries) |
+| Layout, conversation, voice and label specs with the CI fonts | 55 passed, 7 skipped |
+| Upgrade check from the Oct 28 release and from `d4a1126` | No differences, both |
+| Version guard; beta paid-AI guard | Pass; pass |
+| Feedback-link step on a workflow-equivalent beta build (50 files) | Inserts a correctly shaped form address, removes the stand-in when unset, refuses another address |
+| Standard (production) build | No speech or conversation code |
+| SP-051, iPhone 13, microphone on, scrolled to the picker | Fixed: tapping the picker (pauses the microphone) and the 15 s listening timeout leave it in view; choosing an item, a suggestion button, or sending from the reply box shows the new reply |
+| SP-051 with the keyboard shrinking the window to 380 px | The pinned draft and reply box stay visible; the newest reply is hidden until the next one (SP-053, S4) |
+| SP-052 and about 25 engine cases | Fixed: "two total", "two each", "three altogether" ask "items or $?"; every price change while the count question is open is said ("I have $2.00 total. Only 6 available…"); earlier money, fee and count cases unchanged |
+
+**Verdict: approve `f2c84b9` for the private beta**, once Cowork passes the same commit and Luis gives
+his go. SP-048 (real screen reader) and SP-053 (S4) stay open for the real-phone retest.
+
 ## 2026-12-26 — Review of the owner-only live voice prototype (`f04f4cc`, PR #23), read only
 
 ChatGPT's `codex/owner-live-voice` = `4bdb23e` + one commit: a separate Worker

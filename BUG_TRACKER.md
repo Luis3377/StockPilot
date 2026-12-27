@@ -62,8 +62,9 @@ problem with a workaround · **S4** minor polish.
 | SP-048 | Voice conversation: screen reader announcements happen while the microphone is open, and replies are spoken twice | S3 | Voice / Accessibility | Open, live in `d4a1126`; needs a real screen reader check |
 | SP-049 | Voice conversation on phones: the unsaved draft card slides out of view while Review stays available | S3 | Voice / Layout | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
 | SP-050 | Voice conversation: small wording gaps and a label mismatch | S4 | Voice | Live in `d4a1126`. Fix on PR #22 (`4bdb23e`), confirmed in Claude’s review; not deployed |
-| SP-051 | Voice conversation on phones: the window jumps back to the transcript and hides the item picker you scrolled to | S3 | Voice / Layout | Open: new on PR #22 (`4bdb23e`), not deployed |
-| SP-052 | Voice conversation: answering "How many did you sell?" with "two total" changes the sale price instead | S3 | Voice / Drafts | Open: live in `d4a1126`; for PR #22 |
+| SP-051 | Voice conversation on phones: the window jumps back to the transcript and hides the item picker you scrolled to | S3 | Voice / Layout | Fixed on PR #22 (`f2c84b9`), confirmed in Claude’s review; not deployed |
+| SP-052 | Voice conversation: answering "How many did you sell?" with "two total" changes the sale price instead | S3 | Voice / Drafts | Live in `d4a1126`. Fixed on PR #22 (`f2c84b9`), confirmed in Claude’s review; not deployed |
+| SP-053 | Voice conversation on phones: the newest reply slides out of view when the keyboard shrinks the window, and the item picker starts below the fold | S4 | Voice / Layout | Open: noted in Claude’s review of `f2c84b9`; not a blocker |
 
 ## Details
 
@@ -726,3 +727,15 @@ and the sale review browser test cover the fix. See `docs/beta/VOICE_RETEST.md`.
   changes ("I changed the total to $2.00. Only 6 available…").
 - For the record (S4): "I bought the boots for 40" gives "I have 1 boots"; the new plural check counts
   "the" as a quantity.
+
+### SP-053 — Voice conversation on phones: two small visibility gaps
+- **Found:** 2026-12-27, Claude Code's review of PR #22 at `f2c84b9`, iPhone 13 profile, beta build.
+- **Keyboard:** with focus in the reply box, shrinking the window from 664 to 380 px (what a keyboard
+  does where it resizes the page) leaves the newest reply below the visible area until the next reply
+  arrives. `f2c84b9` removed the resize observer along with the jump fixed as SP-051. The pinned draft
+  and the reply box stay visible, and the next reply is shown. Safari on iPhone normally lays the keyboard
+  over the page instead, so check it on a real phone (the voice retest covers it).
+- **Picker:** right after "Which SKU did you sell? Choose it below or say its SKU", the "Confirm inventory
+  item" picker is below the footer (already so on `d4a1126`). Saying the SKU works.
+- **Fix suggestion:** re-reveal the newest reply on a resize only while focus is in the reply box or
+  nowhere in the dialog; bring the picker into view when the reply asks to choose.

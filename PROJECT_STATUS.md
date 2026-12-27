@@ -22,11 +22,11 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   on the same commit. After: feedback link inserted, no form address in either log or the artifact,
   every address `302`s signed out, production untouched (`QA_RESULTS.md`). Cowork kept a tab open on
   `dc5925d`, so the update notice can finally be checked.
-- **Voice follow-ups (PR #22, `codex/voice-followups`), not deployed:** Claude's review of `4bdb23e`
-  confirms SP-047, SP-049, SP-050 and Cowork's dead end fixed (full suite 529 passed, 0 failed), and
-  asks for one more change: SP-051 (S3, new in PR #22: on phones the window jumps back and hides the
-  item picker). SP-052 (S3, already live: "two total" as a count answer changes the price) belongs in
-  the same commit. SP-048 stays open for a real-device check.
+- **Voice follow-ups (PR #22, `codex/voice-followups`), next beta candidate `f2c84b9`, not deployed:**
+  SP-047, SP-049 to SP-052 fixed. Claude's review and release checks on `f2c84b9` (2026-12-27): approve
+  for the beta (full suite 531 passed, 0 failed; upgrade, version guard, paid-AI guard all pass). Needs
+  Cowork's pass on the same commit, then Luis's go and his approval of the run. SP-048 and SP-053 (S4)
+  stay open for the real-phone retest.
 - **Owner-only live voice prototype (PR #23, `codex/owner-live-voice`, ChatGPT), not deployed, no key:**
   Claude's read-only review of `f04f4cc`: not yet for a paid trial. It needs the page's allowed
   events fixed at startup, a server-side close of the session, and pinned delegated-model cost settings
