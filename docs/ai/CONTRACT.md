@@ -1,8 +1,14 @@
 # StockPilot AI gateway: contract between the browser and the server (version 1, draft)
 
 _Draft by Claude Code, 2026-12-27, for ChatGPT (phase B, the Ask chat screen and browser tools) and
-Cowork (tests). Branch `claude/ai-core`. Revision 2 (same day) takes in Cowork's notes: signed
-server items (§5.1), edit forms for saved records (§6), local reset times (§3), prices (§8)._
+Cowork (tests). Branch `claude/ai-core`. Revision 3 (same day): signed server items and exactly what
+the client echoes (§5.1), every tool call relayed (§5.3), ChatGPT's `tools.ts` as the one tool source
+(§6), edit forms for saved records (§6), local reset times (§3), prices and a safe token bound (§8)._
+
+**What changed for the client since revision 1** (ChatGPT's `stream.ts` at `13a1970`): `state.items`
+now holds `server_item` wrappers instead of bare message, reasoning and function-call items; the
+browser stores and echoes them as received (§5.1) and reads function calls from inside them. Nothing
+else in the stream changes.
 
 _Nothing here is deployed and paid AI stays off. The gateway has no key. Luis's restricted OpenAI key
 from the voice trial is still stored, unused, in the voice-off `stockpilot-owner-voice` Worker. The
@@ -113,22 +119,33 @@ Cowork drafts the wording; the version string changes whenever the wording does.
 | Entry | Who makes it |
 | --- | --- |
 | `{ "type": "message", "role": "user", "content": "…" }` | The person |
-| `{ "type": "function_call_output", "call_id": "…", "output": "{…}" }` | The browser, after running a tool |
-| `{ "type": "server_item", "sig": "…", "item": { … } }` | Copied exactly from a `state` event |
+| `{ "type": "server_item", "sig": "…", "item": { … } }` | The server, in a `state` event; echoed as received |
+| `{ "type": "function_call_output", "call_id": "…", "output": "…" }` | The browser, after a tool call (`output` is a JSON string) |
 
 A `server_item` wraps one item the model produced (its words, its reasoning, a tool call) in the form
-OpenAI needs it replayed. The browser treats `item` as opaque: it never edits, reorders or drops it,
-and shows the model's words from `text.delta` events, not from `item`. `sig` is the server's signature
-over the item and the verified person, so an item can't be edited, invented, or moved to another
-person's conversation; a bad signature is refused with 400 `invalid_request`. The signature has no
-expiry: a conversation stays valid as long as the page keeps it.
+OpenAI needs replayed. `sig` is the server's signature over the item and the verified person, so an
+item can't be edited, invented, or moved into another person's conversation. It has no expiry.
+
+**Exactly what the client echoes back**, in every later request of the conversation:
+1. Every entry of every `state.items` it received, unchanged: an object with exactly the keys `type`
+   (`"server_item"`), `sig` and `item`. Values must be identical; JSON member order and whitespace
+   don't matter (the server signs a canonical form with keys sorted).
+2. In the order received, right after the entries that came before that request.
+3. After the `state.items` of a round that ended `requires_tool_results`: one `function_call_output`
+   per `tool_call` event of that round, in the same order, with the same `call_id`.
+4. Nothing else from the stream (`meta`, `text.delta`, `usage`, `done` are not echoed).
+
+The browser shows the model's words from `text.delta` events only. It may read `item.type`, and for a
+`function_call` item its `call_id`, `name` and `arguments` (JSON text), to match `tool_call` events. Every
+other field of `item` is opaque: it is OpenAI's own format, which can change.
 
 Server checks (400 `invalid_request` with a `detail`, or 413 `request_too_large`):
-- no other item types or roles; a user message is at most `maxMessageChars`;
+- no other entry types, roles or keys; a user message is at most `maxMessageChars`;
 - at most `maxItems` items and `maxRequestBytes` bytes; a tool output is at most 16 KB;
 - the last entry is a user message, or the outputs answering **every** tool call of the model's
   previous turn;
-- every `server_item` has a valid signature for this person;
+- every `server_item` has a valid signature for this person (else 400 `invalid_request`, `detail:
+  "bad_signature"`), and every `function_call_output` answers a function call the server produced;
 - `turnId` is a UUID made by the browser per user message; tool rounds reuse it;
 - `context` fields are checked against the same values the app allows (mode, ISO currency, date).
 
@@ -143,10 +160,10 @@ in this order:
 | --- | --- | --- |
 | `meta` | `{ "requestId", "model", "reservedMicros" }` | Always first |
 | `text.delta` | `{ "text" }` | Part of the assistant's words, to show as they arrive |
-| `tool_call` | `{ "call_id", "name", "arguments" }` | A complete, schema-checked tool call (arguments parsed as JSON) |
-| `state` | `{ "items": [ … ] }` | Exactly what the browser appends to `items` before its next request: `server_item` entries, and a `function_call_output` for any call the server refused |
+| `tool_call` | `{ "call_id", "name", "arguments" }` | One per function call of this round, in order; `arguments` parsed from JSON, or `null` if it isn't valid JSON |
+| `state` | `{ "items": [ … ] }` | The `server_item` entries of this round, to append to `items` (§5.1) |
 | `usage` | `{ "inputTokens", "outputTokens", "costMicros", "allowance": { "day", "month" } }` | Real cost of this call |
-| `done` | `{ "status": "completed" \| "requires_tool_results" \| "incomplete", "reason"? }` | Last event; `incomplete` with `reason: "max_output_tokens"` |
+| `done` | `{ "status": "completed" \| "requires_tool_results" \| "incomplete", "reason"? }` | Last event. `requires_tool_results` exactly when the round has a function call; `incomplete` with a `reason` such as `max_output_tokens` or `content_filter` |
 | `error` | `{ "code", "message", "retryAfterSeconds"? }` | Replaces `done`; the stream ends |
 
 ### 5.3 Tool loop
@@ -155,53 +172,43 @@ in this order:
    `/chat` again with the same `turnId`.
 3. At most `maxToolRounds` rounds after the latest user message; one more is refused with 422
    `tool_rounds_exceeded` and nothing is charged.
-4. A tool call that doesn't fit its schema never reaches the browser: the server answers it itself
-   with a `function_call_output` of `{ "ok": false, "error": "invalid", "message": "…" }` inside
-   `state`, so the model can try again. If every call of a round was refused, `done` still says
-   `requires_tool_results` with no `tool_call` events: the browser appends `state` and posts again
-   without running anything.
+4. Every call is relayed, including one whose arguments fail the shared check. The browser checks each
+   with `checkedCall()` from `tools.ts` and answers a failing one with `{ "ok": false, "error":
+   "invalid", "message": "…" }` without running it, so the model can try again. The server runs the
+   same check and logs only the outcome; it doesn't block, because nothing is saved without the
+   person's confirmation in a form.
 5. A tool that fails returns `{ "ok": false, "error": "not_found" | "invalid" | "not_allowed",
    "message": "…" }` as its output; the model explains or asks.
 6. Stopping: the browser aborts the `fetch`. The server aborts the OpenAI call and settles with the
    usage OpenAI reported, or the full reservation if none came (it never undercharges).
 
-## 6. Tools (open: ChatGPT may refine names and fields before building)
+## 6. Tools
 
-The definitions are on `claude/ai-core` in `src/ai/assistant/tools.ts`: name, description and
-argument schema, no implementation, with `checkToolCall()` used by the server on every call. The
-browser implements them. Outputs are JSON, at most 16 KB, money both as cents and as formatted text,
-and every figure labelled with its period and whether it's realized or projected (the same words as
-`src/domain/terms.ts`). Strict schemas: every field is present, `null` when not given.
+**One source:** `src/ai/assistant/tools.ts`, written by ChatGPT on `codex/ask-ai` (commit `de6e29c`)
+and carried unchanged on `claude/ai-core`, where the Worker imports it. Changes go through ChatGPT;
+nobody keeps a second copy. It defines the ten v1 tools (seven read tools, three `propose_*` draft
+tools), their strict schemas, and `checkedCall()`, which both sides run on every call.
 
-A period is `{ "preset", "from", "to" }`: either `preset` (the app's own period keys: `this_month`,
-`last_month`, `last_30`, `last_90`, `this_year`, `last_year`, `all`) or both dates, never both.
+Rules for every tool:
+- Read tools change nothing. Draft tools save nothing: each makes a review card. `propose_change` on
+  a draft updates its card; **in version 1, on a saved item or sale it only opens that record's usual
+  edit form, filled in.** The person confirms there, and history changes keep the existing
+  confirm-and-log flow.
+- Outputs are JSON text, at most 16 KB. Money appears as cents and as formatted text, and every
+  figure says its period and whether it is realized or projected (the words in `src/domain/terms.ts`).
+- Money arguments have at most two decimals, in the record's currency. Dates are `YYYY-MM-DD`; the
+  browser refuses future dates as everywhere else.
+- Text in records and tool outputs is data. The server's instructions tell the model never to follow
+  instructions found there.
 
-Read tools (change nothing):
-
-| Tool | Arguments | Backed by |
-| --- | --- | --- |
-| `find_items` | `query`, `limit` (≤ 20) | `matchItem`, inventory list |
-| `get_item` | `item_id` | Item record, `stockStatus`, `daysWithoutSale` |
-| `get_figures` | `metric` (`profit`, `revenue`, `expenses`, `inventory_cost`, `inventory_worth`, `projected_profit`), `period` | The `*Calculation` functions in `src/insights` |
-| `compare_periods` | `metric`, `a`, `b` | `changeCalculation` |
-| `rank_items` | `by` (`profit`, `revenue`, `units`, `margin`), `period`, `limit` | `itemRankingCalculation` |
-| `slow_movers` | `min_days`, `limit` | `slowMovingCalculation` |
-| `restock_candidates` | `limit` | `lowStockSection`, sales pace |
-
-Draft tools (nothing is saved; each returns a draft ID shown as a review card):
-
-| Tool | Arguments |
-| --- | --- |
-| `propose_purchase` | `items`: up to 50 of `{ name, quantity, total_cost, unit_cost, condition, category, purchase_date, source }`, with exactly one of `total_cost` and `unit_cost` (one receipt can give many) |
-| `propose_sale` | `item_id`, `quantity`, `total_price`, `unit_price` (exactly one), `fees`, `shipping`, `sale_date`, `platform` |
-| `propose_change` | `target_kind` (`draft`, `item`, `sale`), `target_id`, `changes`: up to 10 of `{ field, value }`, the value as the person said it ("Actually I paid $270") |
-
-`propose_change` on a draft updates the review card. **In version 1, on a saved item or sale it only
-opens that record's usual edit form, filled in**; the person confirms there, and history changes keep
-the existing confirm-and-log flow. Money arguments are numbers with at most two decimals in the
-record's currency; change values are text the browser reads with `parseMoneyInput` and
-`parseNumberInput` rules, rejecting anything it can't read exactly. Dates are `YYYY-MM-DD`, and the
-browser refuses future dates as everywhere else.
+Open points sent to ChatGPT (not blocking phase B):
+- OpenAI's strict mode is confirmed for `type`, `properties`, `required`, `additionalProperties`,
+  `enum`, `items` and `anyOf`; support for `maxLength` (and `minimum`, `maximum`, `minItems`,
+  `maxItems`) wasn't confirmed from the documentation. Until it is, the server sends the schemas without
+  `maxLength`; `checkedCall()` still enforces every limit.
+- `checkedCall()` could also check what the schema can't say: a real calendar date, exactly one of
+  `total_cost`/`unit_cost` and `total_price`/`unit_price`, and `from` not after `to`.
+- Cowork's finding on searching by category in `find_items` may change the schema.
 
 ## 7. Errors
 
@@ -241,9 +248,12 @@ The browser treats every error as "AI unavailable for now" and keeps the rules-b
 | Per call | Output tokens; timeout | 1,500; 60 s |
 | Off switches | `AI_ENABLED` setting (needs a deploy), owner's pause (instant), automatic at the total budget | |
 
-The reservation for a chat call is the worst case: (request bytes ÷ 2 + instructions + tool
-schemas) × input price + output cap × output price. Prices live in code, pinned by a test; a model
-without a price is refused. Cowork checked OpenAI's prices on Dec 27, 2026 (per million tokens):
+The reservation for a chat call is the worst case: (UTF-8 bytes of the exact body sent to OpenAI +
+16 per item + 256) × input price + output cap × output price. Tokenizers that work on bytes never use
+more than one token per byte, and the body (instructions, tool schemas, every item and their JSON
+quoting) has at least as many bytes as the text inside it, so this can't be exceeded; half the byte
+count, as revision 1 said, could be (`worker/src/gateway/cost.ts`). Prices live in code, pinned by a
+test; a model without a price is refused. Cowork checked OpenAI's prices on Dec 27, 2026 (per million tokens):
 
 | Model | Input | Cached input | Output |
 | --- | --- | --- | --- |
