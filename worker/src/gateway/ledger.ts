@@ -11,7 +11,10 @@ import { dayKey, monthKey, type SqlLike } from '../ledgerCore';
 export interface GatewayLimits {
   personDayMicros: number;
   personMonthMicros: number;
-  personPerMinute: number;
+  /** New questions a minute (a chat turn's first request, or a voice call's start). */
+  personTurnsPerMinute: number;
+  /** Every request a minute, tool rounds included: a ceiling against a page that loops. */
+  personRequestsPerMinute: number;
   totalDayMicros: number;
   totalMonthMicros: number;
   voiceDaySeconds: number;
@@ -73,7 +76,7 @@ export class GatewayLedgerCore {
       `CREATE TABLE IF NOT EXISTS gw_voice (period TEXT NOT NULL, user_key TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0,
          reserved INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (period, user_key))`,
       `CREATE TABLE IF NOT EXISTS gw_minute (user_key TEXT NOT NULL, minute INTEGER NOT NULL, requests INTEGER NOT NULL,
-         PRIMARY KEY (user_key, minute))`,
+         turns INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_key, minute))`,
       `CREATE TABLE IF NOT EXISTS gw_reservations (id TEXT PRIMARY KEY, user_key TEXT NOT NULL, feature TEXT NOT NULL,
          created_at INTEGER NOT NULL)`,
       // A reservation is held in the day and month it was made; a voice call extended past
@@ -165,16 +168,21 @@ export class GatewayLedgerCore {
   /**
    * Reserves the most a call can cost (and, for voice, a block of seconds). Refuses without
    * reserving anything if the owner paused AI, the person is going too fast, or the reservation
-   * doesn't fit in what's left of any allowance or budget.
+   * doesn't fit in what's left of any allowance or budget. `newTurn: false` is only for a request
+   * that answers tool calls the server signed (a later round of the same question): it counts
+   * towards the raw request ceiling but not towards the questions a minute.
    */
-  begin(args: { userKey: string; label: string; reservationId: string; feature: Feature; estimateMicros: number; seconds?: number; limits: GatewayLimits; now: number }): BeginResult {
+  begin(args: { userKey: string; label: string; reservationId: string; feature: Feature; estimateMicros: number; seconds?: number; newTurn?: boolean; limits: GatewayLimits; now: number }): BeginResult {
     const { userKey, limits, now } = args;
     this.housekeeping(now);
     if (this.pauseState().paused) return { ok: false, error: 'paused' };
 
     const minute = Math.floor(now / 60_000);
-    const recent = this.rows<{ requests: number }>('SELECT requests FROM gw_minute WHERE user_key = ? AND minute = ?', userKey, minute)[0]?.requests ?? 0;
-    if (recent >= limits.personPerMinute) return { ok: false, error: 'rate_limited', retryAfterSeconds: 60 - Math.floor((now % 60_000) / 1000) };
+    const newTurn = args.newTurn !== false;
+    const recent = this.rows<{ requests: number; turns: number }>('SELECT requests, turns FROM gw_minute WHERE user_key = ? AND minute = ?', userKey, minute)[0] ?? { requests: 0, turns: 0 };
+    const nextMinute = { ok: false as const, error: 'rate_limited' as const, retryAfterSeconds: 60 - Math.floor((now % 60_000) / 1000) };
+    if (recent.requests >= limits.personRequestsPerMinute) return nextMinute;
+    if (newTurn && recent.turns >= limits.personTurnsPerMinute) return nextMinute;
 
     const reserve = Math.max(0, Math.ceil(args.estimateMicros));
     const seconds = Math.max(0, Math.ceil(args.seconds ?? 0));
@@ -195,9 +203,9 @@ export class GatewayLedgerCore {
 
     this.notePerson(userKey, args.label, now);
     this.sql.exec(
-      `INSERT INTO gw_minute (user_key, minute, requests) VALUES (?, ?, 1)
-       ON CONFLICT (user_key, minute) DO UPDATE SET requests = requests + 1`,
-      userKey, minute,
+      `INSERT INTO gw_minute (user_key, minute, requests, turns) VALUES (?, ?, 1, ?)
+       ON CONFLICT (user_key, minute) DO UPDATE SET requests = requests + 1, turns = turns + excluded.turns`,
+      userKey, minute, newTurn ? 1 : 0,
     );
     this.addMoney([day, month], userKey, 0, reserve);
     if (seconds > 0) this.addVoice([day, month], userKey, 0, seconds);

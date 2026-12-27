@@ -15,7 +15,7 @@ describe('gateway settings', () => {
     const c = loadGatewayConfig(ENV);
     expect(c.problems).toEqual([]);
     expect(c.ready).toBe(true);
-    expect(c.limits).toEqual({ personDayMicros: 500_000, personMonthMicros: 3_000_000, personPerMinute: 6, totalDayMicros: 2_000_000, totalMonthMicros: 10_000_000, voiceDaySeconds: 0, voiceMonthSeconds: 0 });
+    expect(c.limits).toEqual({ personDayMicros: 500_000, personMonthMicros: 3_000_000, personTurnsPerMinute: 6, personRequestsPerMinute: 40, totalDayMicros: 2_000_000, totalMonthMicros: 10_000_000, voiceDaySeconds: 0, voiceMonthSeconds: 0 });
     expect(c.owners.has('owner@example.com') && c.users.has('owner@example.com')).toBe(true);
     expect(c.allowRealRecords).toBe(false);
   });
@@ -31,6 +31,14 @@ describe('gateway settings', () => {
     expect(c.problems).toContain('OPENAI_API_KEY is not set');
     // Everything it does set is valid: the only problems are the switch and what the owner adds.
     expect(c.problems.filter((p) => !/AI_ENABLED|OPENAI_API_KEY|ACCESS_|PEPPER|SIGNING_KEY|AI_USERS/.test(p))).toEqual([]);
+  });
+
+  it('the gateway Worker gets the incoming request signal, so Stop ends the OpenAI call (GW-02)', () => {
+    const text = readFileSync(new URL('../wrangler.gateway.toml', import.meta.url), 'utf8');
+    const date = /^compatibility_date = "(\d{4}-\d{2}-\d{2})"/m.exec(text)![1];
+    const flags = /^compatibility_flags = \[([^\]]*)\]/m.exec(text)?.[1] ?? '';
+    expect(flags).not.toContain('disable_request_signal');
+    expect(date >= '2026-11-17' || flags.includes('"enable_request_signal"')).toBe(true);
   });
 
   it('the scanner and owner-test configs are not touched by the gateway', () => {
@@ -74,8 +82,12 @@ describe('gateway settings', () => {
     expect(loadGatewayConfig({ ...ENV, AI_MAX_OUTPUT_TOKENS: '100000' }).ready).toBe(false);
     expect(loadGatewayConfig({ ...ENV, AI_MAX_OUTPUT_TOKENS: '800' }).maxOutputTokens).toBe(800);
     expect(loadGatewayConfig({ ...ENV, AI_REASONING_EFFORT: 'xhigh' }).ready).toBe(false);
-    expect(loadGatewayConfig({ ...ENV, AI_PERSON_PER_MINUTE: '0' }).ready).toBe(false);
-    expect(loadGatewayConfig({ ...ENV, AI_PERSON_PER_MINUTE: '61' }).ready).toBe(false);
+    expect(loadGatewayConfig({ ...ENV, AI_PERSON_TURNS_PER_MINUTE: '0' }).ready).toBe(false);
+    expect(loadGatewayConfig({ ...ENV, AI_PERSON_TURNS_PER_MINUTE: '61' }).ready).toBe(false);
+    // The raw ceiling must let one question with all 6 tool rounds finish (7 requests).
+    expect(loadGatewayConfig({ ...ENV, AI_PERSON_REQUESTS_PER_MINUTE: '6' }).problems).toContain('AI_PERSON_REQUESTS_PER_MINUTE must be 7 to 240');
+    expect(loadGatewayConfig({ ...ENV, AI_PERSON_REQUESTS_PER_MINUTE: '7', AI_PERSON_TURNS_PER_MINUTE: '1' }).ready).toBe(true);
+    expect(loadGatewayConfig({ ...ENV, AI_PERSON_REQUESTS_PER_MINUTE: '8', AI_PERSON_TURNS_PER_MINUTE: '9' }).problems).toContain('AI_PERSON_REQUESTS_PER_MINUTE is below AI_PERSON_TURNS_PER_MINUTE');
   });
 
   it('turns on real records only for exactly "true"', () => {

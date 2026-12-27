@@ -15,7 +15,7 @@ import type { ItemSigner } from './sign';
 
 /** The ledger as the Durable Object stub exposes it: every call async, run one at a time. */
 export interface GatewayLedgerApi {
-  begin(args: { userKey: string; label: string; reservationId: string; feature: 'chat' | 'voice' | 'attachment'; estimateMicros: number; seconds?: number; limits: GatewayLimits; now: number }): Promise<BeginResult>;
+  begin(args: { userKey: string; label: string; reservationId: string; feature: 'chat' | 'voice' | 'attachment'; estimateMicros: number; seconds?: number; newTurn?: boolean; limits: GatewayLimits; now: number }): Promise<BeginResult>;
   finish(args: { reservationId: string; actualMicros: number; usedSeconds?: number; now: number }): Promise<FinishResult>;
   allowance(userKey: string, limits: GatewayLimits, now: number): Promise<Allowance>;
   budgetExhausted(limits: GatewayLimits, now: number): Promise<boolean>;
@@ -268,7 +268,10 @@ async function chat(request: Request, deps: GatewayDeps, me: Identity, log: (ent
   const upstreamBody = providerBody(config, parsed.request.entries, parsed.request.context);
   const reserve = reservationMicros(config.price, upstreamBody, parsed.request.entries.length, config.maxOutputTokens);
   const reservationId = deps.uuid();
-  const begun = await deps.ledger.begin({ userKey: me.userKey, label: me.label, reservationId, feature: 'chat', estimateMicros: reserve, limits: config.limits, now: deps.now() });
+  // A later round of the same question ends with results for calls the server signed (checked
+  // above), so it isn't a new question. The browser's turnId alone decides nothing.
+  const newTurn = parsed.request.entries[parsed.request.entries.length - 1].type === 'message';
+  const begun = await deps.ledger.begin({ userKey: me.userKey, label: me.label, reservationId, feature: 'chat', estimateMicros: reserve, newTurn, limits: config.limits, now: deps.now() });
   if (!begun.ok) {
     log({ outcome: begun.error, rounds: verified.rounds });
     return failure(begun.error, { retryAfterSeconds: begun.retryAfterSeconds });
@@ -284,6 +287,11 @@ async function chat(request: Request, deps: GatewayDeps, me: Identity, log: (ent
 
   const upstream = new AbortController();
   const timer = setTimeout(() => upstream.abort('timeout'), PROVIDER_TIMEOUT_MS);
+  // Stop pressed or page closed: stop OpenAI at once and settle while the Worker still runs
+  // (waitUntil work is cancelled 30 s after a disconnect). Needs `enable_request_signal` before
+  // compatibility date 2026-11-17 (wrangler.gateway.toml). If the Worker is cut short anyway, the
+  // ledger charges the unsettled reservation in full after RESERVATION_TTL_MS.
+  if (request.signal?.aborted) upstream.abort('client');
   request.signal?.addEventListener?.('abort', () => upstream.abort('client'));
   let response: Response;
   try {

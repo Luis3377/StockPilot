@@ -3,7 +3,7 @@ import { GatewayLedgerCore, RESERVATION_TTL_MS, type GatewayLimits } from '../sr
 import { memorySql } from './helpers';
 
 const limits: GatewayLimits = {
-  personDayMicros: 500_000, personMonthMicros: 3_000_000, personPerMinute: 10,
+  personDayMicros: 500_000, personMonthMicros: 3_000_000, personTurnsPerMinute: 10, personRequestsPerMinute: 40,
   totalDayMicros: 5_000_000, totalMonthMicros: 25_000_000, voiceDaySeconds: 600, voiceMonthSeconds: 3600,
 };
 const NOW = Date.UTC(2026, 11, 27, 12, 0, 0);
@@ -87,14 +87,32 @@ describe('gateway ledger', () => {
     expect(report.people.find((p) => p.label === A.label)).toMatchObject({ spentMicros: 70_000, reservedMicros: 0 });
   });
 
-  it('limits requests per minute per person', () => {
+  it('limits new questions per minute per person', () => {
     const core = new GatewayLedgerCore(memorySql());
-    const fast = { ...limits, personPerMinute: 2 };
+    const fast = { ...limits, personTurnsPerMinute: 2 };
     const go = (now: number) => core.begin({ ...A, reservationId: 'm' + n++, feature: 'chat', estimateMicros: 1, limits: fast, now });
     expect(go(NOW).ok).toBe(true);
     expect(go(NOW + 1000).ok).toBe(true);
     expect(go(NOW + 15_000)).toEqual({ ok: false, error: 'rate_limited', retryAfterSeconds: 45 });
     expect(go(NOW + 60_000).ok).toBe(true);
+  });
+
+  it('later tool rounds of a question don’t count as new questions, only towards the raw ceiling (GW-01)', () => {
+    const core = new GatewayLedgerCore(memorySql());
+    const tight = { ...limits, personTurnsPerMinute: 1, personRequestsPerMinute: 7 };
+    const go = (newTurn: boolean, now = NOW) => core.begin({ ...A, reservationId: 'g' + n++, feature: 'chat', estimateMicros: 1, newTurn, limits: tight, now });
+    // One question with all six tool rounds: seven requests, all allowed.
+    expect(go(true).ok).toBe(true);
+    for (let round = 0; round < 6; round++) expect(go(false).ok).toBe(true);
+    // A second question this minute is refused, and so is an eighth request of any kind.
+    expect(go(true)).toMatchObject({ ok: false, error: 'rate_limited' });
+    expect(go(false)).toMatchObject({ ok: false, error: 'rate_limited' });
+    // A refusal counts nothing: next minute both are free again.
+    expect(go(true, NOW + 60_000).ok).toBe(true);
+    // Another person is counted separately.
+    expect(core.begin({ ...B, reservationId: 'g' + n++, feature: 'chat', estimateMicros: 1, limits: tight, now: NOW }).ok).toBe(true);
+    // Left out, newTurn counts as a new question.
+    expect(core.begin({ ...A, reservationId: 'g' + n++, feature: 'chat', estimateMicros: 1, limits: tight, now: NOW + 61_000 })).toMatchObject({ ok: false, error: 'rate_limited' });
   });
 
   it('the owner’s pause refuses every call before anything is counted', () => {
