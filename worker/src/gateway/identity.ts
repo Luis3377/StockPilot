@@ -45,7 +45,9 @@ export class AccessKeys {
   private fetchedAt = -Infinity;
   private refreshedAt = -Infinity;
 
-  constructor(private config: AccessConfig, private fetcher: KeyFetcher = fetch) {}
+  // The default is a closure: Workers refuse `fetch` called as a method of another object
+  // ("Illegal invocation"), which is what `this.fetcher(...)` would do with `fetch` itself.
+  constructor(private config: AccessConfig, private fetcher: KeyFetcher = (url) => fetch(url)) {}
 
   async key(kid: string, now: number): Promise<CryptoKey | null> {
     if (now - this.fetchedAt > KEY_CACHE_MS) await this.load(now);
