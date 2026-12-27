@@ -88,7 +88,8 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
       const top = area.getBoundingClientRect().top;
       const start = last.getBoundingClientRect().top - top;
       const reply = answer.getBoundingClientRect();
-      area.scrollTop += Math.max(start, Math.min(reply.top - top, reply.bottom - top - area.clientHeight));
+      // Leave a small inset for fractional line heights on phone displays.
+      area.scrollTop += Math.max(start, Math.min(reply.top - top - 2, reply.bottom - top - area.clientHeight + 2));
     };
     reveal();
     let height = area.clientHeight;
@@ -124,7 +125,7 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
   async function reset() {
     mic.stop();
     if ((hasDraft || words.trim()) && !await confirm({
-      title: 'Start a new chat?', message: 'Discard the unsaved draft and clear this conversation?',
+      title: 'Start a new chat?', message: ai ? 'Discard unsaved work and start over? Saved text chats stay in Chat history.' : 'Discard the unsaved draft and clear this conversation?',
       confirmLabel: 'Discard', cancelLabel: 'Keep editing',
     })) return;
     update({ session: welcome, words: '', turns: [], assistant: undefined });

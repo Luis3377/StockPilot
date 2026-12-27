@@ -7,7 +7,7 @@ import type { Session } from '../../domain/conversation';
 import { salesEnabled } from '../../lib/modes';
 
 export type Turn = { id: number; text: string; reply: string; ai?: boolean; voice?: boolean };
-type ChatState = { assistant?: { history: History; cards: Card[]; active: boolean }; session?: Session; turns: Turn[]; words: string };
+type ChatState = { assistant?: { thread?: string; history: History; cards: Card[]; active: boolean }; session?: Session; turns: Turn[]; words: string };
 type ChatContext = ChatState & { scope: string; update: (patch: Partial<ChatState>) => void };
 
 // This outlet stays mounted across beta screens. Only one scope is retained, never

@@ -128,3 +128,10 @@ body:has(.ask) .toast-region {
   .ask[data-started=true] .ask-compose textarea { min-width: 0; }
   .ask[data-started=true] .ask-icon { width: 2.5rem; height: 2.5rem; }
 }
+
+.ask-heading:has([role=switch]) { gap: .2rem; }
+.ask-heading:has([role=switch]) > div:first-child { margin-right: auto; min-width: 0; }
+@media (max-width: 410px) {
+  .ask-heading:has([role=switch]) h1 { font-size: 1rem; }
+  .ask-heading:has([role=switch]) .ask-icon { width: 2.25rem; }
+}

@@ -29,7 +29,9 @@ Each test serves the built Ask client on an ephemeral loopback port. A local
 Access issuer supplies the test identity. The actual Worker handler runs with
 in-memory SQLite and a loopback Responses endpoint. No external credentials
 are read. The timeout case takes the full 60 seconds. Requests for real data
-are tested by changing only a synthetic request's dataset label.
+are tested by changing only a synthetic request's dataset label. GW-01 uses
+the shipped limits and six questions with two tool rounds apiece in one
+minute. The seventh question must stop before reaching the provider.
 
 Use `--mode askai` alone. The server branch correctly rejects combining it
 with the beta channel. The client uses the gateway's argument parser even
@@ -37,16 +39,24 @@ for a malformed tool call and accepts empty state for an incomplete reply.
 
 ## What to review
 
-- Start in demo. Local answers remain available. Choose **Use AI**, read the
+- Start in demo. Local answers remain available. Tap the **AI** switch, read the
   disclosure, then agree or keep local answers. Agreement sends no chat. Only
-  an explicit Send starts a turn. Use **Use local**, then **Use AI** to withdraw.
+  an explicit Send starts a turn. To withdraw, switch AI off, reopen
+  the disclosure with the same switch and choose **Withdraw consent**.
   The disclosure and version in this branch are provisional. Cowork owns the final wording.
 - The gateway checks the version again for every round. Stop aborts the active
   fetch and restores the input. A failed or stopped turn publishes no partial
   drafts and is never retried automatically. A provider may still bill work
   already done. A new conversation clears the in-memory history. Switching
   datasets, replacing a dataset, changing mode, sales availability or currency
-  clears the entire session. Local turns never enter AI history.
+  clears the active session. Local turns never enter AI history.
+- Chat history keeps a reading copy of the last 30 completed AI text exchanges
+  per chat in up to 30 demo chats in this browser profile. Anyone with the
+  profile can read it. It survives a reload, a new chat and withdrawal. Open
+  **Chat history** to read, rename, delete or clear these copies. No voice
+  captions, tool state or cards are stored there. Opening a saved chat never
+  resends messages or restores proposals. Retry and suggested follow-ups
+  populate the composer and require an explicit Send.
 - The app allows AI chat only for demo. The transport independently rejects
   real records even if status allows them. Closing a lesson still precedes Ask.
   No raw records, notes, photos or database exports are serialized by the tools.
@@ -71,7 +81,8 @@ the selected record, date, available stock or price basis run in the browser.
   change calculation assumes consecutive months and profit.
 - `find_items` keeps the same `query` and `limit` schema. It searches names,
   SKUs and categories, accepts `*` and counts before limiting rows. On a miss,
-  use `retry_hint` before telling someone they have no matching stock.
+  use `retry_hint` and categories to clarify the question. Up to five
+  partial suggestions are separate from stock counts.
   `get_item` includes up to five recent sales for targeting an edit.
 - `propose_purchase` accepts up to 20 lines. Use one price basis per line
   or sale. `propose_change` identifies a draft by the returned draft ID or a

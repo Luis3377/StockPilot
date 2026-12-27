@@ -420,7 +420,7 @@ export function SettingsPage() {
             </p>
             <p>
               <strong className="text-ink">Smart Insights are rule-based.</strong> They are calculated from your recorded data using fixed, explainable rules. No AI model is used for insights{import.meta.env.MODE === 'askai'
-                ? '. Optional Ask AI shares demo messages and relevant tool results with OpenAI after consent. Real inventory stays local. Dictation may send speech to your browser or keyboard provider'
+                ? '. Optional Ask AI shares demo messages and relevant tool results with OpenAI after consent. AI text history is stored only in this browser. Clear it in Chat history. Voice shares audio and demo results during a call. Real inventory stays local. Dictation may send speech to your browser or keyboard provider'
                 : CHANNEL === 'beta'
                 ? ', and your records never leave this device. Ask StockPilot uses local rules too. If you dictate, your browser or keyboard may send what you say to its provider'
                 : ', and your records never leave this device'}{scannerEnabled ? ' (except a photo you choose to analyze with the AI scanner, or the question and figures of an answer you choose to have AI explain, as described above)' : ''}.

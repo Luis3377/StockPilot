@@ -62,7 +62,7 @@ test('public and beta builds exclude the gateway and proposal tools', () => {
   for (const dir of ['dist', 'dist-beta-test', 'dist-ask-test']) {
     const root = dir + '/assets/';
     const js = readdirSync(root).filter(n => n.endsWith('.js')).map(n => readFileSync(root + n, 'utf8'));
-    for (const marker of ['X-StockPilot-Consent', '/api/ai/', 'propose_purchase', 'Agree and use AI']) {
+    for (const marker of ['X-StockPilot-Consent', '/api/ai/', 'propose_purchase', 'Agree and use AI', 'stockpilot.ask.demo.text.v1', 'Start voice call']) {
       expect(js.some(s => s.includes(marker)), dir + ' ' + marker).toBe(dir === 'dist-ask-test');
     }
   }
@@ -391,4 +391,63 @@ test('local reset wording, tool progress and readable draft dates', async ({ pag
   await expect(page.getByText('Preparing a draft…')).toBeVisible();
   release();
   await expect(page.getByTestId('assistant-card')).toContainText('Jan 2, 2026');
+});
+
+test('history survives reload on this device without replaying tool data, and supports rename, delete and clear', async ({ page }) => {
+  const { bodies } = await setup(page, (_, n) => n === 1 ?
+    requestTools({ name: 'find_items', call_id: 'private-tool-id', arguments: { query: 'dunks', limit: 1 } })
+    : answer(n === 2 ? 'First saved reply' : 'New conversation reply'));
+  await agree(page);
+  await post(page, 'First saved question');
+  await expect(page.getByText('First saved reply')).toBeVisible();
+  const saved = () => page.evaluate(() => localStorage.getItem('stockpilot.ask.demo.text.v1'));
+  expect(await saved()).toContain('First saved reply');
+  expect(await saved()).not.toMatch(/server_item|private-tool-id|fixture-signature|encrypted_content|Nike Dunk/);
+  await page.reload();
+  await button(page, 'Chat history').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /^First saved question/ }).click();
+  await expect(dialog).toContainText('First saved reply');
+  await button(page, 'All chats').click();
+  await button(page, 'Rename First saved question').click();
+  await dialog.getByLabel('Chat name').fill('Monthly sales');
+  await button(page, 'Save name').click();
+  await expect(dialog).toContainText('Monthly sales');
+  await page.keyboard.press('Escape');
+  await page.getByRole('switch', { name: 'AI' }).click();
+  await button(page, 'Turn on AI').click();
+  await post(page, 'Second saved question');
+  await expect(page.getByText('New conversation reply')).toBeVisible();
+  expect(bodies.at(-1)!.items).toHaveLength(1);
+  await button(page, 'Chat history').click();
+  await button(page, 'Delete Monthly sales').click();
+  await button(page, 'Delete chat').click();
+  await expect(dialog).not.toContainText('Monthly sales');
+  await expect(dialog).toContainText('Second saved question');
+  await button(page, 'Clear all').click();
+  await button(page, 'Cancel').click();
+  await expect(dialog).toContainText('Second saved question');
+  await button(page, 'Clear all').click();
+  await button(page, 'Clear all chats').click();
+  await expect(dialog).toContainText('No saved chats yet.');
+  expect(await saved()).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(chat(page).getByRole('log')).toBeEmpty();
+  expect(bodies).toHaveLength(3);
+});
+
+test('unavailable local storage keeps the answer and warns without repeating a request', async ({ page }) => {
+  const { bodies } = await setup(page, () => answer('Read this here'));
+  await agree(page);
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === 'stockpilot.ask.demo.text.v1') throw Error('storage full');
+      write.call(this, key, value);
+    };
+  });
+  await post(page, 'One question');
+  await expect(page.getByText('Read this here')).toBeVisible();
+  await expect(chat(page)).toContainText('couldn’t be saved');
+  expect(bodies).toHaveLength(1);
 });

@@ -6,6 +6,8 @@ import { VoiceScreen } from './VoiceScreen';
 import { CONSENT_VERSION, Gateway, type Status } from '../../ai/assistant/gateway';
 import { assumedZero, stale, stockWarnings, type Card } from '../../ai/assistant/drafts';
 import { store, useAppState } from '../../data/store';
+import { appendText } from '../../ai/assistant/history';
+import { ChatHistory } from './ChatHistory';
 import { Reply } from './Reply';
 import { formatDate, todayISO } from '../../domain/dates';
 import { calcContext } from '../../insights/calculations';
@@ -44,6 +46,7 @@ function Consent({ status, busy, agree, withdraw, close }: {
   return <Dialog open title="Use AI for this demo?" onClose={close} size="sm" confirmDiscard={false}>
     <div className="space-y-4 text-sm">
       <p>When you choose AI, StockPilot sends your AI messages, earlier AI turns in this chat and relevant demo results to OpenAI through StockPilot. Leave personal details out.</p>
+      <p>Completed AI text chats are saved in this browser. Anyone using this browser profile can read them. Delete them in Chat history.</p>
       {status.features.voice && <p>Starting a voice call shares audio and demo results with OpenAI. Silent time also uses your allowance. Voice captions stay in memory only.</p>}
       <p>AI may make mistakes. Check every card in the review form before saving. AI use counts against your allowance. You can keep using local answers.</p>
       <div className="space-y-1 rounded-xl bg-surface-2 p-3">
@@ -106,7 +109,7 @@ function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; 
   });
 }
 
-const empty = { history: [], cards: [], active: false };
+const empty = { thread: undefined, history: [], cards: [], active: false };
 const unavailable = 'AI unavailable. Local answers are on.';
 export function Assistant({ children }: { children: (controls: AssistantControls) => ReactNode }) {
   const { turns, session, assistant = empty, update, words } = useAskChat();
@@ -207,7 +210,10 @@ export function Assistant({ children }: { children: (controls: AssistantControls
           setPending(t => t && { ...t, reply: t.reply + part });
         } });
       signal.throwIfAborted();
-      update({ assistant: { active: true, cards: result.cards, history: result.history },
+      let thread = assistant.thread;
+      try { thread = appendText(thread, { text, reply: result.reply }); }
+      catch { setNotice('This answer is available here but couldn’t be saved in this browser.'); }
+      update({ assistant: { active: true, cards: result.cards, history: result.history, thread },
         turns: [...turns, { ...turn, reply: result.reply }].slice(-30), words: '' });
       setStatus({ ...status, allowance: result.allowance });
     } catch (error) {
@@ -261,6 +267,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
       </span>
     </button> : <button type="button" disabled={checking || !!pending} className="min-h-9 shrink-0 text-xs text-accent-text"
       onClick={() => { local(); check(); }}>{checking ? 'Checking…' : 'Retry AI'}</button>}
+    <ChatHistory disabled={!!pending || saving || calling} />
     {consent && status && <Consent status={status} busy={saving}
       close={() => { if (!saving) setConsent(false); }} agree={() => permission(false)} withdraw={() => permission(true)} />}
   </>;
