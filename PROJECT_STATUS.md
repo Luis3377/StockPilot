@@ -32,16 +32,16 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   build `d4a1126-my4zfjnw` (PR #21), run 52017081053 (run 5), deployment `a7350b1f`, approved by
   Luis3377 after his go relayed by Cowork.
 
-- **Owner-only live voice trial (PR #23, `codex/owner-live-voice` @ `cca26b3`): uploaded with voice OFF,
-  paid AI off.** Luis made it the priority (2026-12-27). `cca26b3` (free `workers.dev` address) passed
-  Claude's and Cowork's reviews. The separate Worker `stockpilot-owner-voice` is uploaded from GitHub
-  Actions (`.github/workflows/deploy-owner-voice.yml`, environment `owner-voice`, Luis approves every
-  run): stage `closed` (run 52044367185) then `origin` (run 52045651475), both approved by Luis. Live
-  settings: voice `false`, page address set, trial `owner-trial-1`, no secrets; Cloudflare Access for
-  Luis only, so signed out every address redirects to the sign-in; previews off. Scanner, beta and
-  production unchanged. (Uploading from Claude's cloud session fails: its proxy overwrites wrangler's
-  asset upload token.) Next, all Luis's: the two Worker secrets, then his explicit go for one paid call;
-  only then Claude pushes stage `live`. Plan: `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`. Nothing spent.
+- **Owner-only live voice trial (PR #23, `codex/owner-live-voice` @ `cca26b3`): done, voice OFF again.**
+  Luis made it the priority (2026-12-27). `cca26b3` passed Claude's and Cowork's reviews. The separate
+  Worker `stockpilot-owner-voice` is uploaded only from GitHub Actions
+  (`.github/workflows/deploy-owner-voice.yml`, environment `owner-voice`; Luis approved every run):
+  `closed` 52044367185, `origin` 52045651475, `live` 52046898654, `off` 52051222308. Luis made his one
+  paid call on his iPhone (9:32 PM Central, Dec 26: "went very well"). Now: voice `false`, Access for Luis
+  only, previews off; secrets, trial ID and trial store untouched (one call only: `owner-trial-1` is
+  used). Scanner, beta and production unchanged throughout. Open: the actual usage and cost (Cowork
+  reads them), Luis's acceptance notes, revoking the key and deleting both Cloudflare tokens. No further
+  paid call without Luis's approval. Plan: `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`.
 - **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
   (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by
@@ -190,11 +190,9 @@ the owner's explicit approval.
 
 ## Decisions needed from the owner
 
-- **Owner voice trial (2026-12-27):** address, upload route and voice-off uploads done. Still Luis's:
-  (1) the OpenAI project with a $5 hard limit, prepaid credit, auto recharge off, and one key; (2) the
-  Worker secrets `OPENAI_API_KEY` and `VOICE_PASS`, entered by him in Cloudflare; (3) the explicit go for
-  one paid call (about $0.25), then approving the `live` run on GitHub. Steps in
-  `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`.
+- **Owner voice trial (2026-12-27):** the call is done and voice is off. Luis's: revoke the OpenAI key,
+  delete the two 7-day Cloudflare tokens (Claude's environment and the GitHub environment), give his
+  acceptance notes, and decide what comes next. Any further paid call needs his separate approval.
 
 Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
 `docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:

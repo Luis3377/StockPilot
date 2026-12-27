@@ -56,12 +56,12 @@ passes. Claude and Cowork recheck ChatGPT's commit before Luis's go.
 | 5 | ~~Cloudflare Access~~ Done before the upload (Cowork with Luis, 2026-12-27): Worker-level Access on `stockpilot-owner-voice`, **All traffic**, one new policy "StockPilot owner voice - Luis only" (exact email rule, not the beta policy), 24-hour session | — | — |
 | 6 | ~~Signed-out checks~~ Pass after `closed` and after `origin`: the page, an asset, `/voice/status` and `/voice/session` all 302 to the Access sign-in; previews off; scanner, beta and production unchanged | — | — |
 | 6a | ~~Second upload, stage `origin`~~ Done (2026-12-27): run 52045651475, approved by Luis. Cloudflare reports voice `false`, the address exactly the Worker's own, trial `owner-trial-1`, no secrets. (Luis skipped the local example: his first test is the real call) | — | — |
-| 7 | OpenAI, in a **new project** only for this trial: Project settings → Limits → Spend → monthly limit **$5** with **Enforce a hard limit** on; billing with a small prepaid balance (minimum $5) and **auto recharge off**; then create one project API key. If the hard limit isn't available, stop and report | **Luis** (Cowork can guide) | Payment details, account access |
-| 8 | Worker secrets, in Cloudflare: `stockpilot-owner-voice` → Settings → Variables and Secrets → Add → type **Secret**: `OPENAI_API_KEY` = the new key; `VOICE_PASS` = 64 random lowercase hexadecimal characters (on a Mac: `openssl rand -hex 32`). Keep the pass in his password manager to paste on the iPhone | **Luis** (Cowork can guide) | Credentials |
-| 9 | **Go for paid use:** one call, about $0.25 | **Luis** | Spending approval |
-| 10 | Third upload, stage `live` (voice on). Signed in, the page then says "Voice available" | Claude pushes; **Luis approves the run**; Cowork checks signed in | Step 9 |
-| 11 | The call on the iPhone (below) | **Luis** | — |
-| 12 | Afterwards: Claude turns voice off again (stage `off`, Luis approves the run). **At least 6 minutes after the call started**, Luis revokes the OpenAI key (the server's cutoff needs it until then) and deletes the Cloudflare API token. Cowork reads the OpenAI usage for the project. Claude records the results | Claude, **Luis**, Cowork | — |
+| 7 | ~~OpenAI project, limit and key~~ Done by Luis (2026-12-27) | — | — |
+| 8 | ~~Worker secrets~~ Done by Luis: `OPENAI_API_KEY` and `VOICE_PASS` saved as type Secret (Cowork checked) | — | — |
+| 9 | ~~Go for paid use~~ Luis, 8:50 PM Central, Dec 26: one owner-only trial of up to three minutes; no further paid calls without his approval | — | — |
+| 10 | ~~Stage `live`~~ Done: run 52046898654, approved by Luis. Cloudflare reported voice `true`, the same address and trial ID, both secrets present; signed out, everything redirected to the Access sign-in. Claude sent nothing to `/voice/session` | — | — |
+| 11 | ~~The call~~ Done: Luis made his one call on the iPhone and said it went very well (9:32 PM Central, Dec 26). His acceptance notes: below, when he gives them | **Luis** | — |
+| 12 | Afterwards: ~~voice off~~ done, stage `off` (run 52051222308, approved by Luis, finished 03:38 UTC): voice `false`, secrets, trial ID and trial store untouched, signed-out checks pass. Still to do: Cowork reads the actual usage and cost; Luis revokes the OpenAI key (safe now: more than 6 minutes after the call started) and deletes both 7-day Cloudflare tokens (Claude's environment and GitHub) | Cowork, **Luis** | — |
 
 The trial pass works **once**. If the call fails after it starts (for example no sound), another try
 needs Luis's approval, a new `TRIAL_ID` and a new `VOICE_PASS`.

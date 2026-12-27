@@ -5,6 +5,20 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Owner voice: the paid call (live, then off)
+
+| Step | Run | Result |
+| --- | --- | --- |
+| Luis's go (8:50 PM Central, Dec 26): one owner-only call of up to three minutes | — | Cowork first checked that both secrets were saved and voice was still off |
+| `live` (`8009ece`) | 52046898654, approved by Luis3377 | Cloudflare: voice `true`, address the Worker's own, trial `owner-trial-1`, secrets `OPENAI_API_KEY` and `VOICE_PASS` present. Signed out: the page, an asset and `/voice/status` redirect to the Access sign-in; previews off. Claude sent nothing to `/voice/session` |
+| The call | — | Luis, on his iPhone; done by 9:32 PM Central, Dec 26; "went very well" (relayed by Cowork) |
+| `off` (`7d26ec6`) | 52051222308, approved by Luis3377, finished 03:38 UTC | Cloudflare: voice `false`; address, trial ID, both secrets and the trial store binding unchanged. Signed out: same redirects; previews off |
+| Scanner, beta, production, PR #23 | — | Unchanged against the snapshot after every stage |
+| Actual usage and cost | — | **Pending**: Cowork reads OpenAI's Usage and Cost pages in Luis's browser |
+
+No public log contains the account ID, the address or a token. Each stage commit changed only
+`owner-voice-stage`, with the workflow byte-for-byte as reviewed at `1753898`.
+
 ## 2026-12-27 — Owner voice: voice-off uploads from GitHub Actions
 
 Luis approved the GitHub route (relayed by Cowork, 8:19 PM Central, Dec 26). Cowork set up the
