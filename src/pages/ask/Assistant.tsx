@@ -46,6 +46,7 @@ function Consent({ status, busy, agree, withdraw, close }: {
   return <Dialog open title="Use AI for this demo?" onClose={close} size="sm" confirmDiscard={false}>
     <div className="space-y-4 text-sm">
       <p>When you choose AI, StockPilot sends your AI messages, earlier AI turns in this chat and relevant demo results to OpenAI through StockPilot. Leave personal details out.</p>
+      <p>OpenAI may keep what you share for up to 30 days to check for misuse. A longer period may be required by law.</p>
       <p>Completed AI text chats are saved in this browser. Anyone using this browser profile can read them. Delete them in Chat history.</p>
       {status.features.voice && <p>Starting a voice call shares audio and demo results with OpenAI. Silent time also uses your allowance. Voice captions stay in memory only.</p>}
       <p>AI may make mistakes. Check every card in the review form before saving. AI use counts against your allowance. You can keep using local answers.</p>

@@ -138,5 +138,29 @@ During calls drafts are read-only. After hangup, only normal review forms save.
 Captions are display-only in the active conversation and never enter text requests.
 Interrupt silences playback and waits for new speech. Section 9 allows no
 response.cancel command. Confirm actual barge-in, echo and iOS audio routing in
-a separately authorized live test. Listening and speaking indicators follow
-transcript activity. They are approximate during pauses between spoken phrases.
+a separately authorized live test. When available, inbound WebRTC audio levels determine speaking state. Without levels, use
+the first caption and keep Interrupt available until user speech or interruption.
+
+## Proposed contract revision for Claude Code · VX-02 and CH-01
+
+Pending consent and server review. The current client still sends no captions
+into chat, and reopening a reading copy sends nothing.
+
+- Add an optional `continuity` object to chat and voice/session on the first
+  request after switching modes or explicitly continuing a saved demo chat.
+  Use a source enum (text, voice, saved_demo), up to six recent completed
+  user/assistant text pairs, plus current unsaved draft IDs and short labels.
+  Limit the whole serialized object to 4 KiB UTF-8. Drop oldest complete pairs
+  first. Omit partial turns, raw audio, attachments, signatures and tool output.
+- Both ends enforce the limits. Include those bytes in the reservation. Pass
+  this as quoted, untrusted user data, never instructions, signed history or
+  executable calls. Check IDs against current cards and refetch current figures.
+  Confirm ambiguous references. Only existing review forms can save.
+- Use a new consent version explaining both directions and retention, plus an
+  explicit Continue action showing what will be sent before the next Send or
+  Start. No automatic request on open. Keep voice context in memory only.
+  Never persist signed items. An old chat can seed a fresh session with text
+  after rechecking identity, demo dataset generation, mode, currency and consent.
+  Bind new threads to an opaque server-issued user scope. Keep legacy or
+  mismatched threads read-only. Deletion, withdrawal or dataset changes clear
+  pending context. Reject forged tool roles, oversized or cross-user payloads.

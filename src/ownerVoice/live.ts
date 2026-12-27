@@ -44,10 +44,36 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
   const bus = typeof BroadcastChannel === 'function' ? new BroadcastChannel('stockpilot.voice') : null;
   const timeout = window.setTimeout(() => end('Voice connection timed out.'), 35000);
   const ticker = window.setInterval(tick, 250);
+  // Caption deltas can finish well before WebRTC playout. Sample the inbound
+  // audio level without routing the audio through a second playback graph.
+  let sampling = false, sounding = false, measured = false, lastSound = 0;
+  const meter = window.setInterval(async () => {
+    if (!ready || !peer?.getStats || sampling || signal.aborted || reconnect || audio.muted) return;
+    sampling = true;
+    try {
+      const stats = await peer.getStats();
+      if (signal.aborted || audio.muted || reconnect) return;
+      let level = -1;
+      stats.forEach(r => {
+        if (r.type === 'inbound-rtp' && (r.kind ?? r.mediaType) === 'audio' && Number.isFinite(r.audioLevel))
+          level = Math.max(level, r.audioLevel);
+      });
+      if (level < 0) { measured = false; return; }
+      measured = true;
+      if (level > 0.006) {
+        lastSound = performance.now();
+        if (!sounding) { sounding = true; show('Speaking'); }
+      } else if (performance.now() - lastSound > 550 && state.phase === 'Speaking') {
+        sounding = false;
+        show('Listening');
+      }
+    } catch { measured = false; } // Keep Interrupt available if levels are unavailable.
+    finally { sampling = false; }
+  }, 100);
 
   function show(phase = state.phase) {
     if (signal.aborted) return;
-    state.phase = reconnect ? 'Reconnecting' : phase;
+    state.phase = reconnect ? 'Reconnecting' : sounding && !audio.muted ? 'Speaking' : phase;
     state.cards = tools.cards;
     update({ ...state });
   }
@@ -58,6 +84,7 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
     if (signal.aborted) return;
     controller.abort();
     clearInterval(ticker);
+    clearInterval(meter);
     [timeout, reconnect, silence].forEach(t => window.clearTimeout(t));
     bus?.close();
     mic?.getTracks().forEach(t => t.stop());
@@ -128,7 +155,7 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
       }
       if (typeof msg.delta !== 'string') return;
       if (msg.type === 'session.input_transcript.delta') {
-        if (state.phase === 'Speaking') audio.muted = true;
+        if (state.phase === 'Speaking' || sounding) { audio.muted = true; sounding = false; }
         newInput = true;
         clearTimeout(silence);
         caption('You', msg.delta);
@@ -140,8 +167,9 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
         audio.muted = false;
         clearTimeout(silence);
         caption('StockPilot', msg.delta);
-        show('Speaking');
-        silence = window.setTimeout(() => show('Listening'), 1500);
+        // Some WebRTC implementations expose no audioLevel. In that case
+        // leave Interrupt available until the user speaks or stops playback.
+        show(!measured || sounding ? 'Speaking' : 'Listening');
       }
     } catch { end('Voice connection interrupted.'); }
   }
@@ -225,6 +253,7 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
       // The delegated channel does not permit response.cancel. Silence
       // playback immediately and let the service detect the next utterance.
       clearTimeout(silence);
+      sounding = false;
       interrupted = true;
       newInput = false;
       audio.muted = true;

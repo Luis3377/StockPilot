@@ -7,7 +7,7 @@ export const emit = (p: Page, ...messages: object[]) => p.evaluate(messages => {
 type Sim = {
   track: { enabled: boolean; stopped: boolean; stop(): void };
   channel: { onmessage: (e: { data: string }) => void; readyState: string; send: (data: string) => void; close: () => void };
-  sent: string[]; disconnect?: (state: string) => void;
+  level?: number; sent: string[]; disconnect?: (state: string) => void;
 };
 declare global { interface Window { sim: Sim } }
 export async function simulateMedia(page: Page) {
@@ -25,6 +25,7 @@ export async function simulateMedia(page: Page) {
       iceGatheringState = 'complete';
       localDescription = { sdp: offer };
       constructor() { window.sim.disconnect = state => { this.connectionState = state; this.onconnectionstatechange(); }; }
+      async getStats() { return [{ type: 'inbound-rtp', kind: 'audio', audioLevel: window.sim.level }]; }
       addTrack() {}
       createDataChannel() { return sim.channel; }
       async createOffer() { return this.localDescription; }

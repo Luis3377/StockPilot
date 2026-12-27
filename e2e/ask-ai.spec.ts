@@ -451,3 +451,26 @@ test('unavailable local storage keeps the answer and warns without repeating a r
   await expect(chat(page)).toContainText('couldn’t be saved');
   expect(bodies).toHaveLength(1);
 });
+
+test('CO-01 and CH-02 disclose retention and erase saved chats even with no real stock', async ({ page }) => {
+  await setup(page, () => answer('Saved reply'));
+  await page.getByRole('switch', { name: 'AI' }).click();
+  await expect(page.getByRole('dialog')).toContainText('up to 30 days to check for misuse');
+  await button(page, 'Agree and use AI').click();
+  await post(page, 'Saved question');
+  await expect(page.getByText('Saved reply')).toBeVisible();
+  await button(page, 'Exit demo').click();
+  await nav(page, 'Settings');
+  const saved = () => page.evaluate(() => localStorage.getItem('stockpilot.ask.demo.text.v1'));
+  await button(page, 'Erase all data').click();
+  const confirm = page.getByTestId('confirm-dialog');
+  await expect(confirm).toContainText('saved AI chats');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  expect(await saved()).toContain('Saved question');
+  await button(page, 'Erase all data').click();
+  await confirm.getByRole('textbox').fill('DELETE');
+  await button(page, 'Erase everything').click();
+  await expect.poll(saved).toBeNull();
+  await page.reload();
+  expect(await saved()).toBeNull();
+});
