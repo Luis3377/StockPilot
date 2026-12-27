@@ -1,5 +1,5 @@
 import { recordedPurchaseDate } from '../../domain/actions';
-import { computeSale, daysWithoutSale, itemCostValue, salesByItem, salesInRange, stockStatus } from '../../domain/calc';
+import { computeSale, daysWithoutSale, inventoryTotals, itemCostValue, salesByItem, salesInRange, stockStatus } from '../../domain/calc';
 import { isValidISODate, periodRange, type DateRange } from '../../domain/dates';
 import { formatMoney, fromCents, toCents } from '../../domain/money';
 import type { Item } from '../../domain/types';
@@ -57,7 +57,10 @@ export function read(ctx: CalcContext, call: ReadCall) {
       const best = q === '*' ? null : matchItem(q, items);
       const matches = items.filter(i => q === '*' || i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q) || i === best);
       if (best) matches.sort((a, b) => Number(b === best) - Number(a === best));
-      return { ...current, count: matches.length, items: matches.slice(0, limit).map(brief) };
+      // Give the model exact counts across the whole result even when only a few rows fit.
+      const totals = inventoryTotals(matches);
+      return { ...current, count: totals.totalItems, items_in_stock: totals.itemsInStock, units_in_stock: totals.unitsInStock,
+        truncated: matches.length > limit, items: matches.slice(0, limit).map(brief) };
     }
     case 'get_item': {
       const item = items.find(i => i.id === call.args.item_id);

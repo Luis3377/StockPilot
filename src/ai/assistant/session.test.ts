@@ -49,6 +49,13 @@ describe('record tools', () => {
     expect(run('get_figures', { metric: 'profit', period: { from: '2026-02-30', to: '2026-10-30' } })).toMatchObject({ error: 'invalid' });
     expect(run('rank_items', { by: 'profit', period, limit: null })).toMatchObject({ items: [{ profit: { cents: 600 } }] });
   });
+  it('counts distinct SKUs and units before applying the row limit', () => {
+    const { run, ctx } = setup();
+    ctx.data = withItem({ quantity: 8, name: 'Another lamp' }, ctx.data).data;
+    expect(run('find_items', { query: '*', limit: 1 })).toMatchObject({
+      count: 2, units_in_stock: 12, items_in_stock: 2, truncated: true, items: [{ quantity: 4 }],
+    });
+  });
   it('respects collector mode and refuses oversized output', () => {
     const { run, ctx, item_id } = setup();
     ctx.settings.mode = 'collector';
