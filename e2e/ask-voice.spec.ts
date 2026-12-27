@@ -73,8 +73,8 @@ async function setup(page: Page, mode = '') {
   await onboard(page, 'Reseller', true);
   await nav(page, 'Ask StockPilot');
   await expect(button(page, 'Talk to StockPilot')).toHaveCount(0);
-  await button(page, 'Use AI').click();
-  await button(page, 'Use AI').last().click();
+  await page.getByRole('switch', { name: 'AI' }).click();
+  await button(page, 'Turn on AI').click();
   await button(page, 'Talk to StockPilot').click();
   expect(routes).toEqual(['status']);
   await button(page, 'Start voice call').click();

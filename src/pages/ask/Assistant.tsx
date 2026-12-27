@@ -1,3 +1,4 @@
+import { salesEnabled } from '../../lib/modes';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { validAllowance, type Allowance } from '../../ai/assistant/stream';
 import { availableSeconds, type VoiceState } from '../../ownerVoice/live';
@@ -5,7 +6,8 @@ import { VoiceScreen } from './VoiceScreen';
 import { CONSENT_VERSION, Gateway, type Status } from '../../ai/assistant/gateway';
 import { assumedZero, stale, stockWarnings, type Card } from '../../ai/assistant/drafts';
 import { store, useAppState } from '../../data/store';
-import { todayISO } from '../../domain/dates';
+import { Reply } from './Reply';
+import { formatDate, todayISO } from '../../domain/dates';
 import { calcContext } from '../../insights/calculations';
 import { useMoney } from '../../lib/hooks';
 import { Button } from '../../ui/Button';
@@ -17,6 +19,8 @@ const gateway = new Gateway((url, init) => fetch(url, init));
 export type AssistantControls = {
   active: boolean;
   header: ReactNode;
+  reply: (turn: Turn, last: boolean, prepare?: (text: string) => void) => ReactNode;
+  suggestions: string[];
   voice?: () => void;
   cards: ReactNode;
   notice: string;
@@ -36,13 +40,19 @@ function Consent({ status, busy, agree, withdraw, close }: {
     const cents = Math.floor(Math.max(0, b.limitMicros - b.usedMicros) / 10000);
     return '$' + (cents / 100).toFixed(2);
   };
+  const reset = (date: string) => new Date(date).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   return <Dialog open title="Use AI for this demo?" onClose={close} size="sm" confirmDiscard={false}>
     <div className="space-y-4 text-sm">
       <p>When you choose AI, StockPilot sends your AI messages, earlier AI turns in this chat and relevant demo results to OpenAI through StockPilot. Leave personal details out.</p>
       {status.features.voice && <p>Starting a voice call shares audio and demo results with OpenAI. Silent time also uses your allowance. Voice captions stay in memory only.</p>}
       <p>AI may make mistakes. Check every card in the review form before saving. AI use counts against your allowance. You can keep using local answers.</p>
-      <p className="rounded-xl bg-surface-2 p-3">Remaining for {status.user.label} · {remaining(status.allowance.day)} today · {remaining(status.allowance.month)} this month (USD, UTC)</p>
-      <Button className="w-full" variant="primary" disabled={busy} onClick={agree}>{given ? 'Use AI' : 'Agree and use AI'}</Button>
+      <div className="space-y-1 rounded-xl bg-surface-2 p-3">
+        <strong>AI allowance left</strong>
+        <p>{remaining(status.allowance.day)} today · Resets {reset(status.allowance.day.resetsAt)}</p>
+        <p>{remaining(status.allowance.month)} this month · Resets {reset(status.allowance.month.resetsAt)}</p>
+        <p className="text-xs text-ink-2">Amounts in US dollars. Reset times are shown in your local time.</p>
+      </div>
+      <Button className="w-full" variant="primary" disabled={busy} onClick={agree}>{given ? 'Turn on AI' : 'Agree and use AI'}</Button>
       <Button className="w-full" disabled={busy} onClick={close}>Keep local answers</Button>
       {given && <Button className="w-full" disabled={busy} onClick={withdraw}>Withdraw consent</Button>}
     </div>
@@ -81,8 +91,8 @@ function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; 
         <strong>{c.fields.quantity} × {c.kind === 'purchase' ? c.item.name : c.name + ' · ' + c.sku}</strong>
         <span className="text-warn-text">Unsaved</span>
       </div>
-      {c.kind === 'purchase' ? <p>{[c.item.purchaseDate, c.item.category, c.item.condition, c.item.source].filter(Boolean).join(' · ')}</p> :
-        <><p>{c.fields.sale_date} · Fees {money(c.fields.fees ?? 0)} · Shipping {money(c.fields.shipping ?? 0)}</p>
+      {c.kind === 'purchase' ? <p>{[c.item.purchaseDate && formatDate(c.item.purchaseDate), c.item.category, c.item.condition, c.item.source].filter(Boolean).join(' · ')}</p> :
+        <><p>{formatDate(c.fields.sale_date)} · Fees {money(c.fields.fees ?? 0)} · Shipping {money(c.fields.shipping ?? 0)}</p>
           <p>Projected profit {money(c.profit)}</p>
           {assumed.length > 0 && <p className="text-warn-text">Profit assumes zero for {assumed.join(' and ')}. Check before saving.</p>}</>}
       <p className="font-semibold">{c.kind === 'purchase' ? 'Cost' : 'Sale total'} {money(c.total)}</p>
@@ -104,6 +114,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
   const [calling, setCalling] = useState(false);
   const [status, setStatus] = useState<Status>();
   const [notice, setNotice] = useState('Checking AI availability…');
+  const [progress, setProgress] = useState('');
   const [pending, setPending] = useState<Turn>();
   const [consent, setConsent] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -173,6 +184,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     const op = current.current = new AbortController();
     const { signal } = op;
     const turn = { id: (turns.at(-1)?.id ?? 0) + 1, text, reply: '', ai: true };
+    setProgress('');
     setPending(turn);
     setNotice('');
     const timer = setTimeout(() => op.abort('timeout'), 70000);
@@ -184,7 +196,16 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     try {
       const result = await gateway.chat({ ctx: calcContext(data, settings, todayISO()), dataset, status, text,
         cards: assistant.cards, history: assistant.history, signal,
-        delta: part => { if (!signal.aborted) setPending(t => t && { ...t, reply: t.reply + part }); } });
+        progress: name => {
+          if (signal.aborted) return;
+          setProgress(name.startsWith('propose_') ? 'Preparing a draft…' :
+            ['get_figures', 'compare_periods', 'rank_items'].includes(name) ? 'Checking your figures…' : 'Checking your stock…');
+        },
+        delta: part => {
+          if (signal.aborted) return;
+          setProgress('');
+          setPending(t => t && { ...t, reply: t.reply + part });
+        } });
       signal.throwIfAborted();
       update({ assistant: { active: true, cards: result.cards, history: result.history },
         turns: [...turns, { ...turn, reply: result.reply }].slice(-30), words: '' });
@@ -231,16 +252,27 @@ export function Assistant({ children }: { children: (controls: AssistantControls
   const header = <>
     {calling && status && <VoiceScreen gateway={gateway} status={status} cards={assistant.cards}
       renderCards={list => <Cards cards={list} disabled />} finish={finished} settled={settled} />}
-    <button type="button" disabled={!!pending || saving || checking || locked} className="min-h-8 rounded-lg bg-accent-soft px-2 text-xs font-semibold text-accent-text disabled:opacity-60"
-      onClick={() => { if (!status) { local(); check(); } else if (active) local(); else setConsent(true); }}>
-      {checking ? 'Checking…' : !status ? 'Retry AI' : active ? 'Use local' : 'Use AI'}
-    </button>
+    {status ? <button type="button" role="switch" aria-label="AI" aria-checked={active} disabled={!!pending || saving || checking || locked}
+      className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl px-1 text-xs font-semibold disabled:opacity-50"
+      onClick={() => active ? local() : setConsent(true)}>
+      AI
+      <span aria-hidden className={'flex h-5 w-9 items-center rounded-full p-0.5 ' + (active ? 'justify-end bg-accent' : 'bg-muted')}>
+        <span className="size-4 rounded-full bg-white shadow-sm" />
+      </span>
+    </button> : <button type="button" disabled={checking || !!pending} className="min-h-9 shrink-0 text-xs text-accent-text"
+      onClick={() => { local(); check(); }}>{checking ? 'Checking…' : 'Retry AI'}</button>}
     {consent && status && <Consent status={status} busy={saving}
       close={() => { if (!saving) setConsent(false); }} agree={() => permission(false)} withdraw={() => permission(true)} />}
   </>;
   const cards = <Cards cards={assistant.cards} disabled={!!pending || !!words.trim()}
     remove={id => update({ assistant: { ...assistant, cards: assistant.cards.filter(c => c.id !== id) } })} />;
-  return children({ header, active, voice: canCall ? () => setCalling(true) : undefined, cards, hasCards: !!assistant.cards.length, pending, send,
+  const last = turns.at(-1);
+  const suggestions = !active || !last?.ai || last.voice || pending ? [] : assistant.cards.length ?
+    ['Check the draft totals', 'Which costs are missing?'] : salesEnabled(store.getState().settings) ?
+    ['Compare with last month', 'Which items earned the most?', 'What should I restock?'] :
+    ['What is my collection worth?', 'Show my top items by value'];
+  return children({ header, active, suggestions, reply: (turn, last, prepare) =>
+    <Reply turn={turn} last={last} prepare={prepare} />, voice: canCall ? () => setCalling(true) : undefined, cards, hasCards: !!assistant.cards.length, pending, send,
     stop: () => current.current?.abort('stopped'), limit: active ? status!.limits.maxMessageChars : 400,
-    notice: notice || (locked ? 'Finish your local draft to switch to AI.' : '') });
+    notice: (pending && progress) || notice || (locked ? 'Finish your local draft to switch to AI.' : '') });
 }

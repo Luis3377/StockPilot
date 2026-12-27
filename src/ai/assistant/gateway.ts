@@ -24,7 +24,7 @@ export type Status = {
 };
 export type Turn = {
   ctx: CalcContext; dataset: DatasetId; status: Status; text: string; cards: Card[]; history: History;
-  signal: AbortSignal; delta: (text: string) => void;
+  signal: AbortSignal; delta: (text: string) => void; progress?: (name: string) => void;
 };
 
 function check(status: Status) {
@@ -83,7 +83,7 @@ export class Gateway {
     await this.send('consent', 'DELETE', signal);
   }
 
-  async chat({ ctx, dataset, status, text, cards, history, delta, signal }: Turn) {
+  async chat({ ctx, dataset, status, text, cards, history, delta, signal, progress }: Turn) {
     // A server configuration change alone must never unlock real inventory.
     if (dataset === 'real') throw new Error('real_records_not_allowed');
     check(status);
@@ -109,6 +109,7 @@ export class Gateway {
         return { reply, history: [...previous, latest], cards: session.cards, allowance: { ...status.allowance, ...result.allowance } };
       }
       if (round >= limits.maxToolRounds) throw new Error('tool_rounds_exceeded');
+      progress?.(result.calls[0].name);
       for (const call of result.calls) {
         const output = JSON.stringify(session.run(call.name, call.arguments));
         latest.push({ type: 'function_call_output', call_id: call.call_id, output });

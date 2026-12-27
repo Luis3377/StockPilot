@@ -46,6 +46,8 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
   const dialogs = useDialogs();
   const confirm = useConfirm();
   const { session = welcome, turns, words, update, assistant } = useAskChat();
+  const [speechNotice, setSpeechNotice] = useState(false);
+  const [explained, setExplained] = useState(false);
   const [attachments, setAttachments] = useState(false);
   const [photoItem, setPhotoItem] = useState('');
   const log = useRef<HTMLDivElement>(null);
@@ -114,6 +116,11 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
     record(value, respond(session, value, ctx));
   }
 
+  function prepare(text: string) {
+    if (busy) return;
+    update({ words: text });
+    field.current?.focus();
+  }
   async function reset() {
     mic.stop();
     if ((hasDraft || words.trim()) && !await confirm({
@@ -144,7 +151,7 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
       prompt: selling ? 'How much profit did I make this month?' : 'What’s my inventory worth?' },
   ];
   return (
-    <section className="ask" aria-label="Ask StockPilot" data-testid="ask">
+    <section className="ask" data-started={!!ai && (!!turns.length || !!pending)} aria-label="Ask StockPilot" data-testid="ask">
       <div className="ask-heading flex items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Ask StockPilot{demo && <span className="ask-demo"> · Demo mode</span>}</h1>
@@ -183,12 +190,16 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
               <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-accent-text">
                 <AudioLines className="size-4" aria-hidden /> StockPilot{t.ai ? ' AI' : ''}
               </span>
-              <p data-reply className="whitespace-pre-line text-[15px]">{t.reply || 'Thinking…'}</p>
+              {ai && t.ai && t !== pending ? ai.reply(t, t === turns.at(-1), busy || !ai.active ? undefined : prepare)
+                : <p data-reply className="whitespace-pre-line text-[15px]">{t.reply || 'Thinking…'}</p>}
             </div>
           </div>)}
         </div>
 
         {ai?.cards}
+        {!busy && !!ai?.suggestions.length && <div className="mt-3 flex flex-wrap gap-2" aria-label="Suggested questions">
+          {ai.suggestions.map(q => <Button key={q} size="sm" wrap onClick={() => prepare(q)}>{q}</Button>)}
+        </div>}
         {draft && <div className="mt-3 space-y-2 rounded-2xl border border-line bg-surface p-3 text-sm" data-testid="ask-draft">
           <div className="flex items-center justify-between gap-2">
             <strong>{draft.kind === 'sale' ? 'Sale' : 'Inventory'} draft</strong>
@@ -223,11 +234,12 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
       </div>
 
       <div>
+        {(!ai || !turns.length || mic.listening || tooLong || mic.error || ai.notice || hasDraft) &&
         <p role="status" data-hint={!mic.listening && !tooLong && !mic.error && !ai?.notice} className="mb-2 text-xs text-ink-2">
           {mic.listening ? 'Listening… Stop to cancel dictation.' : tooLong ? 'Shorten your message to ' + limit + ' characters before sending.' :
             mic.error || ai?.notice || (ai?.hasCards ? 'Scroll to review each unsaved card.' : draft ? 'Scroll to review your draft or start over to discard.' :
               hasDraft ? 'Reply to finish your draft or start over to discard.' : 'Try “I bought 2 lamps for 40 total” or “Find lamps”.')}
-        </p>
+        </p>}
         <form className="ask-compose" onSubmit={e => { e.preventDefault(); send(words); }}>
           <textarea readOnly={!!pending} ref={field} value={pending ? '' : words} rows={1} aria-label="Message StockPilot" placeholder="Ask about stock…"
             onChange={e => {
@@ -249,7 +261,10 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
               <Plus className="size-5" aria-hidden />
             </button>
             {mic.supported && !pending && <button type="button" className="ask-icon" aria-label={mic.listening ? 'Cancel dictation' : 'Dictate a message'}
-              aria-describedby="speech-privacy" onClick={mic.toggle} onBlur={() => { if (mic.listening) mic.stop(); }}>
+              aria-describedby={ai ? undefined : 'speech-privacy'} onClick={() => {
+                if (ai && !explained) setSpeechNotice(true);
+                else mic.toggle();
+              }} onBlur={() => { if (mic.listening) mic.stop(); }}>
               {mic.listening ? <Square className="size-5 fill-current text-bad-text" aria-hidden /> : <Mic className="size-5" aria-hidden />}
             </button>}
             {/* Separate nodes so a Stop click cannot become a submit when abort resolves immediately. */}
@@ -264,10 +279,14 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
             </button>}
           </div>
         </form>
-        <p id="speech-privacy" className="mt-2 text-center text-xs text-ink-2">
+        {!ai && <p id="speech-privacy" className="mt-2 text-center text-xs text-ink-2">
           {mic.supported ? 'Your browser or keyboard may send speech to its provider.' : 'Type or use your keyboard mic. Your keyboard may send speech to its provider.'}
-        </p>
+        </p>}
       </div>
+      {speechNotice && <Dialog open title="Dictate a message?" onClose={() => setSpeechNotice(false)} size="sm" confirmDiscard={false}>
+        <p className="mb-4 text-sm">Your browser or keyboard may send speech to its provider. You can edit the words before sending.</p>
+        <Button variant="primary" onClick={() => { setExplained(true); setSpeechNotice(false); mic.toggle(); }}>Start dictation</Button>
+      </Dialog>}
 
       {attachments && <Dialog open onClose={() => setAttachments(false)} title="Add to inventory" size="sm" confirmDiscard={false}>
         {hasDraft ? <div className="space-y-4">

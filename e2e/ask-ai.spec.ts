@@ -52,9 +52,9 @@ async function setup(page: Page, handle: Handler, demo = true, enabled = true) {
   return { requests, bodies };
 }
 async function agree(page: Page) {
-  await button(page, 'Use AI').click();
+  await page.getByRole('switch', { name: 'AI' }).click();
   await button(page, 'Agree and use AI').click();
-  await expect(button(page, 'Use local')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'AI' })).toBeChecked();
 }
 const output = (b: RequestBody) => JSON.parse(b.items.at(-1)!.output!);
 
@@ -83,7 +83,7 @@ test('consent precedes chat, local turns stay local, corrections follow the draf
       default: return answer('Changed the green draft.');
     }
   });
-  await button(page, 'Use AI').click();
+  await page.getByRole('switch', { name: 'AI' }).click();
   await button(page, 'Keep local answers').click();
   await post(page, 'How many items do I have?');
   await expect(field(page)).toHaveValue('');
@@ -99,7 +99,7 @@ test('consent precedes chat, local turns stay local, corrections follow the draf
   await expect(page.getByText('Blue lamps')).toHaveCount(0);
   await nav(page, 'Ask StockPilot');
   await expect(cards).toHaveCount(2);
-  await expect(button(page, 'Use local')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'AI' })).toBeChecked();
   await post(page, 'Actually the green ones were $27 total.');
   await expect(cards.last()).toContainText('$27.00');
   await expect(cards.first()).toContainText('$40.00');
@@ -168,8 +168,8 @@ test('Stop cancels outstanding work, keeps input and drops all partial drafts', 
   await expect(page.getByTestId('assistant-card')).toHaveCount(0);
   await expect(chat(page)).not.toContainText('Stale');
   expect(bodies).toHaveLength(2);
-  await button(page, 'Use local').click();
-  await button(page, 'Use AI').click();
+  await page.getByRole('switch', { name: 'AI' }).click();
+  await page.getByRole('switch', { name: 'AI' }).click();
   await button(page, 'Withdraw consent').click();
   await expect(chat(page)).toContainText('Consent withdrawn');
 });
@@ -190,7 +190,7 @@ test('real inventory makes no gateway request', async ({ page }) => {
   await post(page, 'How many items do I have?');
   await expect(field(page)).toHaveValue('');
   expect(requests).toEqual([]);
-  await expect(button(page, 'Use AI')).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'AI' })).toHaveCount(0);
 });
 
 test('paused demo uses local answers', async ({ page }) => {
@@ -247,8 +247,8 @@ test('a new chat drops previous protocol state and requires an explicit switch b
   await expect(field(page)).toHaveValue('');
   await button(page, 'Start over with a new chat').click();
   await expect(chat(page).getByRole('log')).toBeEmpty();
-  await button(page, 'Use AI').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Use AI', exact: true }).click();
+  await page.getByRole('switch', { name: 'AI' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn on AI', exact: true }).click();
   await post(page, 'New question');
   await expect(field(page)).toHaveValue('');
   expect(bodies[1].items).toEqual([{ role: 'user', type: 'message', content: 'New question' }]);
@@ -324,4 +324,71 @@ test('shows unknown sale costs and blocks only the excess draft until stock is f
   await expect(cards).toHaveCount(1);
   await expect(cards.getByRole('alert')).toHaveCount(0);
   await expect(button(page, 'Review sale')).toBeEnabled();
+});
+
+test('formatted replies allow only safe links, copy, editable retry and suggested questions', async ({ page, isMobile }) => {
+  const text = ['**Top earners**', '- Lamp', '- Clock', '1. First', '2. Second',
+    '| Item | Profit |', '| --- | ---: |', '| Lamp | **$5** |', '[Details](https://example.com/item)',
+    '[Unsafe](javascript:alert(1)) <img src=x onerror=alert(1)>'].join('\n');
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async (value: string) => { document.title = value; } },
+  }));
+  if (isMobile) await page.setViewportSize({ width: 390, height: 664 });
+  const { bodies } = await setup(page, () => answer(text));
+  await agree(page);
+  await post(page, 'Show earnings');
+  const log = chat(page).getByRole('log');
+  await expect(log.locator('strong').first()).toHaveText('Top earners');
+  await expect(log.getByRole('listitem')).toHaveCount(4);
+  await expect(log.getByRole('table').getByRole('cell').last()).toHaveText('$5');
+  await expect(log.getByRole('link')).toHaveCount(1);
+  await expect(log.getByRole('link')).toHaveAttribute('href', 'https://example.com/item');
+  await expect(log.locator('img, script')).toHaveCount(0);
+  await expect(log).toContainText('<img');
+  if (isMobile) {
+    const region = await chat(page).getByRole('region', { name: 'Chat and drafts' }).boundingBox();
+    expect(region!.height / 664).toBeGreaterThan(.55);
+    expect((await page.getByTestId('demo-banner').boundingBox())!.height).toBeLessThan(40);
+    await expect(chat(page).getByText(/Try “I bought/)).toHaveCount(0);
+  }
+  await button(page, 'Copy reply').click();
+  await expect(page).toHaveTitle(/Top earners/);
+  await button(page, 'Retry').click();
+  await expect(field(page)).toHaveValue('Show earnings');
+  await field(page).fill('');
+  await button(page, 'Compare with last month').click();
+  await expect(field(page)).toHaveValue('Compare with last month');
+  expect(bodies).toHaveLength(1);
+  await noHorizontalOverflow(page);
+});
+
+test('first mic use needs disclosure and a second tap before recognition starts', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'SpeechRecognition', { value: class {
+      start() { document.title = 'recognition started'; }
+      abort() {}
+    } });
+  });
+  await setup(page, () => answer('OK'));
+  await button(page, 'Dictate a message').click();
+  await expect(page.getByRole('dialog')).toContainText('may send speech');
+  await expect(page).not.toHaveTitle('recognition started');
+  await button(page, 'Start dictation').click();
+  await expect(page).toHaveTitle('recognition started');
+});
+
+test('local reset wording, tool progress and readable draft dates', async ({ page }) => {
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  await setup(page, (_, n, route) => n === 1 ? requestTools({ name: 'propose_purchase', call_id: 'draft',
+    arguments: { items: [{ ...line, purchase_date: '2026-01-02' }] } }) :
+    wait.then(() => route.fulfill({ contentType: 'text/event-stream', body: answer('Please review.') })));
+  await page.getByRole('switch', { name: 'AI' }).click();
+  await expect(page.getByRole('dialog')).toContainText('your local time');
+  await expect(page.getByRole('dialog')).not.toContainText('UTC');
+  await button(page, 'Agree and use AI').click();
+  await post(page, 'Draft a lamp purchase');
+  await expect(page.getByText('Preparing a draft…')).toBeVisible();
+  release();
+  await expect(page.getByTestId('assistant-card')).toContainText('Jan 2, 2026');
 });

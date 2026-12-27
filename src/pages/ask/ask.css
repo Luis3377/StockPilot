@@ -118,3 +118,13 @@ body:has(.ask) .toast-region {
   [data-keyboard] .ask-heading h1 { font-size: .875rem; line-height: 1.25rem; text-align: center; }
   [data-keyboard] .ask-demo { display: block; }
 }
+
+@media (max-width: 1023px) {
+  body:has(.ask[data-started=true]) .demo-banner { padding-block: .125rem; font-size: .75rem; }
+  body:has(.ask[data-started=true]) .demo-banner > span > span { display: none; }
+  .ask[data-started=true] { padding: .35rem .75rem; gap: .35rem; }
+  .ask[data-started=true] .ask-heading p { display: none; }
+  .ask[data-started=true] .ask-compose { display: flex; align-items: center; gap: .25rem; padding-block: .35rem; }
+  .ask[data-started=true] .ask-compose textarea { min-width: 0; }
+  .ask[data-started=true] .ask-icon { width: 2.5rem; height: 2.5rem; }
+}

@@ -94,9 +94,9 @@ const field = (p: Page) => p.getByLabel('Message StockPilot');
 async function enter(p: Page) {
   await onboard(p, 'Reseller', true);
   await nav(p, 'Ask StockPilot');
-  await btn(p, 'Use AI').click();
+  await p.getByRole('switch', { name: 'AI' }).click();
   await btn(p, 'Agree and use AI').click();
-  await expect(btn(p, 'Use local')).toBeVisible();
+  await expect(p.getByRole('switch', { name: 'AI' })).toBeChecked();
 }
 async function send(p: Page, text: string) {
   await field(p).fill(text);
@@ -135,8 +135,8 @@ test('signed tool rounds, correction by ID, follow-up and consent withdrawal', a
   await expect(cards.first()).toContainText('$40.00');
   expect(g.sent).toHaveLength(4);
   expect(g.sent[2].body).toMatchObject({ store: false, input: expect.arrayContaining([reasoning(), purchase, message('Two drafts ready.')]) });
-  await btn(page, 'Use local').click();
-  await btn(page, 'Use AI').click();
+  await page.getByRole('switch', { name: 'AI' }).click();
+  await page.getByRole('switch', { name: 'AI' }).click();
   await btn(page, 'Withdraw consent').click();
   await expect(page.getByText(/Consent withdrawn/)).toBeVisible();
   expect((await (await g.request('GET', 'status')).json()).consent.given).toBeNull();

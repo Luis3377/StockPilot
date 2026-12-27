@@ -197,7 +197,7 @@ function DemoBanner() {
     <div className="demo-banner flex items-center justify-center gap-3 bg-demo-strong px-4 py-2 text-center text-sm text-white" role="status" data-testid="demo-banner">
       <FlaskConical className="size-4 shrink-0" />
       <span>
-        <strong>Demo mode</strong> — you’re viewing sample data. Your real inventory is kept separately.
+        <strong>Demo mode</strong><span> — you’re viewing sample data. Your real inventory is kept separately.</span>
       </span>
       <button
         type="button"
