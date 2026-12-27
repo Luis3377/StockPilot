@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-27 (AI gateway server built and tested with mocks on `claude/ai-core` @ `d46d8ef`, nothing deployed; iPhone keyboard fix `12e628e` approved by Claude Code, awaiting Luis's real-iPhone retest; Ask StockPilot `e1e3dba` live in the private beta as build `e1e3dba-my5fa7h0`, run 7 approved by Luis; owner-only live voice trial done, $0.09, voice off; owner-only AI test on `claude/ai-owner-test`)_
+_Last updated: 2026-12-27 (iPhone keyboard fix `12e628e` live in the private beta as build `12e628e-my6b2vfh`, run 8 approved by Luis, waiting for his iPhone retest; AI gateway with voice sessions built and tested with mocks on `claude/ai-core` @ `3baa70a`, nothing deployed; owner-only live voice trial done, $0.09, voice off; owner-only AI test on `claude/ai-owner-test`)_
 
 ## AI gateway (phase A server) · 2026-12-27
 
@@ -18,14 +18,23 @@ tool source; ChatGPT's client needs one change (read `server_item` wrappers). Te
 script for pause and usage. Deploying, a key, the caps, the model, the first users and real records
 are Luis's decisions (listed under "Decisions needed").
 
+Since then (@ `3baa70a`, contract revision 5): Cowork's GW-01 to GW-03 fixed (questions counted per
+minute separately from tool rounds; the Stop button's upstream abort confirmed for Cloudflare with the
+`enable_request_signal` flag; warmer, conversational instructions that keep the rules on figures,
+saving and untrusted text) and **voice sessions on the shared ledger**: 60-second blocks reserved
+before each starts, renewal, close and a server cutoff over OpenAI's side channel (from the owner
+trial), the owner's pause ending every call, and voice switched off for everyone if a close can't be
+confirmed. Voice ships off. Worker tests 240. Next on Claude's list: the owner pause and usage script,
+a draft attachments contract, and an owner-only AI test proposal for Luis (prepared, not run).
+
 ## iPhone keyboard fix · 2026-12-27
 
 Luis's real-iPhone test of `e1e3dba` found SP-061 (S2): the keyboard panned the page and pushed the Ask
 composer off the top. ChatGPT's fix `12e628e` on `codex/ask-stockpilot` (with SP-059 and SP-060) passed
-Claude Code's review: every check and the full suite pass, plus an extra phone probe (`QA_RESULTS.md`).
-Phone testers stay on hold until Luis retests on his iPhone in Safari and the Home Screen app
-(`docs/beta/ASK_RETEST.md`). Deploying it needs Luis's "go" for that commit. AI work continues on
-`claude/ai-core` (gateway contract `docs/ai/CONTRACT.md`) and, for ChatGPT, `codex/ask-ai`.
+Claude Code's and Cowork's reviews and is **live in the private beta** since 20:48 UTC (run 8, approved
+by Luis; build `12e628e-my6b2vfh`; `QA_RESULTS.md`). Phone testers stay on hold until Luis retests on
+his iPhone in Safari and the Home Screen app (`docs/beta/ASK_RETEST.md`). AI work continues on
+`claude/ai-core` (gateway contract `docs/ai/CONTRACT.md`) and, for ChatGPT, `codex/ai-integration`.
 
 ## Ask StockPilot Phase A · 2026-12-27
 

@@ -5,6 +5,19 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — iPhone keyboard fix (`12e628e`) deployed to the private beta (run 8)
+
+| Check | Result |
+| --- | --- |
+| Owner's go | "I approve deploying the iPhone keyboard fix 12e628e to the private beta. Send me the link when it's ready for my phone test." (2:31 PM Central, relayed by Cowork after both reviews passed `12e628e1f8c573057ffe1dc338880b11c78f186e`). His limits the same day: ask before spending money, activating paid AI, uploading real inventory to OpenAI, granting tester access or deploying anything beyond the keyboard fix |
+| Push | `beta` fast-forwarded `e1e3dba..12e628e` (no force): one commit, 19 files, nothing from `worker/`, `src/ai/assistant/`, the gateway, the AI contract or `.github/` |
+| Run 52167491850 (run 8) | Build: 54 test files (842 tests), beta build `12e628e-my6b2vfh`. Deploy waited in the `beta` environment until **Luis3377 approved it** (Claude did not approve); finished 20:48:31 UTC; 55 files uploaded (4 already there); deployment `958f20e4.stockpilot-beta.pages.dev` |
+| Deployed artifact (`dist-beta`) | 59 files; `version.json` build **`12e628e-my6b2vfh`**, built 20:33:36 UTC; no AI address (`/api/ai`, `openai.com`, `scan.test`, `workers.dev`) and no test hooks |
+| Feedback link | "Feedback link inserted (1 place(s) in 1 file(s))" at deploy time; no form address in the build or deploy log |
+| Signed out | `302` to Cloudflare Access on the root, `/version.json`, `/index.html`, `/manifest.webmanifest`, `958f20e4` (root and `/version.json`) and the previous `26050bd3` |
+| Records | GitHub deployment for `12e628e`: success (`e1e3dba` now inactive). Production still `281d57b` |
+| Not rechecked | The Workers (scanner and owner voice): nothing in this run touches them |
+
 ## 2026-12-27 — iPhone keyboard fix `12e628e` (SP-061, SP-059, SP-060): Claude's review
 
 `codex/ask-stockpilot` @ `12e628e1f8c573057ffe1dc338880b11c78f186e` (ChatGPT), one commit on the live
