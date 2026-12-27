@@ -49,7 +49,7 @@ passes. Claude and Cowork recheck ChatGPT's commit before Luis's go.
 
 | # | Step | Who | Needs |
 | --- | --- | --- | --- |
-| 1 | ~~Choose the address~~ Done: A, `workers.dev`. ChatGPT commits the one-line change; Claude and Cowork recheck that commit | ChatGPT, Claude, Cowork | — |
+| 1 | ~~Choose the address~~ Done: A, `workers.dev`. ChatGPT's commit **`cca26b3`**: Claude passed it (2026-12-27); Cowork's check pending | ChatGPT, Claude, Cowork | — |
 | 2 | Choose how the Worker is uploaded. Recommended: Claude uploads it from its cloud session with a Cloudflare API token that Luis creates (permission "Workers Scripts: Edit" on his account only, expiring in 7 days) and enters in the secure form Claude's session shows him. Claude never sees the value. Alternative: Luis runs the commands on his own computer | **Luis** | Credential creation |
 | 3 | **Go for deployment** of the exact commit, with voice **off** (`VOICE_ENABLED=false`, so no paid call is possible) | **Luis** | Deployment approval |
 | 4 | First upload, refusing everything: `npm run build:voice-owner`, then from `worker/`: `npx wrangler deploy -c wrangler.voice-owner.toml` (voice off, `OWNER_ORIGIN` empty, no secrets: the Worker answers 403 to every request, the page included) | Claude | Step 3 |

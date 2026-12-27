@@ -5,6 +5,21 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — PR #23 at `cca26b3` (workers.dev address): review, read only
+
+ChatGPT's commit on `02d9c94`: `workers_dev = true` (`preview_urls` stays `false`) and the matching steps in
+`docs/OWNER_VOICE.md`. Nothing else changed.
+
+| Check | Result |
+| --- | --- |
+| Owner build; owner-voice unit tests; app unit tests; Worker typecheck and tests; shutdown trial; voice-lab browser tests | Pass: 21, 861, 93, trial, 10 |
+| `wrangler deploy --dry-run -c wrangler.voice-owner.toml` | Passes |
+| Local call rehearsals (real Worker, real WebRTC both ends, stand-in for OpenAI) | 21/21 (End call), 22/22 (server cutoff) |
+| First upload as checked in (voice off, empty `OWNER_ORIGIN`, no secrets) | The page, an asset, `/voice/status` and `/voice/session` all 403; no outbound request |
+| Regular and beta builds | No owner-voice code; beta paid-AI guard passes |
+
+**Verdict: pass.** Next: Cowork's independent check of `cca26b3`, then Luis's go for the voice-off upload.
+
 ## 2026-12-27 — Owner voice trial preparation: docs check and local call rehearsal (`02d9c94`)
 
 At Luis's request (real conversational AI voice first). Nothing deployed, no key, nothing spent.
