@@ -163,6 +163,34 @@ There is **no migration and no schema bump**. The change is additive:
 - The backup format is unchanged (`version: 1`) and includes lots, **except** a backup that holds a lot split by price paid, a line's price paid or a cost set by hand: that one is written as `version: 2` (see below). A backup with lots restored into an **older** StockPilot version keeps every item, cost, sale and profit figure, but that version ignores the lot grouping and history. Restoring the same file into this version brings the lots back.
 - Restoring checks lots like everything else: a malformed lot (e.g. a quantity of 0) is rejected with a clear message, and unreadable history entries are skipped.
 
+### For the receipt and invoice reader: the engine's names
+
+All in `src/domain/lots.ts` and `src/domain/types.ts`. The reader computes no split of its own:
+it fills a `LotInput` and shows what the engine returns.
+
+| Name | What it is |
+| --- | --- |
+| `LotAllocationMethod` | Now `'relative_value' \| 'equal' \| 'price_paid'`. `METHOD_LABELS.price_paid` = "By price paid" |
+| `pricePaidForLine({ quantity, unitPrice, lineTotal, lineDiscount? })` | A read line → its price paid (number), or `null` when neither a total nor a unit price is known. Throws a `DomainError` for a refund line or a discount above the price |
+| `LotLineInput.pricePaid?: number \| null` | That price, per line. Saved as `LotLine.pricePaid` |
+| `LotLineInput.adjustedCost?: number \| null` | A cost the person set by hand; `null`/missing keeps the split. Saved as `allocatedCost`, with `LotLine.adjustedFrom` = what the split gave |
+| `previewLot(input)` → `Allocation` | Per line: `pricePaid`, `splitCost` (the suggestion), `allocatedCost` (what will be saved), `adjusted`, `unitCost`, `share`. Whole lot: `total`, `allocatedTotal`, `pricedTotal`, `linesWithoutPrice`, `linesWithZeroPrice`, `adjustedLines` |
+| `lotInputErrors(input)` | `line.<i>.price` (missing, or a refund), `line.<i>.cost` (a hand-set cost that isn't money), `method` (lines without a price, or all $0), `allocation` (hand-set costs don't add up: says how much to add or take off) |
+| `createLot(data, input)` | Saves it, refusing exactly what `lotInputErrors` reports. The first history entry's `lines` list the lines set by hand |
+| `LotEditInput.prices?: Record<lineId, number \| null>` | Correcting prices after saving (the edit form does it) |
+| `backupVersionFor(data)` | 2 when the data holds any of this, else 1 |
+| `MethodChoice` (`LotFormDialog.tsx`) | Takes `values`, so a form can offer `price_paid` |
+
+From a receipt: `purchasePrice` = what was paid for the lines after a discount on the whole
+document (the subtotal − that discount), `extraCosts` = tax and shipping, `method` = `'price_paid'`
+when every line has a price, otherwise `'equal'`. The engine refuses `price_paid` with a missing
+price, so never fill one in. Each row's suggestion is `splitCost`. A row the person edits sends
+`adjustedCost` (read with `parseMoneyInput`, never `Number()`), and what remains to assign comes
+from the `allocation` error. With that, `src/ai/attachments/costs.ts` (`receiptPlan`) can drop its
+own `splitCents` calls and the save guard that allows only an equal split. Separately split tax,
+shipping and discount shares don't add up to a row's cost cent for cent, so show the row's share
+of the total rather than three rounded parts.
+
 ### Older builds and lots split by price paid
 
 Every build before price paid loads an unknown split method as *by estimated resale value*, and
