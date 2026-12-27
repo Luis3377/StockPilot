@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, ChevronDown, Info, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { createLot, lotInputErrors, METHOD_LABELS, previewLot, type Allocation, type LotInput } from '../../domain/lots';
+import { receiptPlan, type CostEdits, type ReceiptDetails } from '../../ai/attachments/costs';
+import { Balance, ReceiptCosts } from '../ask/ReceiptCosts';
 import { recordBidPurchase } from '../../domain/bids';
 import { assignSource, guessSourceType, linkToSession, resolveSource } from '../../domain/sourcing';
 import type { SourceType } from '../../domain/types';
@@ -86,7 +88,7 @@ export interface BidLotPrefill {
   lineBidItemIds: (string | null)[];
 }
 
-export type DocumentLot = { identifiers: string[]; saved: () => void; input: LotInput; sourceDocument: import('../../domain/types').SourceDocument };
+export type DocumentLot = { receipt: ReceiptDetails; identifiers: string[]; saved: () => void; input: LotInput; sourceDocument: import('../../domain/types').SourceDocument };
 function draftFromPrefill(p: Pick<BidLotPrefill, 'input' | 'lineBidItemIds'>): Draft {
   const { input } = p;
   return {
@@ -175,6 +177,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [step, setStep] = useState(0);
+  const [edits, setEdits] = useState<CostEdits>({ values: {} });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const createdPhotos = useRef<string[]>([]);
   const saved = useRef(false);
@@ -186,6 +189,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
   // (Unsaved scan photos were already discarded by close().)
   useEffect(() => {
     if (documentLot) {
+      setEdits({ values: {} });
       const start = draftFromPrefill({ input: documentLot.input, lineBidItemIds: [] });
       start.lines.forEach((l, i) => { l.identifier = documentLot.identifiers[i]; });
       setDraft(start);
@@ -201,6 +205,8 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
   const { input, typing } = toInput(draft);
   if (documentLot && !input.purchaseDate) typing.purchaseDate = 'Enter the purchase date.';
   const totalCents = toCents(input.purchasePrice ?? 0) + input.extraCosts.reduce((c, x) => c + toCents(x.amount ?? 0), 0);
+  const plan = import.meta.env.MODE === 'askai' && documentLot && step === 2
+    ? receiptPlan(documentLot.receipt, input, draft.lines.map(l => l.key), edits) : null;
   // The review step re-splits live as estimates change, and shows why when it can't.
   let preview: Allocation | null = null;
   let live: Record<string, string> = {};
@@ -213,6 +219,8 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
       live = Object.keys(e.fields).length ? e.fields : { form: e.message };
     }
   }
+  const receiptMismatch = plan && (plan.problem || plan.method !== 'equal' ||
+    plan.rows.some((r,i) => r.final !== toCents(preview?.lines[i]?.allocatedCost ?? -1)));
   const reviewError = (key: string) => errors[key] ?? live[key];
   const splitProblem = errors.method ?? live.method ?? (Object.keys(live).some((k) => k.startsWith('line.')) ? 'Some items need an estimated resale value before the cost can be split by value.' : null);
 
@@ -316,6 +324,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
   };
 
   const save = () => {
+    if (receiptMismatch || !preview || saved.current) return;
     const found = errorsFor(2);
     if (Object.keys(found).length) {
       setErrors(found);
@@ -354,7 +363,9 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
     <div className="flex w-full flex-wrap items-center justify-between gap-2">
       {step === 2 && (
         <p className="w-full text-sm text-ink" data-testid="lot-method-summary">
-          Cost split: <strong>{METHOD_LABELS[draft.method]}</strong>
+          {import.meta.env.MODE === 'askai' && plan ?
+            <><strong>{plan.method === 'price_paid' ? 'By price paid' : 'Equal split'}</strong> · <Balance plan={plan} /></> :
+            <>Cost split: <strong>{METHOD_LABELS[draft.method]}</strong></>}
           {draft.method === 'equal' && hasEstimates ? ' · You entered resale estimates: splitting by estimated resale value is usually more accurate.' : ''}
         </p>
       )}
@@ -370,7 +381,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
           Next: {STEPS[step + 1]} <ArrowRight className="size-4" />
         </Button>
       ) : (
-        <Button variant="primary" onClick={save} disabled={!preview} data-testid="lot-save">
+        <Button variant="primary" onClick={save} disabled={!preview || !!receiptMismatch} data-testid="lot-save">
           Save lot & add {plural(draft.lines.length, 'item')}
         </Button>
       )}
@@ -381,8 +392,8 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
     <Dialog
       open={open}
       onClose={close}
-      title={fromBid ? 'Record the purchase' : 'Add bulk lot'}
-      description={fromBid ? 'Add the lot you bought to your inventory, with its cost split across the items.' : 'Bought several items for one price? Split what you paid across them.'}
+      title={documentLot ? (step === 2 ? 'Review receipt costs' : 'Review purchase') : fromBid ? 'Record the purchase' : 'Add bulk lot'}
+      description={documentLot ? undefined : fromBid ? 'Add the lot you bought to your inventory, with its cost split across the items.' : 'Bought several items for one price? Split what you paid across them.'}
       size="lg"
       footer={footer}
       dismissOnBackdrop={false}
@@ -419,6 +430,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
       {step === 0 && (
         <div className="space-y-4" data-testid="lot-step-purchase">
           <TextField label="Lot name" required value={draft.name} onChange={(v) => set('name', v)} error={errors.name} placeholder="e.g. Estate sale box" maxLength={120} data-autofocus />
+          {documentLot ? <p>Check the amounts below. To correct tax, shipping or the purchase price, return to the receipt.</p> : <>
           <MoneyField
             label="Total purchase price"
             required
@@ -463,7 +475,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
                 Add a cost
               </Button>
             )}
-          </fieldset>
+          </fieldset></>}
           <div className="rounded-2xl bg-surface-2 p-3" data-testid="lot-total">
             <Row label="Purchase price" value={money(input.purchasePrice ?? 0)} />
             {input.extraCosts.map((c, i) => (
@@ -486,10 +498,11 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
 
       {step === 1 && (
         <div className="space-y-3" data-testid="lot-step-items">
+          {documentLot ? <p>Check the item details. Go back to the receipt to change quantities or remove a line.</p> :
           <p className="text-sm text-ink-2">
             Add each kind of item in the lot. For each one, enter how many and what you think <strong className="text-ink">one</strong> would sell for. Estimates decide each item’s share of
             the {money(fromCents(totalCents))}; you can change them on the next step.
-          </p>
+          </p>}
           {errors.lines && (
             <p className="text-sm text-bad-text" role="alert">
               {errors.lines}
@@ -509,7 +522,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
                       {line.scanOpen ? 'Hide scanner' : 'Scan with AI'}
                     </Button>
                   )}
-                  {draft.lines.length > 1 && (
+                  {!documentLot && draft.lines.length > 1 && (
                     <IconButton label={`Remove item ${i + 1}`} size="sm" onClick={() => removeLine(i)}>
                       <Trash2 className="size-4" />
                     </IconButton>
@@ -543,9 +556,10 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
                   error={errors[`line.${i}.name`]}
                   maxLength={200}
                 />
-                <QuantityField label="Quantity" min={1} value={line.quantity} onChange={(v) => setLine(i, { quantity: v }, 'quantity')} error={errors[`line.${i}.quantity`]} />
+                {documentLot ? <Row label="Quantity" value={line.quantity} /> :
+                  <QuantityField label="Quantity" min={1} value={line.quantity} onChange={(v) => setLine(i, { quantity: v }, 'quantity')} error={errors[`line.${i}.quantity`]} />}
               </div>
-              <MoneyField
+              {!documentLot && <MoneyField
                 className="mt-3"
                 label="Est. resale value, per item"
                 currency={currency}
@@ -553,7 +567,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
                 onChange={(v) => setLine(i, { estimate: v }, 'estimate')}
                 error={errors[`line.${i}.estimate`]}
                 hint="Your own estimate of what one sells for. Leave empty to split the cost equally."
-              />
+              />}
               <button type="button" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-accent-text" onClick={() => setLine(i, { showMore: !line.showMore })} aria-expanded={line.showMore}>
                 {line.showMore ? 'Fewer details' : 'Category, condition, notes'}
                 <ChevronDown className={cn('size-3.5 transition-transform', line.showMore && 'rotate-180')} />
@@ -567,7 +581,7 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
               )}
             </fieldset>
           ))}
-          {draft.lines.length < 200 && (
+          {!documentLot && draft.lines.length < 200 && (
             <Button icon={<Plus className="size-4" />} onClick={() => setDraft((d) => ({ ...d, lines: [...d.lines, newLine()] }))} data-testid="lot-add-line">
               Add another item
             </Button>
@@ -575,10 +589,15 @@ export function LotFormDialog({ open, onClose, fromBid = null, documentLot: pref
         </div>
       )}
 
-      {step === 2 && (
+      {import.meta.env.MODE === 'askai' && plan && <>
+        <ReceiptCosts plan={plan} edits={edits} change={setEdits} />
+        {!plan.problem && receiptMismatch && <p className="mt-3 rounded-xl bg-surface-2 p-3 text-sm" role="status">
+          Preview only. This build can save an equal split without changes. Your adjusted costs haven’t been saved.
+        </p>}
+      </>}
+      {step === 2 && !documentLot && (
         <div className="space-y-4" data-testid="lot-step-review">
-          {documentLot ? <p>Equal cost per unit. Printed prices are for reference only.</p> :
-            <MethodChoice value={draft.method} onChange={(m) => set('method', m)} />}
+          <MethodChoice value={draft.method} onChange={(m) => set('method', m)} />
           {draft.method === 'relative_value' ? (
             <p className="text-sm text-ink-2">
               Each item’s share = total cost × (its estimated resale value ÷ all items’ estimated resale value). Items you expect to sell for more carry more of the cost.

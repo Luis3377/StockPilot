@@ -141,6 +141,7 @@ export function check(d: Draft, data: AppData, hashes: string[], currency: strin
     keys.forEach(k => seen.add(k));
     if (duplicate) duplicates.push('Line ' + (i + 1) + ' · ' + duplicate);
     if (!photo) {
+      if ((l.unitPrice.value && unit === null) || (l.lineTotal.value && total === null)) errors.push('Check the printed price on line ' + (i+1) + '.');
       if (total !== null) lines.push(total);
       if (q && unit !== null && total !== null && toCents(multiplyMoney(unit, q)) !== toCents(total))
         warnings.push('Line ' + (i + 1) + ' comes to ' + money(multiplyMoney(unit, q)) + ' but shows ' + money(total) + '.');
@@ -165,7 +166,7 @@ export function check(d: Draft, data: AppData, hashes: string[], currency: strin
       if (toCents(computed) !== toCents(total)) warnings.push((subtotal === null ? 'Lines' : 'Subtotal') +
         ' plus extras less discount is ' + money(computed) + ' but the total is ' + money(total) + '.');
     }
-    if (discount) warnings.push('Discount shown for reference. Enter the adjusted purchase price yourself.');
+    if (discount) warnings.push('Discount applied once to the subtotal. Check the adjusted purchase price.');
     if (d.removed) warnings.push('Lines removed. Recheck purchase price, tax and shipping.');
     const seller = norm(d.seller.value);
     if (data.lots.some(l => (key && l.sourceDocument?.purchaseKey === key) || (seller && norm(l.source) === seller &&

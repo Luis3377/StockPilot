@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { ASK_TEST_PORT } from '../playwright.config';
 import { mockStatus, answer, requestTools } from '../src/ai/assistant/mock';
 import { bowl, field, sample } from '../src/ai/attachments/fixtures';
-import { nav, onboard } from './helpers';
+import { nav, onboard, reloadWhenSaved } from './helpers';
 import { blurry, invoice, locked, rotated, tooLong } from './sampleDocuments';
 
 const origin = 'http://localhost:' + ASK_TEST_PORT;
@@ -62,7 +62,7 @@ test('PDF worker and reader are isolated to the Ask mock', async () => {
     expect(assets.some(a => a.startsWith('pdf.worker'))).toBe(dir === 'dist-ask-test');
     expect(assets.some(a => a.startsWith('pdf-'))).toBe(dir === 'dist-ask-test');
     const js = assets.filter(a => a.endsWith('.js')).map(a => readFileSync(dir + '/assets/' + a, 'utf8'));
-    for (const marker of ['attachments/extract', 'Check unsaved drafts', 'Confirm new inventory', 'Printed prices are for reference'])
+    for (const marker of ['attachments/extract', 'Check unsaved drafts', 'Confirm new inventory', 'How should shared costs be split?'])
       expect(js.some(chunk => chunk.includes(marker)), dir + ' ' + marker).toBe(dir === 'dist-ask-test');
   }
 });
@@ -118,10 +118,12 @@ test('a two-page invoice becomes an equal split only on explicit lot save and wa
   await btn(page,'Review all').click();
   await page.getByTestId('lot-next').click();
   await page.getByTestId('lot-next').click();
+  await expect(page.getByTestId('lot-method-summary')).toContainText(/by price paid/i);
+  await page.getByLabel('Equal split').check();
   await expect(page.getByTestId('lot-method-summary')).toContainText(/equal/i);
   await page.getByTestId('lot-save').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.reload();
+  await reloadWhenSaved(page);
   await page.getByRole('switch', { name: 'AI' }).click();
   await btn(page,'Turn on AI').click();
   await add(page);
@@ -192,7 +194,7 @@ test('a refund, ambiguous date, foreign currency and discount need manual review
   await expect(dialog).toContainText('never converts');
   await expect(dialog).toContainText('Ambiguous');
   await expect(dialog).toContainText('Unreadable');
-  await expect(dialog.getByLabel(/Purchase price after discounts/)).toHaveValue('');
+  await expect(dialog.getByLabel(/Purchase price after discounts/)).toHaveValue('7.00');
   await confirm(page);
   await expect(btn(page,'Review all')).toBeDisabled();
   await btn(page,'Remove').first().click();
@@ -266,4 +268,65 @@ test('a buyer can confirm Return address labels without overriding a negative am
   await btn(page,'This is a purchase').click();
   await confirm(page);
   await expect(btn(page,'Review all')).toBeEnabled();
+});
+
+async function reviewCosts(page: Page, doc: object) {
+  await setup(page, doc);
+  await add(page);
+  await pick(page, invoice);
+  await send(page);
+  await confirm(page);
+  await btn(page,'Review all').click();
+  await page.getByTestId('lot-next').click();
+  await page.getByTestId('lot-next').click();
+  await expect(page.getByTestId('receipt-costs')).toBeVisible();
+}
+
+test('shared costs default to price paid and edits must balance in cents', async ({ page }) => {
+  const doc = sample();
+  const items = ['Lamp','Jacket'].map((name,i) => ({ ...bowl, name:field(name), quantity:field('1'),
+    lineTotal:field(i ? '30' : '10'), unitPrice:field(i ? '30' : '10') }));
+  await reviewCosts(page, { ...doc, items, subtotal:field('40'), tax:field('4'), total:field('44') });
+  await expect(page.getByRole('radio',{name:'By price paid'})).toBeChecked();
+  const rows = page.getByTestId('receipt-row');
+  const a = page.getByLabel('Final cost for line 1'), b = page.getByLabel('Final cost for line 2');
+  const balance = page.getByTestId('left-to-assign');
+  await expect(a).toHaveValue('11.00');
+  await expect(b).toHaveValue('33.00');
+  await expect(rows.first()).toContainText('$1.00');
+  await expect(rows.last()).toContainText('$3.00');
+  await expect(rows.first()).toContainText('$11.00 each');
+  await a.fill('10');
+  await expect(balance).toContainText('$1.00 left');
+  await expect(page.getByTestId('lot-save')).toBeDisabled();
+  await b.fill('35');
+  await expect(balance).toContainText('$1.00 over');
+  await expect(page.getByTestId('lot-save')).toBeDisabled();
+  await b.fill('34.001');
+  await expect(page.getByTestId('lot-save')).toBeDisabled();
+  await b.fill('34');
+  await expect(balance).toContainText('$0.00 left');
+  await btn(page,'Reset costs').click();
+  await expect(a).toHaveValue('11.00');
+  await page.getByLabel('Equal split').check();
+  await expect(a).toHaveValue('22.00');
+  await expect(b).toHaveValue('22.00');
+  await expect(page.getByTestId('lot-save')).toBeEnabled();
+  await a.fill('');
+  await expect(page.getByTestId('lot-save')).toBeDisabled();
+});
+
+test('missing line prices explain equal per-unit split, with tax, shipping and discount', async ({ page }) => {
+  const doc = sample();
+  doc.items[1].unitPrice = field(null);
+  doc.items[1].lineTotal = field(null);
+  await reviewCosts(page, { ...doc, tax:field('3'), shipping:field('3'), discount:field('2'), total:field('12') });
+  await expect(page.getByRole('radio',{name:'By price paid'})).toBeDisabled();
+  await expect(page.getByLabel('Equal split')).toBeChecked();
+  await expect(page.getByText(/Some prices are missing/)).toBeVisible();
+  await expect(page.getByLabel('Final cost for line 1')).toHaveValue('8.00');
+  await expect(page.getByLabel('Final cost for line 2')).toHaveValue('4.00');
+  await expect(page.getByTestId('receipt-row').first()).toContainText('$4.00 each');
+  await expect(page.getByTestId('receipt-row').first()).toContainText('−$1.33');
+  await expect(page.getByTestId('lot-save')).toBeEnabled();
 });

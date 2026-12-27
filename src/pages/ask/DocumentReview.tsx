@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { receiptDetails } from '../../ai/attachments/costs';
 import { check, lotInput, purchaseKey, type Draft, type Field } from '../../ai/attachments/review';
 import type { Prepared } from '../../ai/attachments/media';
 import { useAppState } from '../../data/store';
@@ -11,9 +12,16 @@ import { TextField } from '../../ui/Fields';
 import { ItemFormDialog } from '../dialogs/ItemFormDialog';
 import { LotFormDialog, type DocumentLot } from '../dialogs/LotFormDialog';
 
+function discountedPrice(d: Draft) {
+  const discount = Number(d.discount.value);
+  if (d.removed || !d.subtotal.value || !Number.isFinite(discount)) return '';
+  const net = sumMoney([Number(d.subtotal.value), -discount]);
+  return net < 0 ? '' : net.toFixed(2);
+}
+
 export function DocumentReview({ original, preview, done }: { original: Draft; preview: Prepared; done: () => void }) {
   const [draft, setDraft] = useState(original);
-  const [price, setPrice] = useState(Number(original.discount.value) ? '' : original.subtotal.value);
+  const [price, setPrice] = useState(() => discountedPrice(original));
   const [key, setKey] = useState<string>();
   const [ack, setAck] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -30,9 +38,10 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
   useEffect(() => { setAccepted(false); }, [data]);
   const { warnings, errors, duplicates, rows } = check(draft, data, preview.hashes, currency, key ?? '');
   const paid = parseMoneyInput(price);
-  if (!photo && paid !== null && draft.total.value) {
+  if (!photo && !draft.total.value) errors.push('Enter the receipt total before reviewing costs.');
+  if (!photo && paid !== null && Number.isFinite(paid) && draft.total.value) {
     const adjusted = sumMoney([paid, Number(draft.tax.value), Number(draft.shipping.value)]);
-    if (toCents(adjusted) !== toCents(Number(draft.total.value))) warnings.push('The lot will cost ' + formatMoney(adjusted, currency) + ', which differs from the printed total.');
+    if (toCents(adjusted) !== toCents(Number(draft.total.value))) errors.push('The lot will cost ' + formatMoney(adjusted, currency) + ', which differs from the printed total.');
   }
   function update(next: Draft) {
     if (next.seller !== draft.seller || next.documentNumber !== draft.documentNumber) setKey(undefined);
@@ -48,19 +57,19 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
           const change = { [name]: { ...f, value } };
           update(i === undefined ? { ...draft, ...change } :
             { ...draft, items: draft.items.map((item,n) => i === n ? { ...item, ...change } : item) });
-          if ((name === 'subtotal' || name === 'discount') && i === undefined) setPrice('');
+          if ((name === 'subtotal' || name === 'discount') && i === undefined) setPrice(discountedPrice({ ...draft, ...change }));
         }} />
       {hint && <p className={f.issue ? 'text-xs text-warn-text' : 'text-xs text-ink-2'}>{hint}</p>}
     </div>;
   }
   const blocked = key === undefined || !!errors.length || !ack || (!!duplicates.length && !accepted) ||
-    paid === null || paid < 0 || !price.trim();
+    paid === null || !Number.isFinite(paid) || paid < 0 || !price.trim();
   function review() {
     if (blocked || paid === null) return;
     const [sha256, ...otherPages] = preview.hashes;
     const sourceDocument = { sha256, kind: draft.kind, addedAt: todayISO(), ...(key && { purchaseKey: key }),
       ...(otherPages.length && { otherPages }) };
-    setForm(photo ? sourceDocument : { input: lotInput(draft, paid), identifiers: draft.items.map(l => l.identifier.value.trim()), sourceDocument, saved: done });
+    setForm(photo ? sourceDocument : { input: lotInput(draft, paid), receipt: receiptDetails(draft), identifiers: draft.items.map(l => l.identifier.value.trim()), sourceDocument, saved: done });
   }
   if (form && 'input' in form) return <LotFormDialog open documentLot={form} onClose={() => setForm(undefined)} />;
   if (form) return <ItemFormDialog open itemId={null} onClose={() => setForm(undefined)}
@@ -74,7 +83,7 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
         {preview.pages.map((p,i) => <img key={i} alt={'Page ' + (i+1)} src={'data:image/jpeg;base64,' + p.data} />)}
       </details>
       {!photo && <>
-        <p>Printed line prices are for reference. StockPilot splits the lot cost equally per unit. Check tax and shipping in the final form.</p>
+        <p>Check the printed prices and any shared discount. You can review and adjust each line’s final cost before saving.</p>
         <div className="grid grid-cols-2 gap-3">
           {field('Seller', 'seller', draft.seller)}
           {field('Document number','documentNumber',draft.documentNumber)}
