@@ -129,3 +129,34 @@ test('disconnect permits brief recovery then closes on sustained loss', async ({
   await page.clock.fastForward(5100);
   await expect.poll(() => routes).toContain('voice/close');
 });
+
+test('VX-01 audio outlasts captions and speech interrupts even without a new caption', async ({ page }) => {
+  await page.clock.install();
+  await setup(page);
+  await page.evaluate(() => { window.sim.level = .1; });
+  await emit(page, output);
+  await page.clock.runFor(2300);
+  await expect(button(page, 'Interrupt')).toBeVisible();
+  await emit(page, input);
+  expect(await page.locator('audio').last().evaluate(el => (el as HTMLAudioElement).muted)).toBe(true);
+  await emit(page, output);
+  await page.clock.runFor(300);
+  await expect(button(page, 'Interrupt')).toBeVisible();
+  await page.evaluate(() => { window.sim.level = 0; });
+  await page.clock.runFor(800);
+  await expect(page.getByText('Listening')).toBeVisible();
+  await page.evaluate(() => { window.sim.level = .2; });
+  await page.clock.runFor(300);
+  await button(page, 'Interrupt').click();
+  await button(page, 'End call').click();
+});
+
+test('VX-03 a phone shows the latest answer alongside a draft', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await setup(page);
+  await emit(page, input, event('created'), proposal, event('completed'), { ...output,
+    delta: 'I drafted two blue lamps at twenty dollars each. Review the quantity and price when you return to the chat.' });
+  await expect(page.locator('[data-speaker=StockPilot]')).toBeInViewport({ ratio: .99 });
+  await expect(button(page, 'Interrupt')).toBeInViewport();
+  await button(page, 'End call').click();
+});

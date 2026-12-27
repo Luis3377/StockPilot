@@ -1,3 +1,4 @@
+import { HISTORY_KEY, clearThreads } from '../ai/assistant/history';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Check, Database, Download, FileCheck, FileUp, FlaskConical, HardDrive, MessageSquare, Monitor, Moon, RotateCcw, ShieldCheck, Sun, Trash2, Upload } from 'lucide-react';
@@ -106,6 +107,9 @@ export function SettingsPage() {
   const toast = useToast();
   const location = useLocation();
   const demo = dataset === 'demo';
+  const hasChats = import.meta.env.MODE === 'askai' && (() => {
+    try { return localStorage.getItem(HISTORY_KEY) !== null; } catch { return true; }
+  })();
   // During a practice lesson the open records are sample ones: data management waits until you leave.
   const practicing = dataset === 'practice';
   const prefix = `stockpilot-${demo ? 'demo-' : ''}`;
@@ -392,10 +396,11 @@ export function SettingsPage() {
             <Button
               variant="danger"
               icon={<Trash2 className="size-4" />}
-              disabled={practicing || !hasStoredRecords(data)}
+              disabled={practicing || (!hasStoredRecords(data) && !hasChats)}
               data-testid="erase-all"
               onClick={async () => {
                 const what = storedRecords(data).map((r) => r.text);
+                if (import.meta.env.MODE === 'askai') what.push('all saved AI chats (excluded from backups)');
                 const ok = await confirm({
                   title: 'Erase all your data?',
                   message: `This deletes ${listText([...what, 'all photos'])} from this device. It can’t be undone unless you have a backup.`,
@@ -405,6 +410,10 @@ export function SettingsPage() {
                 if (!ok) return;
                 forgetPhotos(data.items.flatMap((i) => i.photoIds));
                 await store.clearRealData();
+                if (import.meta.env.MODE === 'askai') {
+                  try { clearThreads(); }
+                  catch { toast.error('Records erased. Couldn’t clear saved chats. Check browser storage and try again.'); return; }
+                }
                 toast.success('All data erased.');
               }}
             >
