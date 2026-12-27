@@ -5,6 +5,17 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Owner voice: first upload attempt, and the GitHub Actions upload route
+
+| Check | Result |
+| --- | --- |
+| Voice-off upload of `cca26b3` from Claude's cloud session (after Cowork passed the commit) | **Failed safely**: `401 Unauthorized` sending the page files. The session's proxy replaces the `Authorization` header on `api.cloudflare.com` with the saved token, and wrangler 4.176 sends the page files with a short-lived upload token in that header. Left behind: an empty `stockpilot-owner-voice` entry (no code, no secrets, address and previews off, the address answers 404) |
+| Cloudflare Access (Cowork with Luis, before any upload) | On: All traffic, one new Luis-only policy, 24-hour session |
+| Workflow `.github/workflows/deploy-owner-voice.yml` (`claude/rc4-voice-docs` @ `1753898`), Claude's local checks | YAML parses; the upload step gives the right command for each of the four stages; it refuses an unknown stage, missing secrets, and a page address that isn't the Worker's own; the stage step refuses a mismatched or crafted commit message |
+| The same workflow, Cowork's review | **Pass**: only `live` turns voice on; it triggers only on pushes to `claude/owner-voice-deploy` (which doesn't exist yet); read-only permissions; secrets only in the approved upload job |
+
+Next: Luis's go for the route, then Cowork sets up the `owner-voice` environment with him, then the `closed` upload only.
+
 ## 2026-12-27 — PR #23 at `cca26b3` (workers.dev address): review, read only
 
 ChatGPT's commit on `02d9c94`: `workers_dev = true` (`preview_urls` stays `false`) and the matching steps in
