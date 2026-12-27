@@ -19,12 +19,13 @@ export type VoiceState = {
 type Options = {
   gateway: Gateway; status: Status; ctx: CalcContext; dataset: string; audio: HTMLAudioElement;
   cards: Card[]; update: (state: VoiceState) => void;
-  settled: (result: Promise<unknown>) => void;
+  settled: (result?: Promise<unknown>) => void;
   ended: (state: VoiceState, message: string, busy: boolean) => void;
 };
 export function availableSeconds(s: Status) {
   const v = s.allowance.voiceSeconds;
-  if (!v || !s.features.voice || !s.limits.voice || s.voiceReason) return 0;
+  if (!v || ![v.day, v.month].every(b => Number.isSafeInteger(b?.limit) && Number.isSafeInteger(b?.used) && b.used >= 0) ||
+      !s.features.voice || !s.limits.voice || s.voiceReason) return 0;
   const value = Math.min(v.day.limit - v.day.used, v.month.limit - v.month.used, s.limits.voice.maxCallSeconds);
   return Number.isSafeInteger(value) && value >= s.limits.voice.blockSeconds ? value : 0;
 }
@@ -37,7 +38,7 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
   const { signal } = controller;
   const state: VoiceState = { phase: 'Connecting', muted: false, seconds: availableSeconds(status), finalBlock: false, captions: [], cards };
   let peer: RTCPeerConnection | undefined, channel: RTCDataChannel | undefined, mic: MediaStream | undefined;
-  let callId = '', ready = false, renewing = false, interrupted = false, newInput = false;
+  let callId = '', starting = false, ready = false, renewing = false, interrupted = false, newInput = false;
   let until = 0, reserved = 0, remaining = 0, max = status.limits.voice!.maxCallSeconds;
   let reconnect: number | undefined, silence: number | undefined;
   const bus = typeof BroadcastChannel === 'function' ? new BroadcastChannel('stockpilot.voice') : null;
@@ -184,6 +185,7 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
     if (!offer) return end('Could not create a voice connection.');
     const context = { mode: ctx.settings.mode, currency: ctx.settings.currency, salesEnabled: salesEnabled(ctx.settings), today: ctx.today, dataset };
     // If the user leaves while the server creates a session, close its exact ID on arrival.
+    starting = true;
     const data = await gateway.voice('session', { offer, context }, AbortSignal.timeout(22000));
     if (!data.callId || typeof data.callId !== 'string') throw Error('Missing call');
     callId = data.callId;
@@ -205,6 +207,11 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
   show();
   start().catch(error => {
     if (error.message === 'voice_busy') return end('A call is already running.', true);
+    // Even a failed start can consume a full block. Invalidate stale time.
+    if (starting && !callId) {
+      settled();
+      return end('Microphone off. Reload to check voice availability and remaining time.');
+    }
     end(error.name === 'NotAllowedError' ? 'Microphone permission denied.' : 'Could not connect. Microphone off.');
   });
   return {

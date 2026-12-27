@@ -1,7 +1,8 @@
 # Ask AI client review
 
-Phase B starts from `12e628e`. The protocol reference is
-[Claude Code’s draft v1, revision 3](https://github.com/Luis3377/StockPilot/blob/d46d8ef/docs/ai/CONTRACT.md).
+The first integrated text checkpoint is `0bb3ce1` (client `b28c94d`, gateway
+`d46d8ef`, contract revision 3). The shared gateway now includes the rate fix
+`b9f0c3b` and [revision 5](https://github.com/Luis3377/StockPilot/blob/3baa70a/docs/ai/CONTRACT.md).
 No production or private beta build enables the client. Vite mode `askai` with
 the standalone Ask route is the isolated test build. Its client uses the same-origin
 gateway and has no key or model configuration. Keep this build off the deployed sites.
@@ -14,7 +15,7 @@ With the project dependencies and Playwright Chromium installed, run from the re
 npm run typecheck
 npm test
 scripts/beta-ai-guard-check/run.sh
-npx playwright test e2e/ask-ai.spec.ts e2e/ask.spec.ts e2e/conversation.spec.ts e2e/voice.spec.ts e2e/sales.spec.ts
+npx playwright test e2e/ask-gateway.spec.ts e2e/ask-voice.spec.ts e2e/ask-ai.spec.ts e2e/ask.spec.ts e2e/conversation.spec.ts e2e/voice.spec.ts e2e/sales.spec.ts
 ```
 
 Playwright builds the separate test app on localhost port 4177 and intercepts its
@@ -102,25 +103,15 @@ the selected record, date, available stock or price basis run in the browser.
   The server verifies signatures. The next request reuses the turn ID and
   answers the entire batch. Only complete older exchanges are trimmed.
 
-## Server review at ca24fa0
+## Offline reference checks
 
-The identity and ledger suites passed offline. This snapshot did not yet
-include HTTP chat handling or the provider stream. Check both against this
-client with a fake upstream before any live test. The reservation formula in
-the draft uses half the byte count as a token estimate. Confirm a conservative
-upper bound including the full instructions, schema and message overhead
-before relying on it as a spending limit.
-
-Two additional in-memory SQLite cases for Claude Code before phase C:
-
-1. Reserve 15 voice seconds. Finish with a reported cost but omit
-   `usedSeconds`. The ledger charges zero seconds. Treat missing duration
-   consistently with unknown duration, reserving explicit zero for a
-   confirmed unused call.
-2. Reserve a block at 23:59:45 UTC on December 31. Extend it by 15 seconds
-   at 00:00:01 UTC on January 1. The new day shows zero usage because the
-   extension still uses the original period. Close and reserve again at the
-   boundary or account for the extension in the new day and month.
+The December 27 cases in `src/ai/assistant/session.test.ts` use the demo
+generator and the real app calculations. They check profit, comparisons,
+rankings, stock, slow movers, restock alerts, draft corrections and unknown
+sale costs. These are tool-level checks. Model interpretation and phrasing
+remain untested. The two earlier server review cases at `ca24fa0` are covered
+by `worker/test/gateway-ledger.test.ts` for missing duration and a voice
+extension across the UTC day and year boundary.
 
 No live AI or physical iPhone result is implied by mock tests. Luis’s separate
 approval is still required for each paid call, spend, deployment, tester
@@ -128,13 +119,19 @@ access and sending real inventory to OpenAI.
 
 ## Voice inside Ask
 
-The [section 9 contract](https://github.com/Luis3377/StockPilot/blob/ba77c5d/docs/ai/CONTRACT.md)
-is newer than the pinned server. The voice button requires the isolated build,
-demo mode, AI consent, a positive voice allowance and an explicit server enable.
-The pinned gateway leaves it hidden. The separate call screen requires another
-tap to start. Run `npx playwright test e2e/ask-voice.spec.ts` with fake media,
-a simulated data channel and intercepted session, renewal and close responses.
-No voice endpoint, real microphone or trial pass is used in the tests.
+The voice button requires the isolated build, demo mode, AI consent, a positive
+voice allowance and an explicit server enable. The gateway ships with zero
+voice minutes. The separate call screen requires another tap to start.
+
+- `e2e/ask-voice.spec.ts` uses intercepted endpoints, fake media and a
+  simulated data channel to exercise captions, draft tools and phone controls.
+- `e2e/ask-gateway.spec.ts` uses the same fake media with real revision 5
+  session, renewal and close routes and a fake Live upstream. Only these voice
+  cases set test voice minutes. A 41-second simulated call spans two reserved
+  blocks. The balance reflects elapsed seconds on close. An uncertain start
+  reserves and charges the first block. A pending close (202) ends local audio
+  and suppresses another call until a status refresh. No microphone, provider
+  credentials or real billing is involved.
 
 The owner trial's transport and completed batch loop now use the shared ToolSession.
 During calls drafts are read-only. After hangup, only normal review forms save.

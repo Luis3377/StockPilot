@@ -52,7 +52,7 @@ export const INSTRUCTIONS = [
 
 const MODE_NAMES = { reseller: 'Reseller', collector: 'Collector', business: 'Small business' } as const;
 
-function contextLine(c: ChatContext): string {
+export function contextLine(c: ChatContext): string {
   return [
     `Today is ${c.today}.`,
     `Mode: ${MODE_NAMES[c.mode]}.`,

@@ -69,7 +69,7 @@ function entry(v: unknown, limits: RequestLimits): Entry | string {
   }
 }
 
-function context(v: unknown): ChatContext | null {
+export function parseContext(v: unknown): ChatContext | null {
   if (!isObject(v) || !exactKeys(v, ['mode', 'currency', 'salesEnabled', 'today', 'dataset'])) return null;
   if (!['reseller', 'collector', 'business'].includes(v.mode as string)) return null;
   if (!(CURRENCIES as readonly string[]).includes(v.currency as string)) return null;
@@ -97,7 +97,7 @@ export function parseChatRequest(body: string, limits: RequestLimits): Parsed {
     if (typeof parsed === 'string') return refuse(parsed);
     entries.push(parsed);
   }
-  const ctx = context(raw.context);
+  const ctx = parseContext(raw.context);
   if (!ctx) return refuse('context is malformed');
   return { ok: true, request: { turnId: raw.turnId, entries, context: ctx, rounds: 0 } };
 }

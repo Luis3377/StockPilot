@@ -38,7 +38,7 @@ const wave = <Wave />;
 
 export function VoiceScreen({ gateway, status, cards, renderCards, finish, settled }: {
   gateway: Gateway; status: Status; cards: Card[]; renderCards: (cards: Card[]) => ReactNode;
-  settled: (result: Promise<unknown>) => void;
+  settled: (result?: Promise<unknown>) => void;
   finish: (state?: VoiceState, message?: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -86,13 +86,13 @@ export function VoiceScreen({ gateway, status, cards, renderCards, finish, settl
     try {
       const close = gateway.voice('close', {}, AbortSignal.timeout(12000));
       settled(close);
-      await close;
+      const result = await close;
       if (typeof BroadcastChannel === 'function') {
         const bus = new BroadcastChannel('stockpilot.voice');
         bus.postMessage('closed');
         bus.close();
       }
-      finish(undefined, 'Other call ended.');
+      finish(undefined, result.closing ? 'The server is still confirming the other call ended.' : 'Other call ended.');
     } catch { setError('Could not confirm the other call ended. Check that device.'); }
     finally { setClosing(false); }
   }
@@ -114,7 +114,7 @@ export function VoiceScreen({ gateway, status, cards, renderCards, finish, settl
           {error && <p role="alert">{error}</p>}
           {!busy && <>
             <h2>Talk through your stock</h2>
-            <p>Voice sends your audio and relevant demo results to OpenAI. Time counts even during silence. Switching apps ends the call.</p>
+            <p>Voice sends your audio and relevant demo results to OpenAI. Time counts even during silence. A failed connection may use up to one minute. Switching apps ends the call.</p>
             <p>Captions stay in this chat until you switch chats or reload. They aren’t saved to history.</p>
           </>}
           <button disabled={closing} onClick={busy ? closeOther : start}>{busy ? 'End the other call' : 'Start voice call'}</button>

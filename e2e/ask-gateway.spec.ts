@@ -1,18 +1,21 @@
+import { emit, simulateMedia } from './voiceMedia';
 import { test as base, expect, type Page } from '@playwright/test';
 import { createServer, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { handleGateway } from '../worker/src/gateway/handler';
-import { accessJwt, completed, ENV, functionCall, harness, message, reasoning,
+import { accessJwt, completed, ENV, NOW, functionCall, harness, message, reasoning,
   sse, usage, type Harness } from '../worker/test/gatewayHelpers';
 import { nav, onboard } from './helpers';
 
 // One origin per test. Only the Access issuer, SQLite storage and upstream are fixtures.
 // The browser uses its real fetch, including cancellation and incremental SSE delivery.
 type Upstream = (input: Record<string, unknown>[], response: ServerResponse) => void;
-const test = base.extend<{ gateway: Harness & { respond: Upstream; requests: string[]; origin: string } }>({
-  gateway: async ({}, use) => {
-    const h = harness({ ...ENV, APP_ORIGIN: '' });
+const test = base.extend<{ voiceEnabled: boolean; gateway: Harness & { respond: Upstream; requests: string[]; origin: string } }>({
+  voiceEnabled: false,
+  gateway: async ({ voiceEnabled }, use) => {
+    const h = harness({ ...ENV, APP_ORIGIN: '',
+      ...(voiceEnabled && { AI_VOICE_DAY_MINUTES: '10', AI_VOICE_MONTH_MINUTES: '60' }) });
     const jwt = await accessJwt('tester@example.com');
     const requests: string[] = [];
     const fixture = Object.assign(h, { requests, origin: '', respond: (() => { throw Error('Unexpected upstream'); }) as Upstream });
@@ -247,4 +250,64 @@ test('GW-01 · six quick questions can each use two tool rounds before the seven
   await expect(btn(page, 'Retry AI')).toBeVisible();
   expect(g.logs.at(-1)?.outcome).toBe('rate_limited');
   expect(g.sent).toHaveLength(18);
+});
+
+test.describe('voice with the real gateway and simulated media', () => {
+  test.use({ voiceEnabled: true });
+  async function start(page: Page) {
+    await simulateMedia(page);
+    await page.clock.setFixedTime(new Date(NOW));
+    await enter(page);
+    await btn(page, 'Talk to StockPilot').click();
+    await expect(page.getByRole('dialog')).toContainText('10:00 left');
+    await btn(page, 'Start voice call').click();
+    await expect(btn(page, 'Mute')).toBeEnabled();
+  }
+
+  test('start, renew, hang up and show the remaining shared allowance', async ({ page, gateway: g }) => {
+    await start(page);
+    expect(g.live.created).toHaveLength(1);
+    await emit(page, { type: 'session.input_transcript.delta', delta: 'A spoken question' });
+    const renew = page.waitForResponse(r => r.url().endsWith('/voice/renew'));
+    g.setNow(NOW + 41000);
+    await page.clock.setFixedTime(new Date(NOW + 41000));
+    expect((await renew).status()).toBe(200);
+    const close = page.waitForResponse(r => r.url().endsWith('/voice/close'));
+    await btn(page, 'End call').click();
+    expect(await (await close).json()).toMatchObject({ usedSeconds: 41, chargedMicros: 41000 });
+    expect(g.live.closed).toEqual(['sess_1']);
+    await expect(page.getByRole('log')).toContainText('A spoken question');
+    await btn(page, 'Talk to StockPilot').click();
+    await expect(page.getByRole('dialog')).toContainText('9:19 left');
+    expect(g.live.created).toHaveLength(1);
+    expect(g.sent).toHaveLength(0);
+  });
+
+  test('an uncertain start consumes one block and stops the mic without an automatic retry', async ({ page, gateway: g }) => {
+    g.live.answer = () => { throw Error('simulated connection loss'); };
+    await simulateMedia(page);
+    await enter(page);
+    await btn(page, 'Talk to StockPilot').click();
+    await btn(page, 'Start voice call').click();
+    await expect(page.getByTestId('ask')).toContainText('Reload to check voice availability');
+    expect(await page.evaluate(() => window.sim.track.stopped)).toBe(true);
+    expect(g.live.created).toHaveLength(1);
+    expect(g.core.report(g.deps.config.limits, NOW)).toMatchObject({ total: { spentMicros: 60000, reservedMicros: 0 } });
+    await expect(btn(page, 'Talk to StockPilot')).toHaveCount(0);
+  });
+
+  test('unconfirmed close stops audio, disables another call and leaves text available', async ({ page, gateway: g }) => {
+    g.live.closeOutcome = () => 'unknown';
+    await start(page);
+    const close = page.waitForResponse(r => r.url().endsWith('/voice/close'));
+    await btn(page, 'End call').click();
+    expect((await close).status()).toBe(202);
+    await expect(page.getByTestId('ask')).toContainText('still confirming');
+    expect(await page.evaluate(() => window.sim.track.stopped)).toBe(true);
+    await expect(btn(page, 'Talk to StockPilot')).toHaveCount(0);
+    g.respond = (_, res) => stream(res, completed([message('Text still available')]));
+    await send(page, 'What is left?');
+    await expect(page.getByRole('log')).toContainText('Text still available');
+    expect(g.live.created).toHaveLength(1);
+  });
 });

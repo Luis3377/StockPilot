@@ -206,3 +206,48 @@ describe('AI-05 and AI-06 · precise counts and separate suggestions', () => {
     }
   });
 });
+
+// Offline reference answers. These check the underlying tools, independently of
+// how a future model interprets a particular question or chooses its arguments.
+describe('December 27 reseller trial · demo records', () => {
+  const today = '2026-12-27';
+  const ctx = calcContext(buildDemoData(today), defaultSettings(), today);
+  const run = (name: string, args: object) => new ToolSession(ctx).run(name, JSON.stringify(args));
+
+  it('computes profit and month-over-month change from sales', () => {
+    expect(run('get_figures', { metric: 'profit', period })).toMatchObject({ value: { cents: 54047 } });
+    expect(run('compare_periods', { metric: 'profit', a: period, b: { preset: 'last_month' } }))
+      .toMatchObject({ b: { value: { cents: 23678 } }, a_minus_b: { cents: 30369 } });
+    expect(run('get_figures', { metric: 'profit', period: { preset: 'this_year' } })).toMatchObject({ value: { cents: 181241 } });
+  });
+
+  it('distinguishes sales volume from profitability', () => {
+    expect(run('rank_items', { by: 'units', period, limit: 1 })).toMatchObject({
+      items: [{ name: expect.stringContaining('Lavender'), units: 9 }],
+    });
+    expect(run('rank_items', { by: 'profit', period, limit: 1 })).toMatchObject({
+      items: [{ name: expect.stringContaining('Gift Box'), profit: { cents: 13240 } }],
+    });
+  });
+
+  it('reports idle stock at cost and lists restock candidates with on-hand quantities', () => {
+    expect(run('slow_movers', { min_days: null, limit: null })).toMatchObject({ count: 11, total_cost: { cents: 198870 } });
+    const candidate = (name: string, quantity: number) => expect.objectContaining({ name: expect.stringContaining(name), quantity });
+    expect(run('restock_candidates', { limit: null })).toMatchObject({ count: 4, items: expect.arrayContaining([
+      candidate('Cedar & Sage', 0), candidate('Lavender', 6), candidate('Booster Bundle', 2), candidate('Gift Box', 4),
+    ]) });
+  });
+
+  it('keeps the lot total on correction and discloses missing eBay costs without saving', () => {
+    const before = structuredClone(ctx.data);
+    const session = new ToolSession(ctx);
+    session.run('propose_purchase', JSON.stringify({ items: [{ ...line, quantity: 15, total_cost: 300 }] }));
+    const target = { kind: 'draft', id: session.cards[0].id };
+    session.run('propose_change', JSON.stringify({ target, changes: { ...changes, quantity: 12 } }));
+    expect(session.cards).toMatchObject([{ id: target.id, total: 300, item: { quantity: 12, unitCost: 25 } }]);
+    const item_id = ctx.data.items.find(i => i.name.startsWith('Air Jordan'))!.id;
+    expect(session.run('propose_sale', JSON.stringify({ ...price, quantity: 1, item_id, total_price: 320, unit_price: null,
+      fees: null, shipping: null }))).toMatchObject({ drafts: [{ assumed_zero: ['fees', 'shipping'] }] });
+    expect(ctx.data).toEqual(before);
+  });
+});

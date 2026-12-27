@@ -45,6 +45,9 @@ AI_PERSON_TURNS_PER_MINUTE = "6"
 AI_PERSON_REQUESTS_PER_MINUTE = "40"
 AI_VOICE_DAY_MINUTES = "0"
 AI_VOICE_MONTH_MINUTES = "0"
+# The live model (priced in src/gateway/cost.ts) and the longest call, in minutes (at most 15).
+AI_VOICE_MODEL = "gpt-live-1.2"
+AI_VOICE_MAX_CALL_MINUTES = "10"
 
 [observability]
 enabled = true

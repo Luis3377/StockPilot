@@ -242,10 +242,19 @@ export function Assistant({ children }: { children: (controls: AssistantControls
       update({ turns: [...turns, turn].slice(-30), assistant: { ...assistant, cards: state.cards } });
     }
   }
-  async function settled(result: Promise<unknown>) {
+  async function settled(result?: Promise<unknown>) {
+    if (!result) {
+      setStatus(s => s && { ...s, features: { ...s.features, voice: false } });
+      return;
+    }
     setSettling(true);
     try {
-      const { allowance } = await result as { allowance: Allowance };
+      const { allowance, closing } = await result as { allowance: Allowance; closing?: boolean };
+      if (closing) {
+        setStatus(s => s && { ...s, features: { ...s.features, voice: false } });
+        setNotice('Microphone off. The server is still confirming the call ended. Reload to check voice availability.');
+        return;
+      }
       if (!validAllowance(allowance) || !allowance.voiceSeconds) throw Error();
       setStatus(s => s && { ...s, allowance });
     } catch {

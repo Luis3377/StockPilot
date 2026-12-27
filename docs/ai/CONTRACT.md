@@ -1,7 +1,9 @@
 # StockPilot AI gateway: contract between the browser and the server (version 1, draft)
 
 _Draft by Claude Code, 2026-12-27, for ChatGPT (phase B, the Ask chat screen and browser tools) and
-Cowork (tests). Branch `claude/ai-core`. Revision 4 (same day): voice (§9). Revision 3: signed server items and exactly what
+Cowork (tests). Branch `claude/ai-core`. Revision 5 (same day): §9 matches the voice server as built
+(what a failed start costs, a close during creation, 202 while a close is unconfirmed, 503
+`voice_off`). Revision 4: voice (§9). Revision 3: signed server items and exactly what
 the client echoes (§5.1), every tool call relayed (§5.3), ChatGPT's `tools.ts` as the one tool source
 (§6), edit forms for saved records (§6), local reset times (§3), prices and a safe token bound (§8)._
 
@@ -289,8 +291,8 @@ and the only three events the page may send over the data channel (`response.ite
   Seconds count against the person's daily and monthly voice allowance (`allowance.voiceSeconds`) and
   money against their allowance and the total budget (§8), both reserved before the block starts.
 - One call lasts at most `maxCallSeconds` (10 minutes in tests).
-- Charged on **wall-clock seconds** from the moment OpenAI created the call until it closed,
-  rounded up, at a fixed rate in code: `gpt-live-1.2` costs $0.05 a minute of active voice (the owner
+- Charged on **wall-clock seconds** from the moment the server asked OpenAI to create the call until
+  it closed, rounded up, at a fixed rate in code: `gpt-live-1.2` costs $0.05 a minute of active voice (the owner
   trial's plan, checked Dec 26; the trial's real cost, $0.09, fits it). The gateway reserves and charges
   **$0.06 a minute** (1,000 micros a second), which also covers the delegated `gpt-6-luna` calls.
   Silence is counted too, so the charge is never below OpenAI's. A 10-minute call is at most $0.60.
@@ -317,8 +319,18 @@ call and schedules its cutoff **before** it returns the answer, so no audio flow
   "remaining": { "daySeconds": 540, "monthSeconds": 3540 } }
 ```
 
-`callId` is the gateway's own ID; OpenAI's session ID stays on the server. If OpenAI created the call
-but anything after fails, the server closes it at once and charges the first block.
+`callId` is the gateway's own ID; OpenAI's session ID stays on the server. A failed start costs:
+
+| What happened | Answer | Charged |
+| --- | --- | --- |
+| OpenAI refused (an HTTP error) | 502 `ai_error` | Nothing: no call exists |
+| OpenAI didn't answer (timeout, network) | 502 `ai_error` | **The whole first block**: it may exist, with no ID to close it |
+| An answer without a session ID | 502 `ai_error` | The whole first block, for the same reason |
+| A session ID but an unusable SDP answer | 502 `ai_error` | Closed at once; the seconds it existed (unconfirmed close: as the cutoff, below) |
+| Ended while OpenAI was creating it (the person's other tab sent `/voice/close {}`, or the owner paused) | 404 `not_found` (`detail: "ended"`) | Closed as soon as it exists; the seconds it existed |
+
+OpenAI's session ID is stored the moment it arrives, whatever follows, so a created call can always be
+closed. If the Worker dies before that, the cutoff charges the whole first block.
 
 ### 9.3 Renew: `POST /api/ai/voice/renew` with `{ "callId": "…" }`
 The page renews when 20 seconds or fewer are left in the block, only while the call is live and the
@@ -334,7 +346,11 @@ call has already ended.
 The page first sends `session.close` over the data channel, then calls this with `keepalive: true`.
 The server also closes the call on OpenAI's side channel (it sends `session.close` and waits up to 8 s
 for `session.closed`), then settles the seconds and money. 200 `{ "usedSeconds", "chargedMicros",
-"allowance" }`. Closing twice is fine; the second answers 404.
+"allowance" }`. **202 `{ "closing": true }`** means the server couldn't confirm the close yet (or OpenAI
+is still creating the call) and keeps trying; the page treats the call as ended either way. Closing
+twice is fine; the second answers 404. Closing always works: paused, consent withdrawn or voice off.
+A session that OpenAI reports as no longer existing (404 or 410 on the side channel) counts as closed:
+an ended call may refuse the side channel, and that mustn't switch voice off.
 
 **The cutoff:** 5 seconds after `endsAt` (or at `maxCallSeconds`), the server closes the call the same
 way, whatever the page does. If it can't confirm the close, it retries (about six times over a
@@ -392,10 +408,21 @@ checks the words first: Luis's decision whether it's acceptable for testers.
 - `status.features.voice` is true when voice is configured (a priced live model, voice minutes above
   0, AI on). New fields: `status.voiceReason` (`null`, `"not_configured"` or `"close_unconfirmed"`) and
   `status.limits.voice: { "blockSeconds": 60, "maxCallSeconds": 600 }`.
-- New errors: 409 `voice_busy` (another call is running), 409 `too_early` (renewal more than 30 s
-  ahead), 409 `call_too_long` (renewal past `maxCallSeconds`), 400 `invalid_request` with `detail:
-  "offer"` for a bad SDP offer. Existing: 429 `voice_allowance_used`, 404 `not_found`.
+- New errors: 409 `voice_busy` (another call is running; `retryAfterSeconds` is when its current block
+  ends), 409 `too_early` (renewal more than 30 s ahead), 409 `call_too_long` (renewal past
+  `maxCallSeconds`), 503 `voice_off` (switched off after an unconfirmed close; chat still works), 400
+  `invalid_request` with `detail: "offer"` for a bad SDP offer, or for a body with anything besides
+  `offer` and `context`. Existing: 503 `not_configured` (voice minutes 0), 429 `voice_allowance_used`,
+  404 `not_found`.
+- Server settings (not secrets): `AI_VOICE_DAY_MINUTES`, `AI_VOICE_MONTH_MINUTES` (both 0 as shipped:
+  voice off), `AI_VOICE_MODEL` (default `gpt-live-1.2`, must have a price in `cost.ts`),
+  `AI_VOICE_MAX_CALL_MINUTES` (default 10, at most 15). The same OpenAI key as chat.
+- Server code: `worker/src/gateway/voice.ts` (the call body, the offer check, the side-channel close,
+  adapted from the owner trial's `worker/src/voiceClose.ts`), `voiceRoutes.ts` (the routes and the
+  cutoff), the `gw_calls` table in `ledger.ts`, and the Durable Object's alarm in `index.ts`.
 - Test limits: 10 minutes a day, 60 a month per person; 10 minutes a call.
+- The owner's report (`GET /api/ai/admin/usage`) adds `voiceOff` and `calls` (how many are running);
+  `POST /api/ai/admin/pause` answers `callsClosed`; `POST /api/ai/admin/resume` also clears `voiceOff`.
 
 ## 10. Owner only
 

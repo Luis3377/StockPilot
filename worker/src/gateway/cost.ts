@@ -20,6 +20,16 @@ export const PRICES: Readonly<Record<string, Price>> = {
  * Tokens the provider may add around each input item and once per request (role markers,
  * message boundaries, tool framing). Generous on purpose: they only make reservations safer.
  */
+/**
+ * Live voice is charged on wall-clock seconds, at a fixed worst-case rate (contract §9.1):
+ * gpt-live-1.2 costs $0.05 a minute of active voice (the owner trial's plan, checked Dec 26; the
+ * trial's real $0.09 fits it). 1,000 micros a second is $0.06 a minute, which also covers the
+ * delegated text model's calls. Silence is counted too, so the charge is never below OpenAI's.
+ */
+export const VOICE_PRICES: Readonly<Record<string, { microsPerSecond: number }>> = {
+  'gpt-live-1.2': { microsPerSecond: 1000 },
+};
+
 export const TOKENS_PER_ITEM = 16;
 export const TOKENS_PER_REQUEST = 256;
 

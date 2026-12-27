@@ -3,7 +3,7 @@
 // and every limit, each within range. The reasons are listed for the owner, never shown to people.
 
 import { MAX_MONTHLY_BUDGET_USD } from '../config';
-import { PRICES, type Price } from './cost';
+import { PRICES, VOICE_PRICES, type Price } from './cost';
 import { emailList, type AccessConfig } from './identity';
 import type { GatewayLimits } from './ledger';
 
@@ -30,7 +30,25 @@ export interface GatewayEnv {
   AI_TOTAL_MONTH_USD?: string;
   AI_VOICE_DAY_MINUTES?: string;
   AI_VOICE_MONTH_MINUTES?: string;
+  AI_VOICE_MODEL?: string;
+  AI_VOICE_MAX_CALL_MINUTES?: string;
 }
+
+export interface VoiceConfig {
+  /** Live voice allowed: chat ready, a priced live model, voice minutes above 0. */
+  ready: boolean;
+  problems: string[];
+  model: string;
+  microsPerSecond: number;
+  blockSeconds: number;
+  maxCallSeconds: number;
+}
+
+/** A call is reserved in blocks of this many seconds (contract §9.1). */
+export const VOICE_BLOCK_SECONDS = 60;
+/** OpenAI must create the call within this time. */
+export const VOICE_CREATE_TIMEOUT_MS = 15_000;
+export const MAX_OFFER_BYTES = 65_536;
 
 export interface RequestLimits {
   maxMessageChars: number;
@@ -66,6 +84,7 @@ export interface GatewayConfig {
   maxOutputTokens: number;
   limits: GatewayLimits;
   request: RequestLimits;
+  voice: VoiceConfig;
 }
 
 const MICROS = 1_000_000;
@@ -135,7 +154,24 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
   if (voiceMonth === null || voiceMonth > 6000) problems.push('AI_VOICE_MONTH_MINUTES must be 0 to 6000');
   if (voiceDay !== null && voiceMonth !== null && voiceDay > voiceMonth) problems.push('AI_VOICE_DAY_MINUTES is above AI_VOICE_MONTH_MINUTES');
 
+  const voiceProblems: string[] = [];
+  const voiceModel = text(env.AI_VOICE_MODEL) || 'gpt-live-1.2';
+  const voicePrice = Object.hasOwn(VOICE_PRICES, voiceModel) ? VOICE_PRICES[voiceModel] : null;
+  if (!voicePrice) voiceProblems.push('AI_VOICE_MODEL has no price in cost.ts');
+  if (!voiceDay || !voiceMonth) voiceProblems.push('AI_VOICE_DAY_MINUTES and AI_VOICE_MONTH_MINUTES are 0');
+  const maxCall = whole(env.AI_VOICE_MAX_CALL_MINUTES, 10);
+  if (maxCall === null || maxCall < 1 || maxCall > 15) voiceProblems.push('AI_VOICE_MAX_CALL_MINUTES must be 1 to 15');
+  const voice: VoiceConfig = {
+    ready: problems.length === 0 && voiceProblems.length === 0,
+    problems: voiceProblems,
+    model: voiceModel,
+    microsPerSecond: voicePrice?.microsPerSecond ?? 0,
+    blockSeconds: VOICE_BLOCK_SECONDS,
+    maxCallSeconds: (maxCall ?? 10) * 60,
+  };
+
   return {
+    voice,
     ready: problems.length === 0,
     problems,
     access,
