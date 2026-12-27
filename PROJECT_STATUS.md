@@ -1,6 +1,18 @@
 # Project status
 
-_Updated 2026-12-26. Voice entry is on the beta branch at `dc5925d`. The conversation changes below are in development._
+_Updated 2026-12-26. The beta ref was at `d4a1126` when checked. No deploy made in this work._
+
+## Owner voice prototype · 2026-12-26
+
+`codex/owner-live-voice` adds a separate, disabled GPT-Live trial based on
+`codex/voice-followups` at `f2c84b9`. The Worker now schedules an independent
+three-minute shutdown, verifies the close acknowledgement and retries if needed.
+The Worker restricts page commands and pins delegated response settings.
+The browser stops excess tool rounds. Temporary demo drafts support name
+corrections and stay reviewable after unrelated invalid requests. The next
+step is Claude Code review and Cowork retest on the same commit using the
+[owner voice guide](docs/OWNER_VOICE.md). Real microphone behavior remains unverified.
+The earlier entries below describe the preceding branches.
 
 ## Voice follow-ups · 2026-12-26
 
@@ -165,6 +177,10 @@ Standing rule: no expenses, nothing published, no tester contact, no production 
 the owner's explicit approval.
 
 ## Decisions needed from the owner
+
+For live voice, wait for independent review and retest. Luis separately controls the
+private host, exact deployment, provider key, spending and paid activation. No action
+needed to test the local example.
 
 Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
 `docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:

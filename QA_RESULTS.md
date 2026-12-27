@@ -5,6 +5,51 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — PR #23 review fixes after `c70b9c6`
+
+App and Worker typechecks, the owner build, 861 app tests, 93 Worker tests,
+10 owner browser checks and a packaging dry run passed. The separate beta
+build excluded the owner controls, endpoints and rename tool. In the simulated
+Cloudflare runtime one of three concurrent attempts started a session and the
+server retried shutdown successfully.
+
+Regression checks cover SP-053, explicit purchase renames, the three permitted
+client events, storage and delegated response settings. The browser stops before
+the fifth consecutive or thirteenth total tool round. Desktop and iPhone-sized
+Chromium simulations verified microphone stop, close request and draft review
+after an excessive loop. No live call, real phone, account change or deployment.
+Actual provider acceptance, timing and charges remain unverified.
+
+## 2026-12-26 — Owner voice retest after Cowork review
+
+Included PR #22 at `f2c84b9`. Both typechecks, the owner build, 855 app tests,
+93 Worker tests, eight Chromium owner checks and Wrangler packaging dry run passed.
+The fresh beta build excluded the trial controls and endpoints. Three new draft
+and stock-target regressions failed before the changes and passed afterward.
+
+The local Cloudflare runtime shortened the alarm for testing. Three concurrent
+requests created one simulated session. After a simulated 503, the Worker retried
+the sideband attachment, sent a close request without a browser, received the
+acknowledgement and removed the session ID. No live API, credentials or spending.
+The shutdown timing, model behavior, provider limits and real phone remain unverified.
+
+## 2026-12-26 — Owner-only voice prototype
+
+- App and Worker typechecks passed. 843 app tests and 91 Worker tests passed.
+- The owner build, regular build and private beta build passed. No owner voice
+  endpoint or start control found in either regular output. Beta AI guard passed.
+- Eight owner browser checks passed in Chromium across desktop and iPhone sizes,
+  including a late permission grant, ending by button or page exit, confirmation and
+  reset. The first run used an exact-text locator for an item that also displays
+  unit cost. Scoping it to the inventory row corrected both device checks.
+- Local Cloudflare runtime with a simulated upstream caught an incompatible redirect
+  option. After changing it to manual and rejecting non-success responses, three
+  simultaneous attempts returned one 201 and two 409s. One mock request reached
+  the provider stub. Reproduce with `cd worker && node scripts/voice-trial.mjs`.
+- All calls simulated. No live AI, provider billing, physical device, microphone,
+  interruption quality, VoiceOver, deployment or authenticated origin was tested.
+  See [the independent review guide](docs/OWNER_VOICE.md).
+
 ## 2026-12-26 — PR #22 review fixes
 
 The new unit cases reproduced SP-052 on `4bdb23e`. The previous local phone build

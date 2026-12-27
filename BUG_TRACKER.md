@@ -63,6 +63,7 @@ problem with a workaround · **S4** minor polish.
 | SP-050 | Missing quantities, ambiguous replies, label and playback messaging | S4 | Voice | Code changed, retest pending |
 | SP-051 | Pausing voice or resizing hid the focused item picker | S3 | Voice / Layout | Code changed, retest pending |
 | SP-052 | “Two total” in a stock count prompt changed the price | S3 | Voice / Drafts | Code changed, retest pending |
+| SP-053 | An unrelated invalid transaction locked the pending demo draft | S3 | Owner voice / Drafts | Fixed in PR #23 after `c70b9c6`, retest pending |
 
 ## Details
 
@@ -645,3 +646,14 @@ With six lamps, enter ten sold for $100 total and answer “two total”. The pr
 parser used to change the total to $2. The count prompt now requires an explicit
 choice and retains the price basis. The stock warning includes the current total.
 See the SP-052 cases in `conversation.test.ts` and `conversation.spec.ts`.
+
+### SP-053 — Unrelated invalid sale blocks purchase review
+
+- **Reproduce on `c70b9c6`.** Prepare a purchase, then try selling zero units of
+  SP-0001. Confirmation fails even though the purchase is valid.
+- **Cause.** The demo marked the draft invalid before checking transaction
+  direction and identity.
+- **Fix in PR #23, first commit after `c70b9c6`.** Check identity before blocking
+  a draft. Keep confirmation locked for invalid edits to that same purchase or sale.
+- **Regression.** `src/ownerVoice/demo.test.ts` covers unrelated invalid edits,
+  matching invalid edits, recovery and separate purchase name corrections.

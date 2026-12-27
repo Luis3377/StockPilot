@@ -4,6 +4,17 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — Owner voice prototype
+
+- An invalid sale no longer prevents review of an unrelated purchase. A misheard
+  purchase name can be corrected without changing the quantity or cost.
+- The demo ends a looping call and keeps the unsaved draft for manual review.
+- Added a separate voice preview with a local pallet example, optional GPT-Live
+  conversation, demo drafts, manual review and fee-aware price comparisons.
+  Paid sessions ship disabled. The owner experiment stays separate from beta.
+- A new transaction cannot replace a pending demo draft. Profit targets support
+  existing stock. The Worker now schedules a shutdown independent of the browser.
+
 ## [Unreleased] — Voice review fixes
 
 - The inventory picker stays in place when listening stops or the dialog resizes.

@@ -1,0 +1,29 @@
+# Isolated experiment. No route to the scanner, beta or production.
+name = "stockpilot-owner-voice"
+main = "src/voiceOwner.ts"
+compatibility_date = "2026-10-01"
+# Only trial address. Require Worker-level Access (All traffic, Luis only)
+# before setting OWNER_ORIGIN or adding secrets. Keep preview URLs off.
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../dist-voice-owner"
+binding = "ASSETS"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "TRIALS"
+class_name = "VoiceTrial"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VoiceTrial"]
+
+[vars]
+VOICE_ENABLED = "false"
+OWNER_ORIGIN = ""
+TRIAL_ID = ""
+
+[observability]
+enabled = false
