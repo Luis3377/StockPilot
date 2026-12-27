@@ -37,6 +37,25 @@ function fetcherFor(...jwks: object[][]) {
 }
 
 describe('Access identity', () => {
+  it('fetches the keys with the global fetch called on its own, as Workers require (no injected fetcher)', async () => {
+    // Workers throw "Illegal invocation" when fetch is called as a method of another object.
+    const key = await keyPair('k-global');
+    const real = globalThis.fetch;
+    const seen: string[] = [];
+    globalThis.fetch = function (this: unknown, input: RequestInfo | URL) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation: function called with incorrect `this` reference');
+      seen.push(String(input));
+      return Promise.resolve(new Response(JSON.stringify({ keys: [key.jwk] })));
+    } as typeof fetch;
+    try {
+      const result = await verifyAccess(await sign(key, claims()), config, new AccessKeys(config), PEPPER, NOW);
+      expect(result.ok).toBe(true);
+      expect(seen).toEqual([config.teamDomain + '/cdn-cgi/access/certs']);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
   it('accepts a valid token and returns a hashed key and masked label, never trusting other headers', async () => {
     const k = await keyPair('k1');
     const keys = new AccessKeys(config, fetcherFor([k.jwk]));
