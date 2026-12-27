@@ -20,6 +20,7 @@ import { parseNumberInput } from '../../domain/numbers';
 /** Values to start a new sale with (e.g. from an eBay order in payout reconciliation). The user still checks and saves it. */
 export interface SalePrefill {
   voice?: boolean;
+  unitPrice?: number;
   otherExpenses?: number;
   quantity?: number;
   /** Total for the quantity. */
@@ -76,14 +77,22 @@ function initial(sale: Sale | undefined, itemId: string | null, askingPrice: num
       saleDate: sale.saleDate,
       notes: sale.notes,
       dateException: sale.dateException ?? '',
+      ...(import.meta.env.MODE === 'askai' && prefill ? {
+        quantity: String(prefill.quantity ?? sale.quantity),
+        salePrice: String(prefill.unitPrice ?? prefill.total ?? sale.salePrice),
+        priceMode: prefill.unitPrice !== undefined ? 'per_unit' : 'total',
+        fees: text(prefill.fees ?? sale.fees), shipping: text(prefill.shipping ?? sale.shipping),
+        platform: prefill.platform ?? sale.platform, saleDate: prefill.saleDate ?? sale.saleDate,
+      } as const : {}),
     };
   }
   if (prefill) {
+    const unitPrice = import.meta.env.MODE === 'askai' ? prefill.unitPrice : undefined;
     return {
       itemId: itemId ?? '',
       quantity: String(prefill.quantity ?? 1),
-      salePrice: prefill.total === undefined ? '' : prefill.total.toFixed(2),
-      priceMode: 'total',
+      salePrice: (unitPrice ?? prefill.total)?.toFixed(2) ?? '',
+      priceMode: unitPrice !== undefined ? 'per_unit' : 'total',
       platform: prefill.platform ?? '',
       orderNumber: prefill.orderNumber ?? '',
       fees: prefill.fees ? prefill.fees.toFixed(2) : '',

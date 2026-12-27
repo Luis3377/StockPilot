@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Outlet, useOutletContext } from 'react-router-dom';
 import { useAppState } from '../../data/store';
+import type { Card } from '../../ai/assistant/drafts';
+import type { History } from '../../ai/assistant/gateway';
 import type { Session } from '../../domain/conversation';
 import { salesEnabled } from '../../lib/modes';
 
-type Turn = { id: number; text: string; reply: string };
-type ChatState = { session?: Session; turns: Turn[]; words: string };
+export type Turn = { id: number; text: string; reply: string; ai?: boolean };
+type ChatState = { assistant?: { history: History; cards: Card[]; active: boolean }; session?: Session; turns: Turn[]; words: string };
 type ChatContext = ChatState & { scope: string; update: (patch: Partial<ChatState>) => void };
 
 // This outlet stays mounted across beta screens. Only one scope is retained, never

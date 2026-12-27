@@ -1,0 +1,209 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { CONSENT_VERSION, Gateway, type Status } from '../../ai/assistant/gateway';
+import { stale, type Card } from '../../ai/assistant/drafts';
+import { store, useAppState } from '../../data/store';
+import { todayISO } from '../../domain/dates';
+import { calcContext } from '../../insights/calculations';
+import { useMoney } from '../../lib/hooks';
+import { Button } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
+import { useDialogs } from '../dialogs/DialogHub';
+import { useAskChat, type Turn } from './AskOutlet';
+
+const gateway = new Gateway((url, init) => fetch(url, init));
+export type AssistantControls = {
+  active: boolean;
+  header: ReactNode;
+  cards: ReactNode;
+  notice: string;
+  limit: number;
+  hasCards: boolean;
+  pending?: Turn;
+  send: (text: string) => void;
+  stop: () => void;
+};
+
+// This copy is for the isolated mock build pending the versioned consent text.
+function Consent({ status, busy, agree, withdraw, close }: {
+  status: Status; busy: boolean; agree: () => void; withdraw: () => void; close: () => void;
+}) {
+  const given = status.consent.given === CONSENT_VERSION;
+  const remaining = (b: Status['allowance']['day']) => {
+    const cents = Math.floor(Math.max(0, b.limitMicros - b.usedMicros) / 10000);
+    return '$' + (cents / 100).toFixed(2);
+  };
+  return <Dialog open title="Use AI for this demo?" onClose={close} size="sm" confirmDiscard={false}>
+    <div className="space-y-4 text-sm">
+      <p>When you choose AI, StockPilot sends your AI messages, earlier AI turns in this chat and relevant demo results to OpenAI through StockPilot. Leave personal details out.</p>
+      <p>AI may make mistakes. Check every card in the review form before saving. AI use counts against your allowance. You can keep using local answers.</p>
+      <p className="rounded-xl bg-surface-2 p-3">Remaining for {status.user.label} · {remaining(status.allowance.day)} today · {remaining(status.allowance.month)} this month (USD, UTC)</p>
+      <Button className="w-full" variant="primary" disabled={busy} onClick={agree}>{given ? 'Use AI' : 'Agree and use AI'}</Button>
+      <Button className="w-full" disabled={busy} onClick={close}>Keep local answers</Button>
+      {given && <Button className="w-full" disabled={busy} onClick={withdraw}>Withdraw consent</Button>}
+    </div>
+  </Dialog>;
+}
+
+function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; remove: (id: string) => void }) {
+  const dialogs = useDialogs();
+  const { money } = useMoney();
+  const data = useAppState(s => s.data);
+  const settings = useAppState(s => s.settings);
+  const ctx = calcContext(data, settings, todayISO());
+  function review(card: Card) {
+    if (disabled || stale(ctx, card) || store.getState().data !== data) return;
+    if (card.kind === 'purchase') {
+      if (card.itemId) dialogs.editItem(card.itemId, card.item);
+      else dialogs.reviewPurchase(card.item);
+    } else {
+      const f = card.fields;
+      const prefill = { quantity: f.quantity, total: card.total, unitPrice: f.unit_price ?? undefined,
+        fees: f.fees ?? 0, shipping: f.shipping ?? 0, platform: f.platform ?? '', saleDate: f.sale_date ?? undefined, voice: true };
+      if (card.saleId) dialogs.editSale(card.saleId, prefill);
+      else dialogs.recordSale(f.item_id, prefill);
+    }
+    // The shared form owns save and discard from here on.
+    remove(card.id);
+  }
+  return cards.map(c => {
+    const changed = stale(ctx, c);
+    const label = c.saleId ? 'Edit sale' : c.itemId ? 'Edit item' : c.kind === 'sale' ? 'Review sale' : 'Review item';
+    return <article key={c.id} className="mt-3 space-y-2 rounded-2xl border border-line bg-surface p-3 text-sm" data-testid="assistant-card">
+      <div className="flex flex-wrap justify-between gap-1">
+        <strong>{c.fields.quantity} × {c.kind === 'purchase' ? c.item.name : c.name + ' · ' + c.sku}</strong>
+        <span className="text-warn-text">Unsaved</span>
+      </div>
+      {c.kind === 'purchase' ? <p>{[c.item.purchaseDate, c.item.category, c.item.condition, c.item.source].filter(Boolean).join(' · ')}</p> :
+        <><p>{c.fields.sale_date} · Fees {money(c.fields.fees ?? 0)} · Shipping {money(c.fields.shipping ?? 0)}</p>
+          <p>Projected profit {money(c.profit)}</p></>}
+      <p className="font-semibold">{c.kind === 'purchase' ? 'Cost' : 'Sale total'} {money(c.total)}</p>
+      {changed && <p role="alert">The record or available stock changed. Check the details and ask again.</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" disabled={disabled || changed} onClick={() => review(c)}>{label}</Button>
+        <Button disabled={disabled} onClick={() => remove(c.id)}>Discard</Button>
+      </div>
+    </article>;
+  });
+}
+
+const empty = { history: [], cards: [], active: false };
+const unavailable = 'AI unavailable. Local answers are on.';
+export function Assistant({ children }: { children: (controls: AssistantControls) => ReactNode }) {
+  const { turns, session, assistant = empty, update, words } = useAskChat();
+  const [status, setStatus] = useState<Status>();
+  const [notice, setNotice] = useState('Checking AI availability…');
+  const [pending, setPending] = useState<Turn>();
+  const [consent, setConsent] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const current = useRef<AbortController | null>(null);
+  const locked = !!(session?.draft || session?.pending || session?.clarification);
+  const active = !locked && !!status && assistant.active && status.consent.given === CONSENT_VERSION;
+
+  useLayoutEffect(() => () => {
+    current.current?.abort();
+    controller.current?.abort();
+    controller.current = null;
+  }, []);
+
+  function check() {
+    controller.current?.abort();
+    const op = controller.current = new AbortController();
+    const timer = setTimeout(() => op.abort(), 8000);
+    setChecking(true);
+    setNotice('Checking AI availability…');
+    gateway.status(op.signal).then(s => {
+      if (op.signal.aborted) return;
+      setStatus(s);
+      setNotice('');
+    }).catch(() => {
+      if (controller.current === op) setNotice(unavailable);
+    }).finally(() => {
+      clearTimeout(timer);
+      if (controller.current === op) setChecking(false);
+    });
+  }
+  useEffect(check, []);
+
+  function local(message = '') {
+    setConsent(false);
+    setNotice(message);
+    update({ assistant: { ...assistant, active: false } });
+  }
+  async function permission(withdraw: boolean) {
+    if (!status || saving || checking) return;
+    const op = controller.current = new AbortController();
+    setSaving(true);
+    const timer = setTimeout(() => op.abort(), 10000);
+    try {
+      if (withdraw) await gateway.withdraw(op.signal);
+      else if (status.consent.given !== CONSENT_VERSION) await gateway.agree(op.signal);
+      op.signal.throwIfAborted();
+      setStatus({ ...status, consent: { ...status.consent, given: withdraw ? null : CONSENT_VERSION } });
+      update({ assistant: { ...assistant, active: !withdraw, history: withdraw ? [] : assistant.history } });
+      setNotice(withdraw ? 'Consent withdrawn. Local answers are on.' : '');
+    } catch {
+      if (!controller.current) return;
+      setStatus(undefined);
+      local('Couldn’t confirm the consent change. Local answers are on.');
+    } finally {
+      clearTimeout(timer);
+      setSaving(false);
+      setConsent(false);
+    }
+  }
+
+  async function send(text: string) {
+    if (!status || !active || current.current || consent || locked) return;
+    const { data, settings, dataset } = store.getState();
+    if (dataset !== 'demo') return;
+    const op = current.current = new AbortController();
+    const { signal } = op;
+    const turn = { id: (turns.at(-1)?.id ?? 0) + 1, text, reply: '', ai: true };
+    setPending(turn);
+    setNotice('');
+    const timer = setTimeout(() => op.abort('timeout'), 70000);
+    // Don't let results cross a record replacement or a change of mode.
+    const unsubscribe = store.subscribe(() => {
+      const state = store.getState();
+      if (state.data !== data || state.dataset !== dataset || state.settings !== settings) op.abort('changed');
+    });
+    try {
+      const result = await gateway.chat({ ctx: calcContext(data, settings, todayISO()), dataset, status, text,
+        cards: assistant.cards, history: assistant.history, signal,
+        delta: part => { if (!signal.aborted) setPending(t => t && { ...t, reply: t.reply + part }); } });
+      signal.throwIfAborted();
+      update({ assistant: { active: true, cards: result.cards, history: result.history },
+        turns: [...turns, { ...turn, reply: result.reply }].slice(-30), words: '' });
+      setStatus({ ...status, allowance: result.allowance });
+    } catch (error) {
+      if (signal.aborted && signal.reason === 'stopped') setNotice('Stopped. Your message is ready to edit.');
+      else if (!signal.aborted || signal.reason === 'timeout' || signal.reason === 'changed') {
+        setStatus(undefined);
+        const code = error instanceof Error ? error.message : '';
+        local((code.includes('allowance') ? 'AI allowance reached.' : code === 'consent_required' ? 'Consent needs review.' :
+          code === 'request_too_large' ? 'Message too large.' : 'AI interrupted.') + ' Local answers are on. Nothing was resent.');
+      }
+    } finally {
+      clearTimeout(timer);
+      unsubscribe();
+      current.current = null;
+      setPending(undefined);
+    }
+  }
+
+  const header = <>
+    <button type="button" disabled={!!pending || saving || checking || locked} className="min-h-8 rounded-lg bg-accent-soft px-2 text-xs font-semibold text-accent-text disabled:opacity-60"
+      onClick={() => { if (!status) { local(); check(); } else if (active) local(); else setConsent(true); }}>
+      {checking ? 'Checking…' : !status ? 'Retry AI' : active ? 'Use local' : 'Use AI'}
+    </button>
+    {consent && status && <Consent status={status} busy={saving}
+      close={() => { if (!saving) setConsent(false); }} agree={() => permission(false)} withdraw={() => permission(true)} />}
+  </>;
+  const cards = <Cards cards={assistant.cards} disabled={!!pending || !!words.trim()}
+    remove={id => update({ assistant: { ...assistant, cards: assistant.cards.filter(c => c.id !== id) } })} />;
+  return children({ header, active, cards, hasCards: !!assistant.cards.length, pending, send,
+    stop: () => current.current?.abort('stopped'), limit: active ? status!.limits.maxMessageChars : 400,
+    notice: notice || (locked ? 'Finish your local draft to switch to AI.' : '') });
+}

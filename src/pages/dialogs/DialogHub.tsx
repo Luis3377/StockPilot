@@ -23,11 +23,11 @@ interface DialogApi {
   addItem(): void;
   /** Add Item with the AI scanner highlighted (only offered when the scanner is enabled). */
   scanItem(): void;
-  editItem(itemId: string): void;
+  editItem(itemId: string, draft?: ItemDraft): void;
   recordSale(itemId?: string, prefill?: SalePrefill): void;
   /** Import an eBay transaction or payout report. */
   importPayouts(): void;
-  editSale(saleId: string): void;
+  editSale(saleId: string, prefill?: SalePrefill): void;
   stock(itemId: string, mode: StockMode): void;
   importCsv(): void;
   restoreBackup(): void;
@@ -78,10 +78,10 @@ export function DialogHub({ children }: { children: ReactNode }) {
       reviewPurchase: draft => setOpen({ kind: 'item', itemId: null, draft }),
       addItem: () => setOpen({ kind: 'item', itemId: null }),
       scanItem: () => setOpen({ kind: 'item', itemId: null, scan: true }),
-      editItem: (itemId) => setOpen({ kind: 'item', itemId }),
+      editItem: (itemId, draft) => setOpen({ kind: 'item', itemId, draft }),
       recordSale: (itemId, prefill) => setOpen({ kind: 'sale', itemId: itemId ?? null, saleId: null, prefill }),
       importPayouts: () => setOpen({ kind: 'payouts' }),
-      editSale: (saleId) => setOpen({ kind: 'sale', itemId: null, saleId }),
+      editSale: (saleId, prefill) => setOpen({ kind: 'sale', itemId: null, saleId, prefill }),
       stock: (itemId, mode) => setOpen({ kind: 'stock', itemId, mode }),
       importCsv: () => setOpen({ kind: 'import' }),
       restoreBackup: () => setOpen({ kind: 'restore' }),

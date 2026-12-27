@@ -12,6 +12,7 @@ export type ItemDraft = {
   purchaseDate: string;
   source: string;
   condition: string;
+  category?: string;
 };
 
 export type VoiceResult =

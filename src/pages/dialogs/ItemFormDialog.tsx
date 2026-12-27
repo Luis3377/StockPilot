@@ -142,17 +142,18 @@ export function ItemFormDialog({ open, itemId, scan = false, draft, onClose }: P
   useLayoutEffect(() => {
     if (open) {
       const start = initialState(item, settings.defaultLowStockThreshold);
-      if (draft && !itemId) {
+      if (draft && (!itemId || (import.meta.env.MODE === 'askai' && item))) {
         const { source, name, quantity, unitCost, condition, purchaseDate } = draft;
-        setSource({ text: source, type: guessSourceType(source), sessionId: '' });
-        setForm({ ...start, name, quantity: String(quantity), unitCost: moneyText(unitCost), condition, purchaseDate });
+        setSource(item && !source ? sourceDraft() : { text: source, type: guessSourceType(source), sessionId: '' });
+        setForm({ ...start, name, category: import.meta.env.MODE === 'askai' ? draft.category ?? start.category : start.category, quantity: String(quantity), unitCost: moneyText(unitCost), condition, purchaseDate });
       } else {
         setSource(sourceDraft());
         setForm(start);
       }
       setErrors({});
       setShowMore(Boolean(item || draft));
-      setApplyCostToSales(true);
+      // Applying an assisted correction to past sales requires a separate opt-in.
+      setApplyCostToSales(!(draft && item));
       setThresholdTouched(false);
       setAiFilled(new Set());
       createdPhotos.current = [];

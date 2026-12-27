@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowUp, AudioLines, ChartNoAxesColumn, ChevronRight, FileUp, ImagePlus, Mic, PackagePlus, Plus, Receipt, Square, SquarePen } from 'lucide-react';
 import { useAppState } from '../../data/store';
 import { chooseItem, respond, reviewable, welcome, type Session } from '../../domain/conversation';
@@ -13,7 +13,12 @@ import { SelectField } from '../../ui/Fields';
 import { useDialogs } from '../dialogs/DialogHub';
 import { useAskChat } from './AskOutlet';
 import { useDictation } from '../voice/useDictation';
+import type { AssistantControls } from './Assistant';
 import './ask.css';
+
+// A separate build mode only. Public and private beta bundles drop the entire gateway.
+const Assistant = import.meta.env.MODE === 'askai'
+  ? lazy(() => import('./Assistant').then(m => ({ default: m.Assistant }))) : null;
 
 export function AskPage() {
   const dataset = useAppState(s => s.dataset);
@@ -24,10 +29,15 @@ export function AskPage() {
     return <div className="p-5"><h1 className="text-xl font-semibold">Ask StockPilot</h1>
       <p>Finish or pause your lesson to open Ask.</p></div>;
   }
+  if (Assistant && dataset === 'demo') {
+    return <Suspense fallback={<p role="status">Opening Ask…</p>}>
+      <Assistant key={scope}>{ai => <Chat demo ai={ai} />}</Assistant>
+    </Suspense>;
+  }
   return <Chat key={scope} demo={dataset === 'demo'} />;
 }
 
-function Chat({ demo }: { demo: boolean }) {
+function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
   const data = useAppState(s => s.data);
   const settings = useAppState(s => s.settings);
   const ctx = { data, settings };
@@ -35,7 +45,7 @@ function Chat({ demo }: { demo: boolean }) {
   const { money } = useMoney();
   const dialogs = useDialogs();
   const confirm = useConfirm();
-  const { session = welcome, turns, words, update } = useAskChat();
+  const { session = welcome, turns, words, update, assistant } = useAskChat();
   const [attachments, setAttachments] = useState(false);
   const [photoItem, setPhotoItem] = useState('');
   const log = useRef<HTMLDivElement>(null);
@@ -43,21 +53,23 @@ function Chat({ demo }: { demo: boolean }) {
   const mic = useDictation(value => update({ words: [words.trimEnd(), value].filter(Boolean).join(' ') }));
   const draft = session.draft;
   const selected = data.items.find(i => i.id === session.itemId);
-  const busy = !!words.trim() || mic.listening;
+  const pending = ai?.pending;
+  const busy = !!words.trim() || mic.listening || !!pending;
   const canReview = !busy && reviewable(session, ctx);
-  const hasDraft = !!(draft || session.pending || session.clarification);
+  const hasDraft = !!(ai?.hasCards || draft || session.pending || session.clarification);
   const choices = session.question && session.choices?.length
     ? followUpsFor(session.choices, settings, 2)
     : session.choices;
-  const tooLong = words.trim().length > 400;
+  const limit = ai?.limit ?? 400;
+  const tooLong = words.trim().length > limit;
 
   // Older Safari versions ignore field-sizing. The CSS max-height caps both paths.
   useLayoutEffect(() => {
     const input = field.current;
     if (!input || CSS.supports('field-sizing', 'content')) return;
     input.style.height = 'auto';
-    if (words) input.style.height = input.scrollHeight + 'px';
-  }, [words]);
+    if (words && !pending) input.style.height = input.scrollHeight + 'px';
+  }, [words, pending?.id]);
 
   // Scroll the log, never the document. A phone keyboard can shrink this area
   // several times. Do not pull someone away from the SKU selector or a review.
@@ -85,16 +97,19 @@ function Chat({ demo }: { demo: boolean }) {
     });
     observer.observe(area);
     return () => observer.disconnect();
-  }, [turns]);
+  }, [turns, pending]);
 
   function record(text: string, next: Session) {
     const turn = { id: (turns.at(-1)?.id ?? 0) + 1, text, reply: next.reply };
-    update({ session: next, turns: [...turns, turn].slice(-30), words: '' });
+    // A local turn during a status refresh must never silently opt the user back in.
+    update({ session: next, assistant: assistant && { ...assistant, active: false },
+      turns: [...turns, turn].slice(-30), words: '' });
   }
 
   function send(text: string) {
     const value = text.trim();
-    if (!value || value.length > 400 || mic.listening) return;
+    if (!value || value.length > limit || mic.listening || pending) return;
+    if (ai?.active) return ai.send(value);
     // respond routes inventory questions to the same local answerQuestion used by Insights.
     record(value, respond(session, value, ctx));
   }
@@ -105,7 +120,7 @@ function Chat({ demo }: { demo: boolean }) {
       title: 'Start a new chat?', message: 'Discard the unsaved draft and clear this conversation?',
       confirmLabel: 'Discard', cancelLabel: 'Keep editing',
     })) return;
-    update({ session: welcome, words: '', turns: [] });
+    update({ session: welcome, words: '', turns: [], assistant: undefined });
     field.current?.focus();
   }
 
@@ -133,15 +148,16 @@ function Chat({ demo }: { demo: boolean }) {
       <div className="ask-heading flex items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Ask StockPilot{demo && <span className="ask-demo"> · Demo mode</span>}</h1>
-          <p className="text-xs text-ink-2">Local answers · This version doesn’t use AI.</p>
+          <p className="text-xs text-ink-2">{ai ? ai.active ? 'AI · Demo only' : 'Local answers · AI off' : 'Local answers · This version doesn’t use AI.'}</p>
         </div>
-        <button className="ask-icon" type="button" aria-label="Start over with a new chat" title="Start over" onClick={reset}>
+        {ai?.header}
+        <button className="ask-icon" disabled={!!pending} type="button" aria-label="Start over with a new chat" title="Start over" onClick={reset}>
           <SquarePen aria-hidden className="size-5" />
         </button>
       </div>
 
       <div className="ask-scroll" tabIndex={0} role="region" aria-label="Chat and drafts" ref={log}>
-        {!turns.length && <div className="flex min-h-full flex-col gap-4">
+        {!turns.length && !pending && <div className="flex min-h-full flex-col gap-4">
           <div className="my-auto py-4 text-center">
             <span className="ask-orb" aria-hidden><AudioLines className="size-8" /></span>
             <p className="mt-4 text-2xl font-semibold tracking-tight">Hey there,</p>
@@ -159,19 +175,20 @@ function Chat({ demo }: { demo: boolean }) {
           </div>
         </div>}
         <div role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions" className="space-y-5">
-          {turns.map(t => <div key={t.id} className="space-y-3">
+          {(pending ? [...turns, pending] : turns).map(t => <div key={t.id} className="space-y-3">
             <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-accent-soft px-4 py-3 text-sm">
               <span className="sr-only">You said </span>{t.text}
             </p>
             <div>
               <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-accent-text">
-                <AudioLines className="size-4" aria-hidden /> StockPilot
+                <AudioLines className="size-4" aria-hidden /> StockPilot{t.ai ? ' AI' : ''}
               </span>
-              <p data-reply className="whitespace-pre-line text-[15px]">{t.reply}</p>
+              <p data-reply className="whitespace-pre-line text-[15px]">{t.reply || 'Thinking…'}</p>
             </div>
           </div>)}
         </div>
 
+        {ai?.cards}
         {draft && <div className="mt-3 space-y-2 rounded-2xl border border-line bg-surface p-3 text-sm" data-testid="ask-draft">
           <div className="flex items-center justify-between gap-2">
             <strong>{draft.kind === 'sale' ? 'Sale' : 'Inventory'} draft</strong>
@@ -200,19 +217,19 @@ function Chat({ demo }: { demo: boolean }) {
             {draft.kind === 'sale' ? 'Review sale' : 'Review item'}
           </Button>
         </div>}
-        {!busy && !!choices?.length && <div className="mt-3 flex flex-wrap gap-2">
+        {!ai?.active && !busy && !!choices?.length && <div className="mt-3 flex flex-wrap gap-2">
           {choices.map((choice, i) => <Button key={i} size="sm" wrap onClick={() => send(choice)}>{choice}</Button>)}
         </div>}
       </div>
 
       <div>
-        <p role="status" data-hint={!mic.listening && !tooLong && !mic.error} className="mb-2 text-xs text-ink-2">
-          {mic.listening ? 'Listening… Stop to cancel dictation.' : tooLong ? 'Shorten your message to 400 characters before sending.' :
-            mic.error || (draft ? 'Scroll to review your draft or start over to discard.' :
+        <p role="status" data-hint={!mic.listening && !tooLong && !mic.error && !ai?.notice} className="mb-2 text-xs text-ink-2">
+          {mic.listening ? 'Listening… Stop to cancel dictation.' : tooLong ? 'Shorten your message to ' + limit + ' characters before sending.' :
+            mic.error || ai?.notice || (ai?.hasCards ? 'Scroll to review each unsaved card.' : draft ? 'Scroll to review your draft or start over to discard.' :
               hasDraft ? 'Reply to finish your draft or start over to discard.' : 'Try “I bought 2 lamps for 40 total” or “Find lamps”.')}
         </p>
         <form className="ask-compose" onSubmit={e => { e.preventDefault(); send(words); }}>
-          <textarea ref={field} value={words} rows={1} aria-label="Message StockPilot" placeholder="Ask about stock…"
+          <textarea readOnly={!!pending} ref={field} value={pending ? '' : words} rows={1} aria-label="Message StockPilot" placeholder="Ask about stock…"
             onChange={e => {
               mic.stop();
               update({ words: e.target.value });
@@ -223,7 +240,7 @@ function Chat({ demo }: { demo: boolean }) {
               }
             }} />
           <div className="flex items-center gap-1">
-            <button type="button" className="ask-icon mr-auto bg-surface-3" aria-label="Add photos or import CSV"
+            <button type="button" disabled={!!pending} className="ask-icon mr-auto bg-surface-3" aria-label="Add photos or import CSV"
               aria-haspopup="dialog" onClick={() => {
                 mic.stop();
                 setPhotoItem('');
@@ -231,13 +248,17 @@ function Chat({ demo }: { demo: boolean }) {
               }}>
               <Plus className="size-5" aria-hidden />
             </button>
-            {mic.supported && <button type="button" className="ask-icon" aria-label={mic.listening ? 'Cancel dictation' : 'Dictate a message'}
+            {mic.supported && !pending && <button type="button" className="ask-icon" aria-label={mic.listening ? 'Cancel dictation' : 'Dictate a message'}
               aria-describedby="speech-privacy" onClick={mic.toggle} onBlur={() => { if (mic.listening) mic.stop(); }}>
               {mic.listening ? <Square className="size-5 fill-current text-bad-text" aria-hidden /> : <Mic className="size-5" aria-hidden />}
             </button>}
-            <button type="submit" className="ask-icon bg-accent text-accent-ink" aria-label="Send message" disabled={!words.trim() || mic.listening || tooLong}>
+            {/* Separate nodes so a Stop click cannot become a submit when abort resolves immediately. */}
+            {pending ? <button key="stop" type="button" className="ask-icon bg-accent text-accent-ink" aria-label="Stop response"
+              onClick={e => { e.preventDefault(); ai?.stop(); }}>
+              <Square aria-hidden className="size-4 fill-current" />
+            </button> : <button key="send" type="submit" className="ask-icon bg-accent text-accent-ink" aria-label="Send message" disabled={!words.trim() || mic.listening || tooLong}>
               <ArrowUp className="size-6" aria-hidden />
-            </button>
+            </button>}
           </div>
         </form>
         <p id="speech-privacy" className="mt-2 text-center text-xs text-ink-2">
