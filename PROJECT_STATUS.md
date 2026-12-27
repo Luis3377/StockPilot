@@ -1,6 +1,14 @@
 # Project status
 
-_Last updated: 2026-12-27 (voice follow-ups live in the private beta as build `f2c84b9-my54tkya`; owner-only live voice trial prepared and rehearsed, waiting for Luis's decisions; owner-only AI test on `claude/ai-owner-test`)_
+_Last updated: 2026-12-27 (Ask StockPilot Phase A `e1e3dba` approved by Claude for the private beta, not deployed; voice follow-ups live in the private beta as build `f2c84b9-my54tkya`; owner-only live voice trial done, $0.09; owner-only AI test on `claude/ai-owner-test`)_
+
+## Ask StockPilot Phase A · 2026-12-27
+
+`codex/ask-stockpilot` @ `e1e3dba` (ChatGPT; SP-055 to SP-058 fixed) passed Claude Code's review:
+full browser suite, release checks, the four retests, mixed tabs with the live `f2c84b9` build and
+backups across versions (QA_RESULTS, same date). **Not deployed**: Luis decides after Cowork also passes
+`e1e3dba`. Paid AI stays off. Open: SP-059 (deferred) and the proposed SP-060, a test race in
+`polish.spec.ts:104` that predates Ask (10 of 40 phone runs fail on `f2c84b9` too; one-line fix given).
 
 ## Voice follow-ups · 2026-12-27
 
@@ -140,6 +148,8 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
 
 ## Next step
 
+0. **Ask StockPilot `e1e3dba`:** Cowork's full run; then Luis's decision on a beta deploy (his "go"
+   for that exact commit, then his approval of the run). ChatGPT: SP-060 test fix when convenient.
 1. **Cowork, on `f2c84b9`:** the signed-in retest on Luis's desktop (the update notice in the tab kept
    open on `d4a1126`, SP-051, SP-052); the rest of the RC4 retest; the voice checklist with a real
    microphone and a real iPhone (Luis), including SP-048 with VoiceOver on the speaker and SP-053.

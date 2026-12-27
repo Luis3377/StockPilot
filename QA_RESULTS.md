@@ -5,6 +5,65 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Ask StockPilot Phase A at `e1e3dba` (Claude's independent review)
+
+`codex/ask-stockpilot` @ `e1e3dba625c12b5d90f8a6a84f7b34d18aac6005` = `5aa2428` + `c546889` (SP-055 to
+SP-057) + `e1e3dba` (SP-058 wording, tracker entries). Base `f2c84b9`. No change to dependencies, the
+Worker, workflows or scripts. Read only: nothing pushed to ChatGPT's branch, nothing deployed, paid AI off.
+
+| Check | Result |
+| --- | --- |
+| `npm run check` | 841 unit tests pass, typecheck and build OK |
+| `npm run test:tz` (Chicago, Los Angeles, Tokyo) | 841 × 3 pass |
+| `npm run test:worker` | 88 pass |
+| Full browser suite, `CI=1`, desktop + iPhone 13 | 560 passed, 0 failed, 21 skipped, 1 flaky, 18.4 min. The flaky one, `polish.spec.ts:104` (mobile), is an old test race, below |
+| `scripts/upgrade-check/run.sh` | Pass from production `281d57b` and from the beta's `f2c84b9`: no differences |
+| `scripts/version-guard-check/run.sh` | Pass (from `281d57b`) |
+| `scripts/beta-ai-guard-check/run.sh` | Pass: every beta build with an AI address is refused |
+| SP-055 (keyboard hid the newest answer) | Pass. iPhone 13 profile, six turns ending in a sale draft, message box focused, viewport 520/420/360 px: the newest answer stays fully inside the chat area, the page itself never scrolls, no sideways scroll, focus and Send stay. The three resize tests pass on both projects |
+| SP-056 (draft lost on leaving Ask) | Pass. Draft, messages and unsent text survive Inventory and Settings and come back; cleared on mode, currency or dataset change and on reload, by design and test |
+| SP-057 (beta code in production) | Pass. Own production builds of `f2c84b9` and `e1e3dba` compared: no Ask, conversation or voice strings in any `e1e3dba` production file (`f2c84b9` production still carried "Talk to StockPilot"). The first-load script is 85 KB smaller (982 → 897 KB); the question engine now loads with Insights. Only new production file: a 230-byte icon chunk |
+| SP-058 (beta Settings privacy sentence) | Pass. Matches the suggested wording; the standard build's sentence is unchanged |
+| More menu, lessons, accessibility (probes from the `5aa2428` review) | Same as on `5aa2428`: phone tabs, keyboard and Escape, every entry, 320 px, no Ask or More during a lesson, axe 0 violations light and dark |
+
+**`store.ts` (`datasetRevision`, `replaced`).** In-memory only: not in `AppData`, settings, IndexedDB or
+backups; database version 2 and the backup format unchanged; no migration. The message keeps its kind
+(`data`), so the receiving code path and the order of saves are as before. `resetDemo` now also tells
+other tabs (it didn't before), which only makes an open demo tab refresh. Only the Ask outlet reads the
+revision. A tab bumps it when it replaces its own dataset, and a receiving tab only when `replaced` names
+the dataset it shows.
+
+**Mixed tabs: live `f2c84b9` build and `e1e3dba` on one origin** (shared IndexedDB and tab channel,
+throwaway profile; 21 of 21 checks pass):
+- each tab sees the other's new items, nothing lost; an ordinary edit in the old tab keeps the new tab's Ask draft;
+- the old tab follows the new tab's erase and restore (it ignores the extra field); the new tab follows the old tab's erase;
+- a restore or an erase in a new tab clears Ask drafts and messages in itself and in another new tab;
+- both tabs show the existing older/newer-version notice; no page errors.
+
+Observation, not a defect: an erase or restore in an *old* tab can't name the dataset, so a new tab keeps
+its Ask draft. A stale sale draft can't be reviewed (its item is gone); a purchase draft only opens the
+normal form. This only lasts while an old tab is open, and the new tab already shows "An older version
+of StockPilot is open in another tab".
+
+**Backups across versions:** a backup from `f2c84b9` restored into `e1e3dba` and the reverse (2 items,
+1 sale): the dialog summarises the file, the screen shows exactly the restored items, and a fresh backup
+holds the same items, sales and format.
+
+**Flaky test (old, test only; proposed SP-060, S4).** `polish.spec.ts:104` ("switching to Small business
+later sets the low-stock default, and says so") reads `getByTestId('toast').first()`. Onboarding's
+"You can start a lesson any time…" toast appears about half a second before the mode-switch toast, both
+last 3.5 s, and new toasts stack below. So the mode toast is "first" only in the gap between the two
+dismissals, and Playwright's checks, up to a second apart, can miss it. 40 phone runs without retries:
+11 failed on `e1e3dba`, **10 failed on `f2c84b9`**: the same rate, so the race predates Ask. Both toasts
+show as intended. With `.filter({ hasText: 'New items get a low-stock alert at 5' })` and `toBeVisible()`
+it passed 40 of 40 (tried in the local review worktree only, then restored). With CI's one retry, a
+run fails roughly one time in fourteen.
+
+Small notes for later, not blocking: Ask isn't covered by the SP-041 leave question on reload or close
+(desktop browsers could ask; phone browsers don't show that question anyway). SP-059 stays deferred.
+
+Verdict: **approve `e1e3dba` for the private beta.** No blocker. Luis decides on any deploy.
+
 ## 2026-12-27 — Owner voice: the paid call (live, then off)
 
 | Step | Run | Result |
