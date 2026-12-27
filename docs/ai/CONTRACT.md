@@ -430,8 +430,27 @@ checks the words first: Luis's decision whether it's acceptable for testers.
 `POST /api/ai/admin/resume`. Only identities on the owner list (a server setting) can call them;
 everyone else gets 404.
 
+Luis's script for them, `scripts/ai-admin/admin.mjs`, signs in with his own Cloudflare Access sign-in
+through Cloudflare's `cloudflared` (`cloudflared access login`, then `cloudflared access token`, sent
+as the `cf-access-token` header). Nothing secret is in the repository, and the script never prints
+the token. It sends the app's `Origin` on pause and resume, asks before resuming, and explains a
+refused sign-in or a 404 in plain words:
+
+```bash
+node scripts/ai-admin/admin.mjs usage  --url https://<app address>
+node scripts/ai-admin/admin.mjs pause  "why"  --url https://<app address>
+node scripts/ai-admin/admin.mjs resume --url https://<app address>
+```
+
+Pausing also ends every running voice call (§9.6); the gateway's own alarm still closes calls while
+paused. Tested with fakes and against the real handler (`scripts/ai-admin/admin.test.mjs`).
+
 ## 11. Changes to this contract
 
 `contractVersion` goes up on any change that breaks the other side. Additions (a new optional
 field, a new event the browser may ignore) don't bump it. Propose changes in a commit to this file
 on `claude/ai-core`, and both sides review.
+
+Attachments (photos, receipts, invoices, PDFs, CSV and XLSX) are drafted separately, in
+`docs/ai/ATTACHMENTS.md` (revision 1, for review; nothing built). `features.attachments` stays false
+until they are.
