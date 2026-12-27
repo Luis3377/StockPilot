@@ -68,7 +68,9 @@ problem with a workaround · **S4** minor polish.
 | SP-056 | Switching tabs discarded the Ask draft and chat | S3 | Ask | Fixed on the Ask branch, independent review pending |
 | SP-057 | Production shipped unreachable Ask and conversation code | S3 | Build | Fixed on the Ask branch, independent review pending |
 | SP-058 | Beta Settings omitted the on-device records assurance alongside dictation | S4 | Settings | Fixed on the Ask branch, independent review pending |
-| SP-059 | A valid quantity after a stock change gets a misleading prompt | S4 | Ask | Open, deferred |
+| SP-059 | A valid quantity after a stock change gets a misleading prompt | S4 | Ask | Fixed on the Ask branch, independent review pending |
+| SP-060 | The low-stock test could read the onboarding toast | S4 | Test | Fixed on the Ask branch |
+| SP-061 | A panned iPhone keyboard pushes Ask and Talk controls out of view | S2 | Phone layout | Fix on the Ask branch, phone testers blocked pending real iPhone retest |
 
 ## Details
 
@@ -692,7 +694,22 @@ browser or keyboard may send to its provider. The beta Settings check in
 ### SP-059 — Quantity correction after stock changes
 
 With two units in stock, draft a sale of two in Ask. Sell one from Inventory,
-then return to Ask. The draft correctly shows “Only 1 available” and disables
-review. Replying “1” gives “Please say a positive whole quantity.” Ask should
-prompt for a new quantity and accept 1. The invalid sale cannot be saved.
-Deferred for a later change.
+then return. The draft blocked review but the parser still expected an ordinary
+edit. The stock warning now asks for a count and the parser checks the current
+stock. Replying “1” corrects the count and preserves the price basis. See
+`src/domain/conversation.test.ts` and `e2e/ask.spec.ts`.
+
+### SP-060 — Low-stock notice test
+
+Switch from Reseller to Small business after onboarding. The welcome notice can
+still be first in the stack. The check in `e2e/polish.spec.ts` now looks for the
+visible low-stock notice by its text. Toast behavior is unchanged.
+
+### SP-061 — iPhone typing panel and conversation space
+
+After several Ask messages, focus the message field. Safari can pan the visual
+viewport while the layout stays tall. Ask tracked only the height and Talk used
+the full layout for its sheets. Both now follow the visible top and height on
+scroll and resize. Ask compacts the header and composer while typing. Tests in
+`e2e/ask.spec.ts` and `e2e/conversation.spec.ts` simulate a pan, typing, a picker,
+rotation and dismissal. Physical iPhone retest still required before phone access.

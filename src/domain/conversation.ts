@@ -250,6 +250,12 @@ export function respond(s: Session, input: string, ctx: Context): Session {
     .replace(/^(?:hey stock ?pilot|stock ?pilot|okay|ok|please|hey) /i, '');
   if (!text || text.length > 400) return { ...s, reply: 'Try one short sentence at a time.' };
   if (/^(?:repeat|say that again|repeat that)$/i.test(text)) return s;
+  // Stock may have changed in Inventory while this sale draft was open.
+  const sale = s.draft;
+  if (sale?.kind === 'sale' && !s.countRequested &&
+      ctx.data.items.some(item => item.id === s.itemId && item.quantity < sale.quantity)) {
+    s = { ...s, countRequested: true };
+  }
   // Keep the count question open across invalid replies until summary() checks
   // the revised stock. A newer clarification (e.g. a fee) takes precedence.
   if (!s.clarification && (s.countRequested || s.pending?.kind === 'quantity')) {

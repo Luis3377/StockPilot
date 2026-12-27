@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from './cn';
@@ -30,6 +30,7 @@ interface DialogProps {
   /** Pause live input even when closing still needs discard confirmation. */
   onRequestClose?: () => void;
   testId?: string;
+  overlayRef?: Ref<HTMLDivElement>;
 }
 
 const DialogContext = createContext<{ requestClose: () => void } | null>(null);
@@ -72,7 +73,7 @@ function fieldValues(root: Element | null | undefined): Map<Element, string> {
 
 
 /** Accessible modal: a centered dialog on larger screens, a bottom sheet on phones. */
-export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, hasDraft = false, onRequestClose, testId }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, hasDraft = false, onRequestClose, testId, overlayRef }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
@@ -231,7 +232,7 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
+    <div ref={overlayRef} className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       <div
         className="animate-fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]"
         onClick={dismissOnBackdrop ? requestClose : undefined}

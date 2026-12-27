@@ -236,6 +236,18 @@ describe('SP-050 contextual replies', () => {
 describe('SP-050 over-stock quantity retries', () => {
   const stock = { ...ctx, data: withItem({ name: 'lamp', quantity: 6 }).data };
 
+  it('SP-059 accepts a fresh count after another sale while the draft was open', () => {
+    const original = respond(welcome, 'I sold two lamps for 60 total', stock);
+    expect(reviewable(original, stock)).toBe(true);
+    const changed = { ...stock, data: { ...stock.data, items: stock.data.items.map(i => ({ ...i, quantity: 1 })) } };
+    expect(reviewable(original, changed)).toBe(false);
+    const corrected = respond(original, '1', changed);
+    expect(corrected.draft).toMatchObject({ quantity: 1, total: 60 });
+    expect(reviewable(corrected, changed)).toBe(true);
+    expect(respond(original, '1 total', changed).choices).toContain('Price');
+    expect(reviewable(respond(original, '2', changed), changed)).toBe(false);
+  });
+
   it('accepts a valid count after a dollar amount without changing the sale total', () => {
     const original = respond(welcome, 'I sold ten lamps for 100 total', stock);
     expect(original.reply).toContain('Only 6 available');

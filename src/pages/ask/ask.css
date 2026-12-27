@@ -36,6 +36,8 @@
   box-shadow: var(--shadow);
 }
 .ask-compose:focus-within { border-color: var(--accent); }
+.ask-compose:has(textarea:focus-visible) { outline: 2px solid var(--accent); }
+.ask-compose textarea:focus-visible { outline: none; }
 .ask-compose textarea {
   display: block;
   width: 100%;
@@ -74,8 +76,45 @@ body:has(.ask) .toast-region {
   .ask-icon { width: 2.5rem; height: 2.5rem; }
 }
 
-/* Reclaim the tabs while the phone keyboard covers the bottom of the screen.
-   The mic disclosure stays readable, including when switching to dictation. */
-@media (max-width: 1023px) {
-  [data-ask-keyboard] > nav { display: none; }
+.ask-demo { display: none; }
+
+/* Keep the speech disclosure and errors visible. Leave one row for the
+   composer and let just the text grow to three lines. */
+[data-keyboard] > nav,
+[data-keyboard] header,
+[data-keyboard] .demo-banner,
+[data-keyboard] .ask-heading p,
+[data-keyboard] .ask [data-hint="true"] { display: none; }
+[data-keyboard] .ask-demo { display: inline; color: var(--accent-text); }
+[data-keyboard] .ask {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: .125rem;
+  padding-block: .125rem;
+  overflow: hidden;
+}
+[data-keyboard] .ask-heading h1 { font-size: 1rem; }
+[data-keyboard] .ask-heading .ask-icon { height: 2rem; }
+[data-keyboard] .ask-compose { display: flex; align-items: center; padding: .25rem; }
+[data-keyboard] .ask-compose .ask-icon { width: 2.5rem; height: 2.5rem; }
+[data-keyboard] .ask-compose textarea {
+  min-width: 0;
+  padding: .125rem .5rem;
+  line-height: 1.25rem;
+  max-height: 4rem;
+}
+[data-keyboard] .ask-compose textarea:placeholder-shown { height: 2.25rem; }
+
+[data-keyboard] #speech-privacy { margin-top: .125rem; line-height: .875rem; }
+
+/* In short landscape view, put the title next to the composer instead of
+   taking another row away from the transcript. */
+@container (max-height: 17rem) and (min-width: 34rem) {
+  [data-keyboard] .ask {
+    grid-template: minmax(0, 1fr) auto / 9rem minmax(0, 1fr);
+    padding-block: 0;
+  }
+  [data-keyboard] .ask-scroll { grid-area: 1 / 1 / 2 / -1; }
+  [data-keyboard] .ask-heading { grid-row: 2; flex-direction: column; justify-content: center; gap: 0; }
+  [data-keyboard] .ask-heading h1 { font-size: .875rem; line-height: 1.25rem; text-align: center; }
+  [data-keyboard] .ask-demo { display: block; }
 }

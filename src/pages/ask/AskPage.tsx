@@ -24,10 +24,10 @@ export function AskPage() {
     return <div className="p-5"><h1 className="text-xl font-semibold">Ask StockPilot</h1>
       <p>Finish or pause your lesson to open Ask.</p></div>;
   }
-  return <Chat key={scope} />;
+  return <Chat key={scope} demo={dataset === 'demo'} />;
 }
 
-function Chat() {
+function Chat({ demo }: { demo: boolean }) {
   const data = useAppState(s => s.data);
   const settings = useAppState(s => s.settings);
   const ctx = { data, settings };
@@ -50,6 +50,14 @@ function Chat() {
     ? followUpsFor(session.choices, settings, 2)
     : session.choices;
   const tooLong = words.trim().length > 400;
+
+  // Older Safari versions ignore field-sizing. The CSS max-height caps both paths.
+  useLayoutEffect(() => {
+    const input = field.current;
+    if (!input || CSS.supports('field-sizing', 'content')) return;
+    input.style.height = 'auto';
+    if (words) input.style.height = input.scrollHeight + 'px';
+  }, [words]);
 
   // Scroll the log, never the document. A phone keyboard can shrink this area
   // several times. Do not pull someone away from the SKU selector or a review.
@@ -122,9 +130,9 @@ function Chat() {
   ];
   return (
     <section className="ask" aria-label="Ask StockPilot" data-testid="ask">
-      <div className="flex items-center justify-between gap-2">
+      <div className="ask-heading flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Ask StockPilot</h1>
+          <h1 className="text-lg font-semibold tracking-tight">Ask StockPilot{demo && <span className="ask-demo"> · Demo mode</span>}</h1>
           <p className="text-xs text-ink-2">Local answers · This version doesn’t use AI.</p>
         </div>
         <button className="ask-icon" type="button" aria-label="Start over with a new chat" title="Start over" onClick={reset}>
@@ -176,7 +184,7 @@ function Chat() {
               <p className="text-ink-2">{[formatDate(draft.saleDate), draft.platform].filter(Boolean).join(' · ')}</p>
               <p>Fees {money(draft.fees ?? 0)} · Shipping {money(draft.shipping ?? 0)} · Other {money(draft.otherExpenses ?? 0)}</p>
               <SelectField label="Confirm inventory item" value={selected?.id ?? ''} disabled={busy || !!session.clarification}
-                error={selected && selected.quantity < draft.quantity ? 'Only ' + selected.quantity + ' available.' : undefined}
+                error={selected && selected.quantity < draft.quantity ? 'Only ' + selected.quantity + ' available. How many did you sell?' : undefined}
                 onChange={id => {
                   const item = data.items.find(i => i.id === id);
                   if (item) record('Use ' + item.sku, chooseItem(session, id, ctx));
@@ -198,13 +206,13 @@ function Chat() {
       </div>
 
       <div>
-        <p role="status" className="mb-2 text-xs text-ink-2">
+        <p role="status" data-hint={!mic.listening && !tooLong && !mic.error} className="mb-2 text-xs text-ink-2">
           {mic.listening ? 'Listening… Stop to cancel dictation.' : tooLong ? 'Shorten your message to 400 characters before sending.' :
             mic.error || (draft ? 'Scroll to review your draft or start over to discard.' :
               hasDraft ? 'Reply to finish your draft or start over to discard.' : 'Try “I bought 2 lamps for 40 total” or “Find lamps”.')}
         </p>
         <form className="ask-compose" onSubmit={e => { e.preventDefault(); send(words); }}>
-          <textarea ref={field} value={words} rows={1} aria-label="Message StockPilot" placeholder="Ask about your stock or add a purchase"
+          <textarea ref={field} value={words} rows={1} aria-label="Message StockPilot" placeholder="Ask about stock…"
             onChange={e => {
               mic.stop();
               update({ words: e.target.value });

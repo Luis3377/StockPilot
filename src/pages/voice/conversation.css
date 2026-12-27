@@ -27,3 +27,12 @@
     height: 2.75rem;
   }
 }
+
+/* Only the two Talk sheets opt in to visual viewport positioning. */
+[data-keyboard] > [role="dialog"] { max-height: 100%; }
+[data-keyboard] [data-dialog-body] { padding-block: .375rem; }
+[data-keyboard] [data-dialog-footer] { padding-block: .375rem; }
+[data-keyboard] [data-dialog-footer] > div:last-child { flex-direction: row; }
+[data-keyboard] [data-dialog-footer] form { margin-bottom: .375rem; }
+[data-keyboard] .voice-entry:has(textarea:focus) > button,
+[data-keyboard] .voice-entry:has(textarea:focus) > .voice-mic { display: none; }

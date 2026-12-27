@@ -1,9 +1,10 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
 import { ScreenError, ScreenLoading } from './ErrorScreens';
 import { UpdateBanner } from './UpdateBanner';
 import { useBackup } from '../lib/useBackup';
+import { askViewport } from './phoneViewport';
 import { AskOutlet } from './ask/AskOutlet';
 import { CHANNEL } from '../lib/buildInfo';
 import {
@@ -193,7 +194,7 @@ export function ModeSwitcher({ compact = false }: { compact?: boolean }) {
 function DemoBanner() {
   const toast = useToast();
   return (
-    <div className="flex items-center justify-center gap-3 bg-demo-strong px-4 py-2 text-center text-sm text-white" role="status" data-testid="demo-banner">
+    <div className="demo-banner flex items-center justify-center gap-3 bg-demo-strong px-4 py-2 text-center text-sm text-white" role="status" data-testid="demo-banner">
       <FlaskConical className="size-4 shrink-0" />
       <span>
         <strong>Demo mode</strong> — you’re viewing sample data. Your real inventory is kept separately.
@@ -368,31 +369,10 @@ export function Layout() {
   const nav = useNavItems();
   const split = CHANNEL === 'beta' && nav.some(n => n.to === '/ask')
     ? nav.findIndex(n => n.to === '/insights') : nav.length;
-  const shell = useRef<HTMLDivElement>(null);
   const dataset = useAppState((s) => s.dataset);
   const location = useLocation();
 
   const asking = CHANNEL === 'beta' && location.pathname === '/ask';
-  // On mobile Safari the keyboard can shrink the visual viewport without changing dvh.
-  useLayoutEffect(() => {
-    const viewport = window.visualViewport;
-    const el = shell.current;
-    if (!asking || !viewport || !el) return;
-    const resize = () => {
-      el.style.height = viewport.scale === 1 ? viewport.height + 'px' : '';
-      // Safari leaves the layout viewport tall when its software keyboard opens.
-      // Don't hide navigation merely because a hardware keyboard gave the field focus.
-      el.toggleAttribute('data-ask-keyboard', viewport.scale === 1 && window.innerHeight - viewport.height > 100);
-    };
-    resize();
-    viewport.addEventListener('resize', resize);
-    return () => {
-      viewport.removeEventListener('resize', resize);
-      el.removeAttribute('data-ask-keyboard');
-      el.style.height = '';
-    };
-  }, [asking]);
-
   useEffect(() => {
     // Links to a section (e.g. /settings#backup) scroll themselves; this parent effect runs
     // after the page's own, so it must not jump back to the top.
@@ -400,7 +380,7 @@ export function Layout() {
   }, [location.pathname, location.hash]);
 
   return (
-    <div ref={shell} className={asking ? 'flex h-dvh min-h-[22rem] flex-col' : 'min-h-dvh'}>
+    <div ref={asking ? askViewport : undefined} className={asking ? 'flex h-dvh flex-col max-lg:fixed max-lg:inset-x-0 max-lg:top-0' : 'min-h-dvh'}>
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto border-r border-line bg-surface px-3 py-5 lg:flex print:hidden" aria-label="Sidebar">
         <div className="px-2">

@@ -108,7 +108,7 @@ test('switching to Small business later sets the low-stock default, and says so'
   await expect(field).toHaveValue('');
   await page.locator('[data-testid="mode-switcher"]:visible').click();
   await page.getByRole('menuitemradio', { name: /Small business/ }).click();
-  await expect(page.getByTestId('toast').first()).toContainText('New items get a low-stock alert at 5');
+  await expect(page.getByTestId('toast').filter({ hasText: 'New items get a low-stock alert at 5' })).toBeVisible();
   await expect(field).toHaveValue('5');
 });
 

@@ -53,6 +53,18 @@ Repeat in Safari and the Home Screen app separately. Use a keyboard, then VoiceO
 with the speaker on. Scroll a long conversation, open a picker and rotate the phone.
 Check that the reply, draft, controls and review action are reachable with the keyboard open.
 Check that the speech privacy note remains readable.
+
+For SP-061, use demo mode. Send two questions, tap the message field and type
+three lines. Pan the screen and rotate with the keyboard open. The newest short
+answer, typed words and Send should remain visible together. Dismiss and reopen
+the keyboard. Check that the header and tabs return and the page has no scroll
+gap. Repeat in Talk to StockPilot with Your words, then in Voice conversation
+with Your reply. Focus an item picker and check that it stays in view.
+
+For SP-059, draft a sale of two units with two on hand. Sell one from Inventory.
+Return to Ask, confirm Review is blocked, then reply “1”. Verify the revised
+quantity and total before opening Review. Cancel without saving another sale.
+
 Confirm the microphone stays off until tapped. Test permission denial, keyboard fallback,
 editing dictated text, cancellation, app switching and leaving Ask. A late result must
 never overwrite an edit or send a message. Confirm replies are announced once.

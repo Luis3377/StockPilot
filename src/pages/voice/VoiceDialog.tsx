@@ -9,6 +9,7 @@ import { salesEnabled } from '../../lib/modes';
 import { Button } from '../../ui/Button';
 import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { SelectField, TextAreaField } from '../../ui/Fields';
+import { talkViewport } from '../phoneViewport';
 import { useDialogs } from '../dialogs/DialogHub';
 import { parseVoice, type VoiceResult } from '../../domain/voice';
 import { ConversationDialog } from './ConversationDialog';
@@ -52,7 +53,7 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
   if (chat) return <ConversationDialog onClose={onClose} />;
 
   return (
-    <Dialog open onClose={onClose} title="Talk to StockPilot" testId="voice"
+    <Dialog open overlayRef={talkViewport} onClose={onClose} title="Talk to StockPilot" testId="voice"
       dismissOnBackdrop={false} hasDraft={!!text.trim()}
       confirmDiscard={!answer && result?.kind !== 'find'}
       description="Speak or type in English. Review every draft before saving."
@@ -72,14 +73,14 @@ export function VoiceDialog({ onClose }: { onClose: () => void }) {
         )}
       </>}
     >
-      <div className="space-y-4">
+      <div className="voice-entry space-y-4">
         {!text && !mic.listening && <button type="button" onClick={() => setChat(true)}
           className="flex w-full items-center gap-3 rounded-2xl bg-accent-soft p-3 text-left text-accent-text">
           <AudioLines className="size-6 shrink-0" aria-hidden />
           <span><span className="block text-sm font-semibold">Voice conversation</span>
             <span className="block text-xs text-ink-2">Talk back and forth, ask follow-ups and correct a draft.</span></span>
         </button>}
-        <div className="rounded-2xl bg-surface-2 p-4 text-center">
+        <div className="voice-mic rounded-2xl bg-surface-2 p-4 text-center">
           {mic.supported && (
             <Button variant={mic.listening ? 'danger' : 'primary'} size="lg" wrap
               icon={mic.listening ? <Square className="size-4" aria-hidden /> : <Mic className="size-5" aria-hidden />}

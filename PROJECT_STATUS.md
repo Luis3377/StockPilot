@@ -1,5 +1,14 @@
 # Project status
 
+## Ask StockPilot · iPhone retest pending · Dec 27, 2026
+
+The private beta at `e1e3dba` has a phone keyboard issue (SP-061). Keep phone
+invitations on hold. The follow-up on `codex/ask-stockpilot` also addresses
+SP-059 and SP-060. No deployment or paid calls in this change.
+
+Next, Cowork and Claude Code review the same commit. Luis checks Ask and Talk on a
+real iPhone in Safari and the Home Screen app using the [Ask retest](docs/beta/ASK_RETEST.md).
+
 ## Ask StockPilot · review candidate · Dec 26, 2026
 
 `codex/ask-stockpilot` starts at `f2c84b9`. This branch adds the beta-only Ask screen,

@@ -5,6 +5,29 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Phone keyboard and sale follow-up (SP-059 through SP-061)
+
+Reproduced the clipped Ask composer and offscreen Talk fields on `e1e3dba`
+with a simulated Safari pan. On a 390×664 layout, a 328 px visual viewport
+at offset 336 now keeps the latest short answer, composer and Send in view.
+The message area measured 222 px with one line, 198 px with three after a
+scroll-only pan, and 126 of 218 px in landscape. All exceeded 55% even with
+the speech notice visible. The same checks passed with native textarea
+sizing and speech recognition disabled. Also checked dismissal,
+picker focus, Talk quick entry and the conversation reply field.
+
+Node 24, Playwright 1.63 and Chromium 158. Typecheck, 842 unit tests, public
+and beta builds and 10 paid-AI guard checks passed. The desktop and mobile
+Ask, conversation, voice, navigation, layout, beta tools and polish suites
+had 146 passes, 8 device-specific skips and no failures. The low-stock toast
+check passed 10 consecutive phone runs without retries. After an outside
+sale left one unit, review stayed blocked until the user revised the draft
+to one unit. The $60 sale total was preserved.
+
+Real iPhone Safari, Home Screen and VoiceOver checks remain open. Follow
+[the device checklist](docs/beta/ASK_RETEST.md) before phone testing opens.
+No deployment or paid AI calls.
+
 ## 2026-12-26 — Ask review fixes, SP-055 through SP-057
 
 Reproduced all three on `5aa2428`. After two questions the latest answer had

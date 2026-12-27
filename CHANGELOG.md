@@ -6,6 +6,10 @@ All notable user-visible changes to StockPilot. Format follows
 
 ## [Unreleased] — Ask StockPilot · private beta
 
+- Ask and Talk follow the visible screen when the phone keyboard moves. Ask
+  makes more room for replies and expands the message field up to three lines.
+- If another sale leaves fewer units than an Ask draft needs, you can now reply
+  with the new quantity and review the corrected draft.
 - Ask combines local inventory questions, editable dictation and purchase or sale drafts.
   Review still opens the usual item and sale forms. The plus menu opens photo or CSV tools.
 - On phones, find Insights, Count and Settings under More outside guided lessons.

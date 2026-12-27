@@ -1,3 +1,4 @@
+import { insidePhone, phoneViewport } from './phoneViewport';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { BETA_PORT } from '../playwright.config';
@@ -50,6 +51,36 @@ async function say(page: Page, words: string) {
 async function finish(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('test-finish')));
 }
+
+test('SP-061 Talk follows a panned keyboard for quick entry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await onboard(page);
+  await page.getByRole('button', { name: 'Talk to StockPilot' }).click();
+  const entry = page.getByLabel('Your words');
+  await entry.focus();
+  await phoneViewport(page, 328, 0);
+  await insidePhone(entry, page.getByRole('button', { name: 'Preview' }));
+  await phoneViewport(page, 328, 336, true);
+  await insidePhone(entry);
+});
+
+test('SP-061 voice conversation follows a panned keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await onboard(page);
+  await openChat(page);
+  await send(page, 'How many items do I have?');
+  await send(page, 'How much profit did I make this month?');
+  const field = chat(page).getByLabel('Your reply');
+  const reply = chat(page).getByRole('log').locator('p').last();
+  await field.focus();
+  for (const top of [0, 336]) {
+    await phoneViewport(page, 328, top, top > 0);
+    await insidePhone(field, chat(page).getByRole('button', { name: 'Send reply' }), reply);
+  }
+  await field.blur();
+  await phoneViewport(page);
+  await insidePhone(field);
+});
 
 test('spoken purchase, clarification and correction, then pause for manual review', async ({ page }) => {
   await mockAudio(page);

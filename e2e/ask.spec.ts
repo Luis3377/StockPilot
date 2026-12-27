@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { insidePhone, phoneViewport } from './phoneViewport';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { BETA_PORT } from '../playwright.config';
-import { addItem, nav, noHorizontalOverflow, onboard, solidPng, type Mode } from './helpers';
+import { addItem, nav, noHorizontalOverflow, onboard, openItem, solidPng, type Mode } from './helpers';
 
 const chat = (page: Page) => page.getByTestId('ask');
 const words = (page: Page) => chat(page).getByLabel('Message StockPilot');
@@ -215,25 +216,40 @@ test.describe('private beta Ask', () => {
     await expect(page.locator('#speech-privacy')).toBeVisible();
   });
 
-  test('SP-055 software keyboard hides phone tabs until the visual viewport recovers', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 740 });
-    await open(page);
+  test('SP-061 Ask follows a panned keyboard, multiline typing, rotation and dismissal', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await open(page, 'Reseller', true);
+    await send(page, 'How much profit did I make this month?');
     await send(page, 'How many items do I have?');
-    await words(page).focus();
+    const reply = chat(page).locator('[data-reply]').last();
+    const log = chat(page).getByRole('region', { name: 'Chat and drafts' });
     const tabs = page.getByRole('navigation', { name: 'Main' });
+    const controls = [chat(page).locator('form'), words(page), button(page, 'Send message')];
+    await words(page).focus();
     await expect(tabs).toBeVisible();
-    await page.evaluate(() => {
-      Object.defineProperty(window.visualViewport!, 'height', { value: 360, configurable: true });
-      window.visualViewport!.dispatchEvent(new Event('resize'));
-    });
+    await phoneViewport(page, 328, 336);
+    await insidePhone(...controls, reply);
     await expect(tabs).toBeHidden();
-    await expect(button(page, 'Send message')).toBeInViewport();
     await expect(page.locator('#speech-privacy')).toBeVisible();
-    await page.evaluate(() => {
-      Reflect.deleteProperty(window.visualViewport!, 'height');
-      window.visualViewport!.dispatchEvent(new Event('resize'));
-    });
+    expect(await log.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(328 * 0.55);
+    const single = await words(page).evaluate(el => el.clientHeight);
+    await words(page).fill('I bought two lamps\nfor 40 total\nyesterday');
+    await phoneViewport(page, 328, 105, true);
+    await insidePhone(...controls, reply);
+    expect(await words(page).evaluate(el => el.clientHeight)).toBeGreaterThan(single);
+    expect(await log.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(328 * 0.55);
+    await page.setViewportSize({ width: 664, height: 390 });
+    await phoneViewport(page, 218, 172);
+    await insidePhone(...controls, reply);
+    expect(await log.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(218 * 0.55);
+    await words(page).blur();
+    await phoneViewport(page);
     await expect(tabs).toBeVisible();
+    await expect(page.locator('header').first()).toBeVisible();
+    await expect(words(page)).toHaveValue('I bought two lamps\nfor 40 total\nyesterday');
+    await page.setViewportSize({ width: 390, height: 664 });
+    await insidePhone(...controls, tabs);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test('SP-055 resizing leaves a focused inventory picker alone', async ({ page }) => {
@@ -250,6 +266,32 @@ test.describe('private beta Ask', () => {
     await expect(picker).toBeFocused();
     await expect(picker).toBeInViewport({ ratio: 0.99 });
     await expect(area).toHaveJSProperty('scrollTop', before);
+    await phoneViewport(page, 340, 150);
+    await insidePhone(picker);
+    // More room can clamp scrollTop to a smaller maximum. Never jump back to the reply.
+    const max = await area.evaluate(el => el.scrollHeight - el.clientHeight);
+    await expect(area).toHaveJSProperty('scrollTop', Math.min(before, max));
+  });
+
+  test('SP-059 a sale elsewhere prompts for the new quantity and accepts one', async ({ page }) => {
+    await onboard(page);
+    await addItem(page, { name: 'Red lamp', quantity: 2, cost: '10' });
+    await nav(page, 'Ask StockPilot');
+    await send(page, 'I sold two Red lamps for 60 total');
+    await expect(button(page, 'Review sale')).toBeEnabled();
+    await openItem(page, 'Red lamp');
+    await page.getByRole('button', { name: 'Record sale' }).click();
+    const form = page.getByTestId('sale-form');
+    await form.getByLabel('Sale price').fill('25');
+    await form.getByRole('button', { name: 'Record sale' }).click();
+    await expect(page.getByTestId('item-quantity')).toHaveText('1');
+    await nav(page, 'Ask StockPilot');
+    await expect(button(page, 'Review sale')).toBeDisabled();
+    await expect(chat(page)).toContainText('Only 1 available. How many did you sell?');
+    await send(page, '1');
+    await expect(button(page, 'Review sale')).toBeEnabled();
+    await expect(page.getByTestId('ask-draft')).toContainText('1 × Red lamp');
+    await expect(page.getByTestId('ask-draft')).toContainText('$60.00');
   });
 
   test('SP-056 keeps messages, draft and unsent text across tabs, but never across reload', async ({ page }) => {

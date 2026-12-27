@@ -8,6 +8,7 @@ import { salesEnabled } from '../../lib/modes';
 import { Button, IconButton } from '../../ui/Button';
 import { Dialog, DialogCancel } from '../../ui/Dialog';
 import { inputClass, SelectField } from '../../ui/Fields';
+import { talkViewport } from '../phoneViewport';
 import { useDialogs } from '../dialogs/DialogHub';
 import { useVoiceSession } from './useVoiceSession';
 import './conversation.css';
@@ -24,6 +25,7 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
   const [history, setHistory] = useState<Exchange[]>([]);
   const [words, setWords] = useState('');
   const [resetting, setResetting] = useState(false);
+  const replyField = useRef<HTMLInputElement>(null);
   const transcript = useRef<HTMLDivElement>(null);
   const current = useRef(session);
   const nextId = useRef(0);
@@ -61,6 +63,20 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
     body.scrollTop = Math.max(0, body.scrollTop + gap + 6);
   }, [latestId, audio.interim]);
 
+  // The keyboard can shrink the sheet after focus, without adding a turn.
+  useLayoutEffect(() => {
+    const log = transcript.current;
+    const body = log?.closest<HTMLElement>('[data-dialog-body]');
+    if (!log || !body) return;
+    const observer = new ResizeObserver(() => {
+      if (document.activeElement !== replyField.current) return;
+      log.scrollTop = log.scrollHeight;
+      body.scrollTop += log.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 4;
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, []);
+
   const selected = data.items.find(i => i.id === session.itemId);
   const sale = draft?.kind === 'sale' ? draft : null;
   function submit(text: string) {
@@ -93,7 +109,7 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
   const micLabel = speaking ? 'Interrupt and speak' : listening ? 'Listening… Pause microphone' : history.length ? 'Resume voice' : 'Start voice';
 
   return (
-    <Dialog open onClose={onClose} onRequestClose={() => audio.pause()} testId="conversation" title="Voice conversation"
+    <Dialog open overlayRef={talkViewport} onClose={onClose} onRequestClose={() => audio.pause()} testId="conversation" title="Voice conversation"
       dismissOnBackdrop={false} hasDraft={hasWork} confirmDiscard={hasWork}
       footerTop={<>
         {draft && !resetting && <div data-testid="pinned-draft"
@@ -104,7 +120,7 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
           <span className="whitespace-nowrap tabular-nums">{money(draft.total)} total</span>
         </div>}
         <form className="mb-3 flex items-center gap-2" onSubmit={e => { e.preventDefault(); submit(words); }}>
-          <input className={inputClass + ' border-line-strong'} aria-label="Your reply" placeholder="Type a reply…" autoComplete="off"
+          <input ref={replyField} className={inputClass + ' border-line-strong'} aria-label="Your reply" placeholder="Type a reply…" autoComplete="off"
             value={words} disabled={resetting} maxLength={400} onFocus={() => audio.pause()}
             onChange={e => { audio.pause(); setWords(e.target.value); }} />
           <IconButton label="Send reply" disabled={!words.trim() || resetting} type="submit"
@@ -161,7 +177,7 @@ export function ConversationDialog({ onClose }: { onClose: () => void }) {
             <p>Fees {money(draft.fees ?? 0)} · Shipping {money(draft.shipping ?? 0)} · Other {money(draft.otherExpenses ?? 0)}</p>
             <SelectField label="Confirm inventory item" disabled={!!session.clarification} value={selected?.id ?? ''} onFocus={() => audio.pause()}
               onChange={id => { audio.pause(); if (id) record('Use ' + data.items.find(i => i.id === id)?.sku, chooseItem(session, id, ctx)); }}
-              error={selected && selected.quantity < draft.quantity ? 'Only ' + selected.quantity + ' available.' : undefined}>
+              error={selected && selected.quantity < draft.quantity ? 'Only ' + selected.quantity + ' available. How many did you sell?' : undefined}>
               <option value="" disabled>Choose an item…</option>
               {data.items.filter(i => i.quantity > 0).map(i => <option key={i.id} value={i.id}>{i.name} · {i.sku} · {i.quantity} left</option>)}
             </SelectField>
