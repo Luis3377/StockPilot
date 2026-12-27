@@ -14,12 +14,13 @@ export type Status = {
   contractVersion: number;
   enabled: boolean;
   reason: string | null;
-  features: { chat: boolean };
+  features: { chat: boolean; voice?: boolean };
+  voiceReason?: string | null;
   realRecords: boolean;
   user: { label: string };
   consent: { required: string; given: string | null };
   allowance: Allowance;
-  limits: { maxMessageChars: number; maxItems: number; maxRequestBytes: number; maxToolRounds: number };
+  limits: { maxMessageChars: number; maxItems: number; maxRequestBytes: number; maxToolRounds: number; voice?: { blockSeconds: number; maxCallSeconds: number } };
 };
 export type Turn = {
   ctx: CalcContext; dataset: DatasetId; status: Status; text: string; cards: Card[]; history: History;
@@ -50,10 +51,10 @@ function encode(history: History, latest: Item[], turnId: string, context: objec
 export class Gateway {
   constructor(private request: typeof fetch) {}
 
-  private async send(path: 'status' | 'consent' | 'chat', method: string, signal: AbortSignal, body?: string) {
+  private async send(path: 'status' | 'consent' | 'chat' | 'voice/session' | 'voice/renew' | 'voice/close', method: string, signal: AbortSignal, body?: string) {
     signal.throwIfAborted();
     const res = await this.request('/api/ai/' + path, {
-      method, signal, body, credentials: 'same-origin', redirect: 'error', cache: 'no-store',
+      method, signal, body, keepalive: path === 'voice/close', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', 'X-StockPilot-Build': BUILD_ID,
         'X-StockPilot-Consent': path === 'status' ? '' : CONSENT_VERSION },
     });
@@ -62,6 +63,11 @@ export class Gateway {
       throw new Error(error?.error?.code ?? 'unavailable');
     }
     return res;
+  }
+
+  async voice(action: 'session' | 'renew' | 'close', body: object, signal: AbortSignal) {
+    const res = await this.send(`voice/${action}`, 'POST', signal, JSON.stringify(body));
+    return res.json();
   }
 
   async status(signal: AbortSignal): Promise<Status> {
@@ -100,7 +106,7 @@ export class Gateway {
       if (!result.calls.length) {
         const { reply } = result;
         if (!reply.trim()) throw new Error('invalid_stream');
-        return { reply, history: [...previous, latest], cards: session.cards, allowance: result.allowance };
+        return { reply, history: [...previous, latest], cards: session.cards, allowance: { ...status.allowance, ...result.allowance } };
       }
       if (round >= limits.maxToolRounds) throw new Error('tool_rounds_exceeded');
       for (const call of result.calls) {

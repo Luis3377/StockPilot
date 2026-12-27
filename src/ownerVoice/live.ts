@@ -1,0 +1,227 @@
+// Ask transport adapted from the isolated owner trial (cca26b3). Session
+// creation, renewals and close now belong to the signed-in gateway (§9).
+import type { CalcContext } from '../insights/calculations';
+import { salesEnabled } from '../lib/modes';
+import { CONSENT_VERSION, type Gateway, type Status } from '../ai/assistant/gateway';
+import type { Card } from '../ai/assistant/drafts';
+import { ToolSession } from '../ai/assistant/session';
+import { toolEvents } from './events';
+
+export type Caption = { who: 'You' | 'StockPilot'; text: string };
+export type VoiceState = {
+  phase: 'Connecting' | 'Listening' | 'Thinking' | 'Speaking' | 'Reconnecting';
+  muted: boolean;
+  seconds: number;
+  finalBlock: boolean;
+  captions: Caption[];
+  cards: Card[];
+};
+type Options = {
+  gateway: Gateway; status: Status; ctx: CalcContext; dataset: string; audio: HTMLAudioElement;
+  cards: Card[]; update: (state: VoiceState) => void;
+  settled: (result: Promise<unknown>) => void;
+  ended: (state: VoiceState, message: string, busy: boolean) => void;
+};
+export function availableSeconds(s: Status) {
+  const v = s.allowance.voiceSeconds;
+  if (!v || !s.features.voice || !s.limits.voice || s.voiceReason) return 0;
+  const value = Math.min(v.day.limit - v.day.used, v.month.limit - v.month.used, s.limits.voice.maxCallSeconds);
+  return Number.isSafeInteger(value) && value >= s.limits.voice.blockSeconds ? value : 0;
+}
+export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update, ended, settled }: Options) {
+  if (dataset !== 'demo' || !status.enabled || !availableSeconds(status) || status.consent.given !== CONSENT_VERSION) {
+    throw Error('Voice unavailable');
+  }
+  const tools = new ToolSession(ctx, cards);
+  const controller = new AbortController();
+  const { signal } = controller;
+  const state: VoiceState = { phase: 'Connecting', muted: false, seconds: availableSeconds(status), finalBlock: false, captions: [], cards };
+  let peer: RTCPeerConnection | undefined, channel: RTCDataChannel | undefined, mic: MediaStream | undefined;
+  let callId = '', ready = false, renewing = false, interrupted = false, newInput = false;
+  let until = 0, reserved = 0, remaining = 0, max = status.limits.voice!.maxCallSeconds;
+  let reconnect: number | undefined, silence: number | undefined;
+  const bus = typeof BroadcastChannel === 'function' ? new BroadcastChannel('stockpilot.voice') : null;
+  const timeout = window.setTimeout(() => end('Voice connection timed out.'), 35000);
+  const ticker = window.setInterval(tick, 250);
+
+  function show(phase = state.phase) {
+    if (signal.aborted) return;
+    state.phase = reconnect ? 'Reconnecting' : phase;
+    state.cards = tools.cards;
+    update({ ...state });
+  }
+  function closeServer(id: string) {
+    return gateway.voice('close', { callId: id }, AbortSignal.timeout(12000));
+  }
+  function end(message = 'Call ended. Microphone off.', busy = false) {
+    if (signal.aborted) return;
+    controller.abort();
+    clearInterval(ticker);
+    [timeout, reconnect, silence].forEach(t => window.clearTimeout(t));
+    bus?.close();
+    mic?.getTracks().forEach(t => t.stop());
+    audio.pause();
+    audio.srcObject = null;
+    try { if (channel?.readyState === 'open') channel.send(JSON.stringify({ type: 'session.close' })); } catch { /* also close via gateway */ }
+    if (callId) settled(closeServer(callId)); // The server also enforces a hard cutoff.
+    channel?.close();
+    peer?.close();
+    ended({ ...state, cards: tools.cards }, message, busy);
+  }
+  function block(data: { block: { seconds: number; endsAt: string }; remaining: { daySeconds: number; monthSeconds: number } }) {
+    const next = Date.parse(data.block.endsAt);
+    const seconds = data.block.seconds;
+    const left = Math.min(data.remaining.daySeconds, data.remaining.monthSeconds);
+    if (!Number.isFinite(next) || next > Math.max(until, Date.now()) + seconds * 1000 + 5000 || next <= Date.now() || next <= until || seconds !== status.limits.voice!.blockSeconds ||
+        !Number.isSafeInteger(left) || left < 0 || !Number.isSafeInteger(max) || reserved + seconds > max) throw Error('Invalid voice block');
+    reserved += seconds;
+    remaining = Math.min(max - reserved, left);
+    state.finalBlock = remaining < seconds;
+    until = next;
+  }
+  function tick() {
+    if (!until || signal.aborted) return;
+    const left = Math.ceil((until - Date.now()) / 1000);
+    if (left <= 0) return end('Voice time ended. Microphone off.');
+    const seconds = left + (state.finalBlock ? 0 : Math.floor(remaining / 60) * 60);
+    if (seconds !== state.seconds) { state.seconds = seconds; show(); }
+    if (left > 20 || !ready || state.finalBlock || renewing || reconnect || document.hidden) return;
+    renewing = true;
+    gateway.voice('renew', { callId }, signal).then(data => {
+      if (!signal.aborted) {
+        if (Date.now() >= until) return end('Voice time ended. Microphone off.');
+        block(data);
+      }
+    }).catch(error => {
+      if (signal.aborted) return;
+      if (error.message === 'not_found') return end();
+      state.finalBlock = true;
+      state.seconds = left;
+      show();
+    }).finally(() => { renewing = false; });
+  }
+  const handle = toolEvents(tools, command => channel!.send(JSON.stringify(command)), () => show('Thinking'), end);
+  function caption(who: Caption['who'], delta: string) {
+    const last = state.captions.at(-1);
+    const append = last?.who === who;
+    state.captions = [...(append ? state.captions.slice(0, -1) : state.captions), { who, text: (append ? last.text : '') + delta }];
+  }
+  function receive({ data }: MessageEvent) {
+    if (signal.aborted) return;
+    try {
+      const msg = JSON.parse(data);
+      if (msg.type === 'session.closed') return end();
+      if (msg.type === 'error') return end('Voice interrupted. Microphone off.');
+      if (msg.type === 'session.started' && !ready) {
+        clearTimeout(timeout);
+        ready = true;
+        show('Listening');
+        tick();
+      }
+      if (!ready) return;
+      if (msg.type === 'response.event') {
+        handle(msg);
+        if (msg.event?.type === 'response.created') { clearTimeout(silence); show('Thinking'); }
+        if (msg.event?.type === 'response.failed') end('Voice reply failed. Microphone off.');
+        if (['response.cancelled', 'response.incomplete'].includes(msg.event?.type)) show('Listening');
+      }
+      if (typeof msg.delta !== 'string') return;
+      if (msg.type === 'session.input_transcript.delta') {
+        if (state.phase === 'Speaking') audio.muted = true;
+        newInput = true;
+        clearTimeout(silence);
+        caption('You', msg.delta);
+        show('Listening');
+        silence = window.setTimeout(() => show('Thinking'), 700);
+      } else if (msg.type === 'session.output_transcript.delta') {
+        if (interrupted && !newInput) return;
+        newInput = interrupted = false;
+        audio.muted = false;
+        clearTimeout(silence);
+        caption('StockPilot', msg.delta);
+        show('Speaking');
+        silence = window.setTimeout(() => show('Listening'), 1500);
+      }
+    } catch { end('Voice connection interrupted.'); }
+  }
+  async function start() {
+    const pc = peer = new RTCPeerConnection();
+    pc.onconnectionstatechange = () => {
+      if (signal.aborted) return;
+      if (['failed', 'closed'].includes(pc.connectionState)) return end('Connection lost. Microphone off.');
+      if (pc.connectionState === 'disconnected' && !reconnect) {
+        reconnect = window.setTimeout(() => end('Connection lost. Microphone off.'), 5000);
+        show('Reconnecting');
+      } else if (pc.connectionState === 'connected' && reconnect) {
+        clearTimeout(reconnect);
+        reconnect = undefined;
+        show(ready ? 'Listening' : 'Connecting');
+      }
+    };
+    pc.ontrack = e => {
+      if (signal.aborted) return;
+      audio.srcObject = new MediaStream([e.track]);
+      audio.play().catch(() => end('Audio playback blocked. Check browser permissions.'));
+    };
+    mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true }, video: false });
+    if (signal.aborted) { mic.getTracks().forEach(t => t.stop()); return; }
+    const track = mic.getAudioTracks()[0];
+    track.onended = () => end('Microphone disconnected.');
+    pc.addTrack(track, mic);
+    channel = pc.createDataChannel('oai-events');
+    channel.onmessage = receive;
+    channel.onclose = channel.onerror = () => end('Connection lost. Microphone off.');
+    await pc.setLocalDescription(await pc.createOffer());
+    if (pc.iceGatheringState !== 'complete') {
+      await new Promise<void>((resolve, reject) => {
+        signal.throwIfAborted();
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') resolve(); };
+      });
+    }
+    signal.throwIfAborted();
+    const offer = pc.localDescription?.sdp;
+    if (!offer) return end('Could not create a voice connection.');
+    const context = { mode: ctx.settings.mode, currency: ctx.settings.currency, salesEnabled: salesEnabled(ctx.settings), today: ctx.today, dataset };
+    // If the user leaves while the server creates a session, close its exact ID on arrival.
+    const data = await gateway.voice('session', { offer, context }, AbortSignal.timeout(22000));
+    if (!data.callId || typeof data.callId !== 'string') throw Error('Missing call');
+    callId = data.callId;
+    if (signal.aborted) return settled(closeServer(callId));
+    max = Math.min(max, data.maxCallSeconds);
+    block(data);
+    await pc.setRemoteDescription({ type: 'answer', sdp: data.answer });
+  }
+  window.addEventListener('pagehide', () => end(), { signal });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) end(); }, { signal });
+  if (bus) {
+    bus.onmessage = e => {
+      if (e.data === 'probe') bus.postMessage('busy');
+      if (e.data === 'busy' && !callId) end('Voice is already open in another tab.', true);
+      if (e.data === 'closed' && ready) end();
+    };
+    bus.postMessage('probe');
+  }
+  show();
+  start().catch(error => {
+    if (error.message === 'voice_busy') return end('A call is already running.', true);
+    end(error.name === 'NotAllowedError' ? 'Microphone permission denied.' : 'Could not connect. Microphone off.');
+  });
+  return {
+    end: () => end(),
+    mute() {
+      state.muted = !state.muted;
+      mic?.getAudioTracks().forEach(t => { t.enabled = !state.muted; });
+      show();
+    },
+    interrupt() {
+      // The delegated channel does not permit response.cancel. Silence
+      // playback immediately and let the service detect the next utterance.
+      clearTimeout(silence);
+      interrupted = true;
+      newInput = false;
+      audio.muted = true;
+      show('Listening');
+    },
+  };
+}

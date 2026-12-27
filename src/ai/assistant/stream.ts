@@ -4,7 +4,8 @@ import { parseArguments } from './tools';
 // in protocol history only. Never render, parse or persist encrypted content.
 type Call = { type: 'function_call'; call_id: string; name: string; arguments: string };
 export type StateItem = { type: 'server_item'; sig: string; item: { type: string; [field: string]: unknown } };
-export type Allowance = { day: Budget; month: Budget };
+type Seconds = { used: number; limit: number };
+export type Allowance = { day: Budget; month: Budget; voiceSeconds?: { day: Seconds; month: Seconds } };
 type Budget = { usedMicros: number; limitMicros: number; resetsAt: string };
 export function validAllowance(a: Allowance): boolean {
   return [a?.day, a?.month].every(b => Number.isSafeInteger(b?.usedMicros) && b.usedMicros >= 0 &&

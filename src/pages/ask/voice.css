@@ -1,0 +1,47 @@
+.voice-screen {
+  width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0;
+  color: #f7faff; background: radial-gradient(ellipse at 50% 33%, #122340, #0d1016 56%, #090b0f);
+}
+.voice-screen::backdrop { background: #090b0f; }
+body:has(.voice-screen[open]) { overflow: hidden; }
+.voice-shell {
+  max-width: 36rem; margin: auto; height: 100%; display: flex; flex-direction: column; text-align: center;
+  padding: max(.8rem, env(safe-area-inset-top)) 1.15rem max(.8rem, env(safe-area-inset-bottom));
+  gap: clamp(.4rem, 1.6dvh, 1rem); font-size: .92rem;
+}
+.voice-shell :is(header, footer) { display: flex; align-items: center; justify-content: space-between; }
+.voice-shell header strong::before { content: ''; display: inline-block; background: #63e1cc; width: .5rem; height: .5rem; border-radius: 50%; margin-right: .5rem; }
+.voice-shell header button { display: grid; place-items: center; border-radius: 50%; background: #ffffff10; width: 44px; height: 44px; }
+.voice-shell button[aria-pressed=true] { color: #96d1ff; }
+.voice-shell button:focus-visible { outline: 2px solid #97ceff; outline-offset: 3px; }
+.voice-time, .voice-interrupt { align-self: center; border: 1px solid #ffffff20; border-radius: 2rem; padding: .4rem 1rem; background: #ffffff09; font-variant-numeric: tabular-nums; }
+.voice-time { color: #c2d4ed; font-size: .8rem; }
+.voice-interrupt { min-height: 44px; }
+.voice-body { min-height: 0; flex: 1; display: flex; flex-direction: column; gap: .65rem; justify-content: center; overflow: auto; }
+.voice-wave { flex-shrink: 1; min-height: 6rem; width: 100%; height: 45%; max-height: 20rem; margin: 0 auto; filter: drop-shadow(0 0 20px #3676ff52); }
+.voice-cards { flex: 0 1 auto; max-height: 35%; min-height: 4rem; overflow: auto; overscroll-behavior: contain; }
+.voice-cards article { margin-top: .15rem; }
+.voice-body[data-drafts=true] .voice-wave { height: 28%; }
+.voice-wave g { transform-origin: center; animation: ask-pulse 3.4s ease-in-out infinite alternate; }
+[data-phase=Speaking] .voice-wave g { animation-duration: .65s; }
+[data-phase=Thinking] .voice-wave g { animation-duration: 1.4s; }
+@keyframes ask-pulse { from { transform: scaleY(.36); } to { transform: scaleY(1.06); } }
+@media (prefers-reduced-motion: reduce) { .voice-wave g { animation: none; } }
+.voice-intro { display: grid; gap: .8rem; line-height: 1.5; color: #c2cde1; max-width: 25rem; margin-inline: auto; }
+.voice-intro h2 { font-size: 1.45rem; font-weight: 600; color: white; }
+.voice-intro button { justify-self: center; padding: .9rem 1.7rem; border-radius: 2rem; color: white; background: #2362cb; font-weight: 600; }
+.voice-phase { color: #94cfff; display: flex; gap: .4rem; align-items: center; justify-content: center; }
+.voice-log { overflow: auto; overscroll-behavior: contain; min-height: 5rem; flex: 1; padding: .5rem; overflow-wrap: anywhere; }
+.voice-log [data-speaker] { margin-bottom: .75rem; font-size: 1.13rem; color: #bdc9dc; }
+.voice-log [data-speaker=StockPilot] { font-size: 1.45rem; line-height: 1.32; color: white; }
+.voice-shell footer { width: min(100%, 22rem); margin-inline: auto; }
+.voice-shell footer button { display: grid; gap: .5rem; justify-items: center; width: 5rem; font-size: .82rem; }
+.voice-shell footer svg { padding: 1rem; width: 3.5rem; height: 3.5rem; border-radius: 50%; background: #292d35; }
+.voice-shell footer button:nth-child(2) svg { background: #cf363f; padding: 1.15rem; width: 4rem; height: 4rem; }
+.voice-footnote { color: #abbbd0; font-size: .75rem; }
+@media (max-height: 560px) {
+  .voice-shell { gap: .35rem; padding-block: .3rem; }
+  .voice-wave { display: none; }
+  .voice-body { justify-content: flex-start; }
+  .voice-shell footer svg, .voice-shell footer button:nth-child(2) svg { padding: .65rem; width: 44px; height: 44px; }
+}

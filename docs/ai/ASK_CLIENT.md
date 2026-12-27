@@ -114,3 +114,21 @@ Two additional in-memory SQLite cases for Claude Code before phase C:
 No live AI or physical iPhone result is implied by mock tests. Luis’s separate
 approval is still required for each paid call, spend, deployment, tester
 access and sending real inventory to OpenAI.
+
+## Voice inside Ask
+
+The [section 9 contract](https://github.com/Luis3377/StockPilot/blob/ba77c5d/docs/ai/CONTRACT.md)
+is newer than the pinned server. The voice button requires the isolated build,
+demo mode, AI consent, a positive voice allowance and an explicit server enable.
+The pinned gateway leaves it hidden. The separate call screen requires another
+tap to start. Run `npx playwright test e2e/ask-voice.spec.ts` with fake media,
+a simulated data channel and intercepted session, renewal and close responses.
+No voice endpoint, real microphone or trial pass is used in the tests.
+
+The owner trial's transport and completed batch loop now use the shared ToolSession.
+During calls drafts are read-only. After hangup, only normal review forms save.
+Captions are display-only in the active conversation and never enter text requests.
+Interrupt silences playback and waits for new speech. Section 9 allows no
+response.cancel command. Confirm actual barge-in, echo and iOS audio routing in
+a separately authorized live test. Listening and speaking indicators follow
+transcript activity. They are approximate during pauses between spoken phrases.

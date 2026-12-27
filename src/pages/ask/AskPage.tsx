@@ -256,6 +256,9 @@ function Chat({ demo, ai }: { demo: boolean; ai?: AssistantControls }) {
             {pending ? <button key="stop" type="button" className="ask-icon bg-accent text-accent-ink" aria-label="Stop response"
               onClick={e => { e.preventDefault(); ai?.stop(); }}>
               <Square aria-hidden className="size-4 fill-current" />
+            </button> : ai?.voice && !busy ? <button key="voice" type="button" className="ask-icon bg-accent text-accent-ink"
+              aria-label="Talk to StockPilot" onClick={() => { mic.stop(); ai.voice?.(); }}>
+              <AudioLines className="size-6" aria-hidden />
             </button> : <button key="send" type="submit" className="ask-icon bg-accent text-accent-ink" aria-label="Send message" disabled={!words.trim() || mic.listening || tooLong}>
               <ArrowUp className="size-6" aria-hidden />
             </button>}
