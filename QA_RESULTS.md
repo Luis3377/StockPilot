@@ -5,6 +5,22 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Ask StockPilot (`e1e3dba`) deployed to the private beta (run 7)
+
+| Check | Result |
+| --- | --- |
+| Owner's go | "yes" to "Do you approve putting the Ask StockPilot tab (version e1e3dba) on your private beta?", 11:41 PM Central, Dec 26, relayed by Cowork after both reviewers passed `e1e3dba` (Cowork: 841 unit tests; full suite 561 passed, 0 failed, 21 skipped). Covers that commit and the private beta only: not paid AI, production, the owner-voice Worker, tester access or spending |
+| Push | `beta` fast-forwarded `f2c84b9..e1e3dba` (no force); the three commits are `5aa2428`, `c546889`, `e1e3dba`, as reviewed |
+| Run 52064283039 (run 7) | Build: 841 unit tests, beta build `e1e3dba-my5fa7h0` with the stand-in address. Deploy waited in the `beta` environment until **Luis3377 approved it** (Claude did not approve); finished 05:44:46 UTC; deployment `26050bd3.stockpilot-beta.pages.dev` |
+| Feedback link | "Feedback link inserted (1 place(s) in 1 file(s))"; no form address in the build or deploy log |
+| Signed out | `302` to Cloudflare Access on the root, `/version.json`, `/manifest.webmanifest`, `/assets/`, `/index.html`, `26050bd3` (root and `/version.json`), and the older `65f1cef3`, `a7350b1f`, `a5f8bec8`, `d0efa57c` |
+| Records | GitHub deployment for `e1e3dba`: success (`f2c84b9` now inactive). Production still `281d57b`; last Pages run Oct 28 |
+| Workers (read-only API) | Unchanged since the voice-off upload: scanner deployment `75122ae5…` (Nov 11), owner voice last changed 03:38 UTC with `VOICE_ENABLED` false |
+
+Next: Cowork's signed-in retest on Luis's desktop (`docs/beta/ASK_RETEST.md`). On a real iPhone: the
+first microphone tap with the permission prompt, VoiceOver reading each reply once, the keyboard
+keeping the newest answer in view (SP-055).
+
 ## 2026-12-27 — Ask StockPilot Phase A at `e1e3dba` (Claude's independent review)
 
 `codex/ask-stockpilot` @ `e1e3dba625c12b5d90f8a6a84f7b34d18aac6005` = `5aa2428` + `c546889` (SP-055 to
