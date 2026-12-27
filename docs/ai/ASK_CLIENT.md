@@ -1,7 +1,7 @@
 # Ask AI client review
 
 Phase B starts from `12e628e`. The protocol reference is
-[Claude Code’s draft v1](https://github.com/Luis3377/StockPilot/blob/5e7ad05/docs/ai/CONTRACT.md).
+[Claude Code’s draft v1, revision 3](https://github.com/Luis3377/StockPilot/blob/46d7f23/docs/ai/CONTRACT.md).
 No production or private beta build enables the client. Vite mode `askai` with
 the beta navigation channel is the isolated test build. Its client uses the same-origin
 gateway and has no key or model configuration. Keep this build off the deployed sites.
@@ -72,10 +72,11 @@ the selected record, date, available stock or price basis run in the browser.
   checks from the voice event flow. Voice can supply the same runner with
   its own transport. The separate owner demo ledger, confirmation method,
   live connection and trial credentials are excluded.
-- Keep the gateway's `state` snapshot authoritative. Emit each complete
-  `tool_call` with parsed arguments and matching serialized state, then
-  `usage` and `done`. The next request reuses the turn ID and answers the
-  entire batch. Only complete older exchanges are trimmed.
+- The client displays only `text.delta` and echoes signed `state.items` in
+  order, unchanged. It matches every `tool_call` against the wrapped call
+  before dispatching any. Invalid arguments receive an error output.
+  The server verifies signatures. The next request reuses the turn ID and
+  answers the entire batch. Only complete older exchanges are trimmed.
 
 ## Server review at ca24fa0
 

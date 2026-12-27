@@ -1,10 +1,7 @@
 // The gateway sends SSE, not the provider's raw stream. Keep opaque reasoning
 // in protocol history only. Never render, parse or persist encrypted content.
-import { parseArguments } from './tools';
-
-export type Call = { type: 'function_call'; call_id: string; name: string; arguments: string };
-export type StateItem = Call | { type: 'message'; role: 'assistant'; content: string }
-  | { type: 'reasoning'; id: string; encrypted_content: string };
+type Call = { type: 'function_call'; call_id: string; name: string; arguments: string };
+export type StateItem = { type: 'server_item'; sig: string; item: { type: string; [field: string]: unknown } };
 export type Allowance = { day: Budget; month: Budget };
 type Budget = { usedMicros: number; limitMicros: number; resetsAt: string };
 export function validAllowance(a: Allowance): boolean {
@@ -43,14 +40,20 @@ async function* events(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
   }
 }
 
+// Only the server can verify signatures. Validate the envelope and inspect
+// call metadata, but never project or rewrite provider items for replay.
 function stateItem(i: StateItem): StateItem {
-  if (i.type === 'message' && i.role === 'assistant' && typeof i.content === 'string')
-    return { type: i.type, role: i.role, content: i.content };
-  if (i.type === 'reasoning' && typeof i.id === 'string' && typeof i.encrypted_content === 'string')
-    return { type: i.type, id: i.id, encrypted_content: i.encrypted_content };
-  if (i.type === 'function_call' && typeof i.call_id === 'string' && typeof i.name === 'string' && typeof i.arguments === 'string')
-    return { type: i.type, call_id: i.call_id, name: i.name, arguments: i.arguments };
-  throw invalid();
+  if (i?.type !== 'server_item' || Object.keys(i).length !== 3 || typeof i.sig !== 'string' || !i.sig.trim() ||
+      typeof i.item?.type !== 'string' || !i.item.type) throw invalid();
+  if (i.item.type === 'function_call' && (typeof i.item.call_id !== 'string' || typeof i.item.name !== 'string' ||
+      !i.item.name || typeof i.item.arguments !== 'string')) throw invalid();
+  return i;
+}
+
+// Revision 3 represents invalid JSON as null on the event. ToolSession
+// independently checks the original argument text before dispatch.
+function eventArguments(raw: string): unknown {
+  try { return JSON.parse(raw); } catch { return null; }
 }
 
 // JSON object member order is immaterial, including inside purchase lines.
@@ -66,7 +69,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 export async function readRound(res: Response, signal: AbortSignal, seen: Set<string>, delta: (text: string) => void) {
   if (!res.body || !res.headers.get('content-type')?.startsWith('text/event-stream')) throw invalid();
   const pending: { id: string; name: string; args: unknown }[] = [];
-  let meta = false, items: StateItem[] | undefined, allowance: Allowance | undefined;
+  let reply = '', meta = false, items: StateItem[] | undefined, allowance: Allowance | undefined;
   for await (const { event, data } of events(res.body, signal)) {
     if (event === 'error') throw new Error(data.code);
     if (!meta && event !== 'meta') throw invalid();
@@ -77,6 +80,7 @@ export async function readRound(res: Response, signal: AbortSignal, seen: Set<st
         break;
       case 'text.delta':
         if (items || typeof data.text !== 'string') throw invalid();
+        reply += data.text;
         delta(data.text);
         break;
       case 'tool_call':
@@ -85,7 +89,7 @@ export async function readRound(res: Response, signal: AbortSignal, seen: Set<st
         pending.push({ id: data.call_id, name: data.name, args: data.arguments });
         break;
       case 'state':
-        if (items || !Array.isArray(data.items)) throw invalid();
+        if (items || !Array.isArray(data.items) || !data.items.length) throw invalid();
         items = data.items.map(stateItem);
         break;
       case 'usage':
@@ -95,13 +99,13 @@ export async function readRound(res: Response, signal: AbortSignal, seen: Set<st
       case 'done': {
         if (data.status === 'incomplete') throw new Error('incomplete');
         if (!items || !allowance) throw invalid();
-        const calls = items.filter(i => i.type === 'function_call');
+        const calls = items.map(i => i.item).filter((i): i is Call => i.type === 'function_call');
         if (calls.length !== pending.length || data.status !== (calls.length ? 'requires_tool_results' : 'completed')) throw invalid();
         for (const [index, call] of calls.entries()) {
-          const p = pending[index], args = parseArguments(call.arguments);
-          if (p.id !== call.call_id || p.name !== call.name || !args || !sameValue(args, p.args)) throw invalid();
+          const p = pending[index], args = eventArguments(call.arguments);
+          if (p.id !== call.call_id || p.name !== call.name || !sameValue(args, p.args)) throw invalid();
         }
-        return { items, calls, allowance };
+        return { items, calls, allowance, reply };
       }
     }
   }

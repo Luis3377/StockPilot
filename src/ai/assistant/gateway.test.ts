@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { calcContext } from '../../insights/calculations';
 import { defaultSettings, emptyData } from '../../domain/types';
 import { Gateway, type Turn } from './gateway';
-import { answer, event, meta, mockStatus, requestTools, usage } from './mock';
+import { answer, event, meta, mockStatus, requestTools, signed, usage } from './mock';
 
 const ctx = calcContext(emptyData(), defaultSettings(), '2026-12-27');
 function input(): Turn {
@@ -41,7 +41,7 @@ it('replays complete tool batches and encrypted history with a fresh UUID only f
   expect(a.context).toEqual({ today: ctx.today, mode: 'reseller', salesEnabled: true, dataset: 'demo', currency: 'USD' });
   expect(a.turnId).toBe(b.turnId);
   expect(a.turnId).not.toBe(c.turnId);
-  expect(b.items[1].encrypted_content).toBe('opaque');
+  expect(b.items[1]).toEqual(signed({ type: 'reasoning', id: 'rs', encrypted_content: 'opaque' }));
   expect(b.items.slice(-2).map((i: { output: string }) => JSON.parse(i.output))).toMatchObject([{ count: 0 }, { error: 'invalid' }]);
   expect(c.items.slice(0, -1)).toEqual(done.history.flat());
   expect(c.items.at(-1).role).toBe('user');
@@ -83,7 +83,7 @@ it('trims entire exchanges for item or byte limits and never splits the current 
   for (const limit of [{ maxItems: 2 }, { maxRequestBytes: 400 }]) {
     const turn = input();
     Object.assign(turn.status.limits, limit);
-    turn.history = [[{ type: 'message', role: 'user', content: '📦'.repeat(200) }, { type: 'message', role: 'assistant', content: 'ok' }]];
+    turn.history = [[{ type: 'message', role: 'user', content: '📦'.repeat(200) }, signed({ type: 'message', content: 'ok' })]];
     const result = await new Gateway(async () => response(answer('Yes'))).chat(turn);
     expect(result.history).toHaveLength(1);
     expect(result.history[0][0]).toMatchObject({ content: turn.text });
@@ -104,4 +104,52 @@ it('discards failed, mismatched, duplicated, incomplete or excessive rounds with
     .mockResolvedValueOnce(response(requestTools({ ...call, call_id: 'again' })));
   await expect(new Gateway(request).chat(turn)).rejects.toThrow('tool_rounds_exceeded');
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('echoes every signed item in order, preserving opaque fields and displaying only deltas', async () => {
+  const items = [
+    signed({ type: 'reasoning', encrypted_content: 'opaque', summary: [{ text: 'private' }] }, 'sig-a'),
+    signed({ type: 'function_call', name: call.name, call_id: call.call_id, status: 'completed',
+      arguments: '{  "limit":1, "query":"Lamp" }' }, 'sig-b'),
+  ];
+  const tail = [signed({ type: 'message', content: [{ text: 'never display this' }], extra: { a: [1, null] } }, 'sig-c')];
+  const start = meta + event('tool_call', call) + event('state', { items }) + usage + event('done', { status: 'requires_tool_results' });
+  const end = meta + event('text.delta', { text: 'My ' }) + event('text.delta', { text: 'reply' }) +
+    event('state', { items: tail }) + usage + event('done', { status: 'completed' });
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response(start)).mockResolvedValueOnce(response(end))
+    .mockResolvedValueOnce(response(answer('Done')));
+  const g = new Gateway(request);
+  const result = await g.chat(input());
+  expect(result.reply).toBe('My reply');
+  await g.chat({ ...input(), history: result.history });
+  const [, b, c] = request.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).items);
+  expect(b.slice(1, 3)).toEqual(items);
+  expect(b[3]).toMatchObject({ type: 'function_call_output', call_id: call.call_id });
+  expect(c.slice(0, -1)).toEqual([...b, ...tail]);
+});
+
+it('returns invalid for malformed tool JSON without losing the original signed call', async () => {
+  const item = signed({ ...call, type: 'function_call', arguments: '{bad' });
+  const start = meta + event('tool_call', { ...call, arguments: null }) + event('state', { items: [item] }) +
+    usage + event('done', { status: 'requires_tool_results' });
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response(start)).mockResolvedValueOnce(response(answer('Clarify')));
+  await new Gateway(request).chat(input());
+  const { items } = JSON.parse(String(request.mock.calls[1][1]?.body));
+  expect(items[1]).toEqual(item);
+  expect(JSON.parse(items[2].output)).toMatchObject({ ok: false, error: 'invalid' });
+});
+
+it('rejects unsigned or malformed wrappers, mismatched calls and replays from earlier turns', async () => {
+  const wrap = signed({ type: 'message' });
+  for (const item of [wrap.item, { ...wrap, sig: '' }, { ...wrap, extra: true }, { ...wrap, item: null },
+    signed({ type: 'function_call', call_id: 'unannounced', name: 'get_item', arguments: '{}' })]) {
+    const body = meta + event('text.delta', { text: 'Hello' }) + event('state', { items: [item] }) + usage +
+      event('done', { status: 'completed' });
+    await expect(new Gateway(async () => response(body)).chat(input())).rejects.toThrow('invalid_stream');
+  }
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response(requestTools(call)))
+    .mockResolvedValueOnce(response(answer('Done'))).mockResolvedValueOnce(response(requestTools(call)));
+  const g = new Gateway(request), { history } = await g.chat(input());
+  await expect(g.chat({ ...input(), history })).rejects.toThrow('invalid_stream');
+  expect(request).toHaveBeenCalledTimes(3);
 });

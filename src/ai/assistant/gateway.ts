@@ -89,7 +89,7 @@ export class Gateway {
     const turnId = crypto.randomUUID();
     const previous = [...history];
     const latest: Item[] = [{ type: 'message', role: 'user', content: text }];
-    const seen = new Set(previous.flat().filter(i => i.type === 'function_call').map(c => c.call_id));
+    const seen = new Set(previous.flat().filter(i => i.type === 'function_call_output').map(c => c.call_id));
     const session = new ToolSession(ctx, cards);
     for (let round = 0; ; round++) {
       const body = encode(previous, latest, turnId, context, limits);
@@ -98,7 +98,7 @@ export class Gateway {
       signal.throwIfAborted();
       latest.push(...result.items);
       if (!result.calls.length) {
-        const reply = result.items.filter(i => i.type === 'message').map(m => m.content).join('\n');
+        const { reply } = result;
         if (!reply.trim()) throw new Error('invalid_stream');
         return { reply, history: [...previous, latest], cards: session.cards, allowance: result.allowance };
       }
