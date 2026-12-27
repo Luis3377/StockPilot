@@ -5,6 +5,60 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Owner-only AI test candidate `80cd568` (`claude/ask-owner`): Claude's verdict
+
+`80cd5688ef7f7f7b1b04681f85e271eecdae16ff` = `72a2691` (Claude: one Worker for the app and the
+gateway, the staged upload workflow, the fake-OpenAI rehearsal, the Access key fix `56cd36e`) +
+ChatGPT's `codex/ai-polish` @ `ee61dda`. `72a2691` itself sits on ChatGPT's `3d45795` and `claude/ai-core`
+@ `b139293`. `codex/ai-attachments` is left out, and so is the attachments route (`claude/ai-core` @ `b2d04e4`).
+**Verdict: approve for the owner-only test on demo records.** Not for the beta. Nothing was
+uploaded, and no environment, key or paid call was created. The branch stays frozen at `80cd568`.
+
+| Check | Result |
+| --- | --- |
+| Review of `ee61dda` (all 8 files) | The consent dialog now says OpenAI may keep what is shared for up to 30 days (longer if the law requires). In the AI build only, **Erase all data** lists "all saved AI chats (excluded from backups)" and clears them with `clearThreads()`. It is enabled when only chats exist, and says so if clearing fails. Interrupt follows WebRTC audio levels from `getStats()`, sampled every 100 ms and stopped when the call ends. Without levels, Interrupt stays available until the person speaks. The phone layout gives captions more room next to drafts. New e2e tests: CO-01/CH-02, VX-01, VX-03 |
+| `npm run check` | Pass: 890 tests in 60 files, typecheck, build |
+| Worker typecheck and tests | Clean; 249 passed in 19 files |
+| Real builds, 10 AI markers (`/api/ai/`, `voice/session`, `stockpilot.ask.demo`, `oai-events`, `X-StockPilot-Consent`, "Chat history", "Use AI for this demo", "up to 30 days", "saved AI chats", `audioLevel`) | Production: none. Beta: none, apart from "Chat history" in 1 file (the leftover string found in the `3d45795` review). Owner AI build: all present |
+| Rehearsal (`scripts/ask-owner-rehearsal/run.sh`: the real Worker in Miniflare, fake OpenAI, iPhone 13 Chromium) | **Passed (2.0 min).** Closed stage: 503, AI `not_configured`. Off stage: signed-out, another person and another app refused; the owner gets pages, AI is off. Chat stage: voice is refused without reaching OpenAI; 2 questions in 2 tool rounds, 116 units from the app's own figures, 1 unsaved draft. The owner script reports $0.0006 for 4 requests; pausing refuses chat with nothing sent; resume works. Voice call 1: renewed once, hung up, microphone off, both drafts back in chat. Two tabs: no second session; "End the other call" works. Locking the phone ends the call at once. The server cuts off a frozen page's call 65 s after the start. Totals: $0.1126 spent, nothing held, 1 overrun of $0.0060 (the designed 5 s cutoff grace), 1 min 52 s of voice, 8 requests |
+| Not run by Claude | The full browser suite: Cowork is running it |
+
+**My review of `3d45795` (the base): approve.** I checked: a call ends when the phone locks or the page closes; renewals; two tabs; drafts shared between voice and chat; safe rendering of model text; deleting chat history; history kept apart for demo and real data and out of backups; and that the beta and production builds hold none of it. `npm run check` passed (877 tests), the Worker passed 240 tests, and the beta AI guard check passed. The browser suite ran 158 passed, 3 skipped and 1 flaky. Notes:
+1. Fixed by `ee61dda`: "Erase all data" left the AI chat history.
+2. Still open (test only): `e2e/ask-ai.spec.ts:286` reads `bodies[1]` before the second request arrives (1 in 30 failed on desktop). Wait for the reply text, or `expect.poll(() => bodies.length)`.
+3. Still open (nit): after "End the other call", the first tab's own close gets 404, so voice stays off there until a reload. Treat `not_found` as already ended.
+4. Suggestion: show the host of clickable https links in model text.
+
+The rehearsal found one real defect, fixed in `56cd36e` with a regression test. Calling the global `fetch` as a method (`this.fetcher(...)`) throws "Illegal invocation" in workerd, so every signed-in request got 503.
+
+## 2026-12-27 — Split by price paid (`claude/price-paid` @ `afebf60`), owner-approved method
+
+On the live beta `12e628e`; not deployed. Engine in `src/domain/lots.ts`, names in `docs/BULK_LOTS.md`.
+
+| Check | Result |
+| --- | --- |
+| `npm run check`, `npm run test:tz` | Pass: 866 tests, × 3 time zones |
+| New tests | 18 domain tests, including $10 + $30 with $4 tax → $11 and $33, and 300 seeded receipts that always add up to the cent. 6 backup tests: exact round trip, version 2 only with price paid, a damaged price refused |
+| Tests that catch a regression | Making the loader coerce the method again fails 1 test; writing every backup as version 1 fails 3; weighting by estimates fails 12 |
+| Browser, desktop + iPhone 13 | `e2e/lots.spec.ts` + `e2e/restore-drill.spec.ts`: 22 passed. That includes the new test: restore a price-paid lot, the lot page with axe, correct a price, the history, and a version-2 download |
+| `scripts/upgrade-check/run.sh` | Passed: no differences |
+| Older builds | Production `281d57b` and the beta `12e628e` refuse `version > 1`, so they refuse a price-paid backup instead of misreading it |
+
+## 2026-12-27 — Attachments extract route (`claude/ai-core` @ `b2d04e4`), off by default
+
+`POST /api/ai/attachments/extract` behind `AI_ATTACHMENTS_ENABLED` (shipped `"false"`). Tested
+against a fake OpenAI only. Worker typecheck clean; **267 tests pass** (26 new). They cover:
+- off until switched on;
+- every refusal before reserving: shape, page count, type from the image's own bytes, size, and real records;
+- the upstream body: strict schema, `input_image` parts, no tools, `store: false`;
+- the schema's strict-mode rules;
+- the reservation, set by image size and not by bytes;
+- field-by-field checks, with unreadable fields kept as printed when safe;
+- the 100-line cap;
+- every failure path and what it is charged;
+- documents a day, including ones still in flight;
+- logs and ledger holding counts only.
+
 ## 2026-12-27 — iPhone keyboard fix (`12e628e`) deployed to the private beta (run 8)
 
 | Check | Result |
