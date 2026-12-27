@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildDemoData } from '../../data/demo';
 import { recordSale } from '../../domain/actions';
 import { clock, withItem } from '../../domain/testUtils';
 import { defaultSettings } from '../../domain/types';
@@ -178,5 +179,30 @@ describe('sale draft warnings', () => {
     expect(run('propose_change', { target, changes: { ...changes, fees: 0 } })).not.toHaveProperty('stock_warnings');
     expect(run('propose_change', { target, changes: { ...changes, quantity: 2 } }))
       .toMatchObject({ stock_warnings: [{ item_id, requested: 5, over_by: 1 }] });
+  });
+});
+
+describe('AI-05 and AI-06 · precise counts and separate suggestions', () => {
+  const today = '2026-12-27';
+  const session = new ToolSession(calcContext(buildDemoData(today), defaultSettings(), today));
+  const find = (query: string) => session.run('find_items', JSON.stringify({ query, limit: 20 }));
+  it('joins split names and handles number plurals without including larger sizes', () => {
+    for (const [q, pattern] of [['gameboy', /Game Boy/], ['air pods', /AirPods/], ['candle giftbox', /Gift Box/],
+      ['jordan 1s', /Jordan 1/], ['size 10.5', /Size 10\.5/]] as const) {
+      expect(find(q), q).toMatchObject({ items: expect.arrayContaining([expect.objectContaining({ name: expect.stringMatching(pattern) })]) });
+    }
+    expect(find('size 10')).toMatchObject({ count: 1, items: [{ name: expect.stringContaining('Panda') }] });
+    expect(find('candles')).toMatchObject({ count: 5, units_in_stock: 66 });
+  });
+  it('keeps partial and cross-field matches out of stock totals and suggests available categories', () => {
+    for (const [q, pattern] of [['pokemon cards', /Pokémon/], ['n64 games', /N64/], ['grateful dead shirt', /Grateful Dead/]] as const) {
+      const result = find(q);
+      expect(result, q).toMatchObject({ count: 0, units_in_stock: 0, items: [],
+        suggestions: expect.arrayContaining([expect.objectContaining({ name: expect.stringMatching(pattern), counted: false })]) });
+      expect(JSON.parse(JSON.stringify(result)).suggestions.length).toBeLessThanOrEqual(5);
+    }
+    for (const query of ['shoes', 'vintage clothes', 'ps5']) {
+      expect(find(query)).toMatchObject({ count: 0, categories: expect.arrayContaining(['Sneakers', 'Vintage Apparel']) });
+    }
   });
 });

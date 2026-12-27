@@ -39,7 +39,8 @@ function figure(ctx: CalcContext, c: Calculation, period: string | DateRange) {
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/['‘’ʼ]/g, '');
 function words(s: string) {
-  return (s.match(/[\p{L}\p{N}]+/gu) ?? []).map(word => {
+  return (s.match(/[\p{L}\p{N}]+(?:\.\d+)?/gu) ?? []).map(word => {
+    if (/\ds$/.test(word)) return word.slice(0, -1);
     if (!/^[a-z]{3,}s$/.test(word) || /(ss|us|is)$/.test(word)) return word;
     if (/[^aeiou]ies$/.test(word)) return word.slice(0, -3) + 'y';
     if (/(sh|ch|ss|x|z)es$/.test(word)) return word.slice(0, -2);
@@ -53,16 +54,40 @@ function findItems(items: Item[], query: string) {
   const term = fold(raw).replace(/^how many\s+/, '').replace(/\s+do (i|we) have\??$/, '').trim();
   const tokens = words(term);
   if (!tokens.length) return [];
-  // Match the whole query within a single field. A lone shared word can skew counts.
+  // Compare whole words (including decimals) before trying to join spaces.
+  // A partial word hit or overlap between fields is never counted as inventory.
+  const joined = tokens.join('');
   const matches = (field: string) => {
-    const value = fold(field);
-    if (value.includes(term)) return true;
-    const parts = words(value);
-    return tokens.every(t => parts.includes(t));
+    const parts = words(fold(field));
+    if (tokens.every(t => parts.includes(t))) return true;
+    return parts.some((part, index) => {
+      let sequence = part;
+      while (sequence.length < joined.length && ++index < parts.length) sequence += parts[index];
+      return sequence === joined;
+    });
   };
   const results = items.filter(i => i.sku.toLowerCase().includes(raw) || matches(i.name) || matches(i.category));
   const exact = (i: Item) => Number(i.sku.toLowerCase() === raw);
   return results.sort((a, b) => exact(b) - exact(a));
+}
+
+function suggest(items: Item[], query: string) {
+  const tokens = new Set(words(fold(query)).filter(t => t.length > 1));
+  const categories = [...new Set(items.map(i => i.category).filter(Boolean))];
+  const ranked = items.map(i => {
+    const name = words(fold(i.name)), category = words(fold(i.category));
+    let score = 0;
+    for (const t of tokens) {
+      if (name.includes(t)) score += 3;
+      if (category.includes(t)) score++;
+    }
+    return { i, score };
+  }).filter(r => r.score).sort((a, b) => b.score - a.score);
+  return {
+    retry_hint: 'No exact matches. Suggestions are not counted. Try another name, SKU or category, or ask before drafting.',
+    categories: categories.slice(0, 40), categories_truncated: categories.length > 40,
+    suggestions: ranked.slice(0, 5).map(({ i }) => ({ name: i.name, category: i.category, counted: false })),
+  };
 }
 
 function brief(item: Item) {
@@ -84,7 +109,7 @@ export function read(ctx: CalcContext, call: ReadCall) {
       // Give the model exact counts across the whole result even when only a few rows fit.
       const totals = inventoryTotals(matches);
       return { ...current, count: totals.totalItems, items_in_stock: totals.itemsInStock, units_in_stock: totals.unitsInStock,
-        retry_hint: matches.length ? undefined : 'Try a shorter name, different spelling, SKU or category before concluding the item is absent.',
+        ...(matches.length ? {} : suggest(items, call.args.query)),
         truncated: matches.length > limit, items: matches.slice(0, limit).map(i => ({ ...brief(i), category: i.category })) };
     }
     case 'get_item': {
