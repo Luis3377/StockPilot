@@ -1,8 +1,12 @@
 # StockPilot AI gateway: contract between the browser and the server (version 1, draft)
 
 _Draft by Claude Code, 2026-12-27, for ChatGPT (phase B, the Ask chat screen and browser tools) and
-Cowork (tests). Branch `claude/ai-core`. Nothing here is deployed, no key exists, paid AI stays off,
-and the beta build keeps refusing any AI address until Luis approves a change._
+Cowork (tests). Branch `claude/ai-core`. Revision 2 (same day) takes in Cowork's notes: signed
+server items (§5.1), edit forms for saved records (§6), local reset times (§3), prices (§8)._
+
+_Nothing here is deployed and paid AI stays off. The gateway has no key. Luis's restricted OpenAI key
+from the voice trial is still stored, unused, in the voice-off `stockpilot-owner-voice` Worker. The
+beta build keeps refusing any AI address until Luis approves a change._
 
 This fixes what crosses the wire so phase B can be built against a mock while phase A (the server)
 is built. Anything marked **open** is for review: say so before building on it.
@@ -29,7 +33,10 @@ is built. Anything marked **open** is for review: say so before building on it.
    engine; the model only words them. Changes are drafts from `propose_*` tools, shown as review
    cards; only the existing review forms save, after the person confirms (product rule: nothing is
    changed silently).
-8. **Real records need Luis's approval first.** Until he approves, the server refuses chat requests
+8. **What the browser sends back is untrusted.** The browser holds the transcript, so anything it sends
+   could have been edited. Items the server produced come back signed (§5.1) and are refused if
+   changed; tool results and the person's messages are always treated as data, never as instructions.
+9. **Real records need Luis's approval first.** Until he approves, the server refuses chat requests
    whose context says `dataset: "real"` (`real_records_not_allowed`); demo and practice records work.
    The browser must not send real records to an AI before that either.
 
@@ -72,7 +79,8 @@ Free (no AI call), safe to poll when Ask opens. 200 with:
 - `enabled: false` with `reason`: `"paused"` (owner's switch), `"not_configured"` (no key or AI
   switched off in settings), `"budget_exhausted"` (total budget used) or `"not_allowed"` (signed in
   but not on the AI list). The browser then shows the rules-based Ask as today.
-- Micro-dollars: 1,000,000 = $1. Days and months are UTC.
+- Micro-dollars: 1,000,000 = $1. Days and months are UTC: a day resets at midnight UTC, which is
+  6 PM Central in winter (7 PM in summer). The browser shows `resetsAt` in the person's own time ("resets at 6:00 PM").
 - `user.label` is masked; the browser shows it only to say whose allowance this is.
 
 ## 4. Consent
@@ -100,22 +108,27 @@ Cowork drafts the wording; the version string changes whenever the wording does.
 }
 ```
 
-`items` is the whole conversation so far, oldest first, in this subset of the OpenAI Responses
-input format:
+`items` is the whole conversation so far, oldest first. Only three kinds of entry:
 
-| Item | Who makes it |
+| Entry | Who makes it |
 | --- | --- |
 | `{ "type": "message", "role": "user", "content": "…" }` | The person |
-| `{ "type": "message", "role": "assistant", "content": "…" }` | Copied from an earlier `state` event |
-| `{ "type": "reasoning", "id": "…", "encrypted_content": "…" }` | Copied from a `state` event, unchanged |
-| `{ "type": "function_call", "call_id": "…", "name": "…", "arguments": "{…}" }` | Copied from a `state` event, unchanged |
 | `{ "type": "function_call_output", "call_id": "…", "output": "{…}" }` | The browser, after running a tool |
+| `{ "type": "server_item", "sig": "…", "item": { … } }` | Copied exactly from a `state` event |
+
+A `server_item` wraps one item the model produced (its words, its reasoning, a tool call) in the form
+OpenAI needs it replayed. The browser treats `item` as opaque: it never edits, reorders or drops it,
+and shows the model's words from `text.delta` events, not from `item`. `sig` is the server's signature
+over the item and the verified person, so an item can't be edited, invented, or moved to another
+person's conversation; a bad signature is refused with 400 `invalid_request`. The signature has no
+expiry: a conversation stays valid as long as the page keeps it.
 
 Server checks (400 `invalid_request` with a `detail`, or 413 `request_too_large`):
 - no other item types or roles; a user message is at most `maxMessageChars`;
 - at most `maxItems` items and `maxRequestBytes` bytes; a tool output is at most 16 KB;
-- the last item is a user message, or the outputs answering **every** `function_call` of the
-  model's previous turn;
+- the last entry is a user message, or the outputs answering **every** tool call of the model's
+  previous turn;
+- every `server_item` has a valid signature for this person;
 - `turnId` is a UUID made by the browser per user message; tool rounds reuse it;
 - `context` fields are checked against the same values the app allows (mode, ISO currency, date).
 
@@ -131,7 +144,7 @@ in this order:
 | `meta` | `{ "requestId", "model", "reservedMicros" }` | Always first |
 | `text.delta` | `{ "text" }` | Part of the assistant's words, to show as they arrive |
 | `tool_call` | `{ "call_id", "name", "arguments" }` | A complete, schema-checked tool call (arguments parsed as JSON) |
-| `state` | `{ "items": [ … ] }` | Exactly what the browser appends to `items` before its next request (assistant message, reasoning, function calls) |
+| `state` | `{ "items": [ … ] }` | Exactly what the browser appends to `items` before its next request: `server_item` entries, and a `function_call_output` for any call the server refused |
 | `usage` | `{ "inputTokens", "outputTokens", "costMicros", "allowance": { "day", "month" } }` | Real cost of this call |
 | `done` | `{ "status": "completed" \| "requires_tool_results" \| "incomplete", "reason"? }` | Last event; `incomplete` with `reason: "max_output_tokens"` |
 | `error` | `{ "code", "message", "retryAfterSeconds"? }` | Replaces `done`; the stream ends |
@@ -142,42 +155,53 @@ in this order:
    `/chat` again with the same `turnId`.
 3. At most `maxToolRounds` rounds after the latest user message; one more is refused with 422
    `tool_rounds_exceeded` and nothing is charged.
-4. A tool that fails returns `{ "ok": false, "error": "not_found" | "invalid" | "not_allowed",
+4. A tool call that doesn't fit its schema never reaches the browser: the server answers it itself
+   with a `function_call_output` of `{ "ok": false, "error": "invalid", "message": "…" }` inside
+   `state`, so the model can try again. If every call of a round was refused, `done` still says
+   `requires_tool_results` with no `tool_call` events: the browser appends `state` and posts again
+   without running anything.
+5. A tool that fails returns `{ "ok": false, "error": "not_found" | "invalid" | "not_allowed",
    "message": "…" }` as its output; the model explains or asks.
-5. Stopping: the browser aborts the `fetch`. The server aborts the OpenAI call and settles with the
+6. Stopping: the browser aborts the `fetch`. The server aborts the OpenAI call and settles with the
    usage OpenAI reported, or the full reservation if none came (it never undercharges).
 
 ## 6. Tools (open: ChatGPT may refine names and fields before building)
 
-The schemas live in one shared module, `src/ai/assistant/tools.ts` (name, description, JSON schema;
-no implementation). The server sends them to OpenAI and checks every call's arguments against them;
-the browser implements them. Outputs are JSON, at most 16 KB, money both as cents and as formatted
-text, and every figure labelled with its period and whether it's realized or projected (the same
-words as `src/domain/terms.ts`).
+The definitions are on `claude/ai-core` in `src/ai/assistant/tools.ts`: name, description and
+argument schema, no implementation, with `checkToolCall()` used by the server on every call. The
+browser implements them. Outputs are JSON, at most 16 KB, money both as cents and as formatted text,
+and every figure labelled with its period and whether it's realized or projected (the same words as
+`src/domain/terms.ts`). Strict schemas: every field is present, `null` when not given.
+
+A period is `{ "preset", "from", "to" }`: either `preset` (the app's own period keys: `this_month`,
+`last_month`, `last_30`, `last_90`, `this_year`, `last_year`, `all`) or both dates, never both.
 
 Read tools (change nothing):
 
 | Tool | Arguments | Backed by |
 | --- | --- | --- |
-| `find_items` | `query`, `limit?` (≤ 20) | `matchItem`, inventory list |
+| `find_items` | `query`, `limit` (≤ 20) | `matchItem`, inventory list |
 | `get_item` | `item_id` | Item record, `stockStatus`, `daysWithoutSale` |
-| `get_figures` | `metric` (`profit`, `revenue`, `expenses`, `inventory_cost`, `inventory_worth`, `projected_profit`, `spend`), `period` (`{ "preset": "this_month" \| "last_month" \| "this_year" \| "last_year" \| "last_30_days" }` or `{ "from", "to" }`) | The `*Calculation` functions in `src/insights` |
-| `compare_periods` | `metric`, `a`, `b` (periods as above) | `changeCalculation` |
-| `rank_items` | `by` (`profit`, `revenue`, `units`, `margin`), `period`, `limit?` | `itemRankingCalculation` |
-| `slow_movers` | `min_days?`, `limit?` | `slowMovingCalculation` |
-| `restock_candidates` | `limit?` | `lowStockSection`, sales pace |
+| `get_figures` | `metric` (`profit`, `revenue`, `expenses`, `inventory_cost`, `inventory_worth`, `projected_profit`), `period` | The `*Calculation` functions in `src/insights` |
+| `compare_periods` | `metric`, `a`, `b` | `changeCalculation` |
+| `rank_items` | `by` (`profit`, `revenue`, `units`, `margin`), `period`, `limit` | `itemRankingCalculation` |
+| `slow_movers` | `min_days`, `limit` | `slowMovingCalculation` |
+| `restock_candidates` | `limit` | `lowStockSection`, sales pace |
 
 Draft tools (nothing is saved; each returns a draft ID shown as a review card):
 
 | Tool | Arguments |
 | --- | --- |
-| `propose_purchase` | `items`: list of `{ name, quantity, total_cost` or `unit_cost, condition?, category?, purchase_date?, source? }` (one receipt can give many) |
-| `propose_sale` | `item_id`, `quantity`, `total_price` or `unit_price`, `fees?`, `shipping?`, `sale_date?`, `platform?` |
-| `propose_change` | `target`: `{ "kind": "draft" \| "item" \| "sale", "id" }`, `changes`: the fields to change ("Actually I paid $270"). A change to saved history goes through the existing confirm-and-log flow |
+| `propose_purchase` | `items`: up to 50 of `{ name, quantity, total_cost, unit_cost, condition, category, purchase_date, source }`, with exactly one of `total_cost` and `unit_cost` (one receipt can give many) |
+| `propose_sale` | `item_id`, `quantity`, `total_price`, `unit_price` (exactly one), `fees`, `shipping`, `sale_date`, `platform` |
+| `propose_change` | `target_kind` (`draft`, `item`, `sale`), `target_id`, `changes`: up to 10 of `{ field, value }`, the value as the person said it ("Actually I paid $270") |
 
-Money arguments are numbers in the record's currency; the browser parses them with
-`parseMoneyInput` rules and rejects anything it can't read exactly. Dates are `YYYY-MM-DD` and
-future dates are refused as everywhere else.
+`propose_change` on a draft updates the review card. **In version 1, on a saved item or sale it only
+opens that record's usual edit form, filled in**; the person confirms there, and history changes keep
+the existing confirm-and-log flow. Money arguments are numbers with at most two decimals in the
+record's currency; change values are text the browser reads with `parseMoneyInput` and
+`parseNumberInput` rules, rejecting anything it can't read exactly. Dates are `YYYY-MM-DD`, and the
+browser refuses future dates as everywhere else.
 
 ## 7. Errors
 
@@ -218,8 +242,15 @@ The browser treats every error as "AI unavailable for now" and keeps the rules-b
 | Off switches | `AI_ENABLED` setting (needs a deploy), owner's pause (instant), automatic at the total budget | |
 
 The reservation for a chat call is the worst case: (request bytes ÷ 2 + instructions + tool
-schemas) × input price + output cap × output price. Prices live in code, pinned by a test, for
-the models Luis approves; an unknown model is refused.
+schemas) × input price + output cap × output price. Prices live in code, pinned by a test; a model
+without a price is refused. Cowork checked OpenAI's prices on Dec 27, 2026 (per million tokens):
+
+| Model | Input | Cached input | Output |
+| --- | --- | --- | --- |
+| `gpt-6-luna` | $0.10 | $0.01 | $0.50 |
+| `gpt-6.1-terra` | $1.00 | $0.05 | $5.00 |
+
+Which model the gateway uses is Luis's decision.
 
 ## 9. Voice (phase C; this part is a placeholder and will be filled in before C starts)
 
