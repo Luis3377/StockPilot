@@ -297,3 +297,31 @@ test('the gateway receives full stock counts when only one sample row was reques
   expect(result.units_in_stock).toBeGreaterThan(result.items[0].quantity);
   await expect(chat(page).getByRole('log')).toContainText('Units on hand: ' + result.units_in_stock);
 });
+
+test('shows unknown sale costs and blocks only the excess draft until stock is freed', async ({ page }) => {
+  await setup(page, (b, index) => {
+    if (index === 1) return requestTools({ name: 'find_items', arguments: { query: 'dunks', limit: 1 }, call_id: 'look' });
+    if (index === 2) {
+      const { item_id, quantity } = output(b).items[0];
+      const sale = { item_id, quantity, total_price: 180, unit_price: null, fees: null, shipping: null, platform: null, sale_date: null };
+      return requestTools({ name: 'propose_sale', call_id: 'all', arguments: sale },
+        { name: 'propose_sale', call_id: 'extra', arguments: { ...sale, quantity: 1, fees: 0, shipping: 0 } });
+    }
+    expect(output(b).stock_warnings[0].over_by).toBe(1);
+    return answer('Check the drafts.');
+  });
+  await agree(page);
+  await post(page, 'Draft a sale of all my Dunks and one extra.');
+  const cards = page.getByTestId('assistant-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText('Profit assumes zero for fees and shipping');
+  await expect(cards.last()).not.toContainText('assumes zero');
+  await expect(cards.last().getByRole('alert')).toContainText('Reduce or discard');
+  await expect(button(page, 'Review sale').first()).toBeEnabled();
+  await expect(button(page, 'Review sale').last()).toBeDisabled();
+  await noHorizontalOverflow(page);
+  await cards.first().getByRole('button', { name: 'Discard' }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.getByRole('alert')).toHaveCount(0);
+  await expect(button(page, 'Review sale')).toBeEnabled();
+});

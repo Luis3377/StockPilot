@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CONSENT_VERSION, Gateway, type Status } from '../../ai/assistant/gateway';
-import { stale, type Card } from '../../ai/assistant/drafts';
+import { assumedZero, stale, stockWarnings, type Card } from '../../ai/assistant/drafts';
 import { store, useAppState } from '../../data/store';
 import { todayISO } from '../../domain/dates';
 import { calcContext } from '../../insights/calculations';
@@ -50,8 +50,9 @@ function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; 
   const data = useAppState(s => s.data);
   const settings = useAppState(s => s.settings);
   const ctx = calcContext(data, settings, todayISO());
+  const conflicts = new Map(stockWarnings(ctx, cards).map(w => [w.draft_id, w.message]));
   function review(card: Card) {
-    if (disabled || stale(ctx, card) || store.getState().data !== data) return;
+    if (disabled || conflicts.has(card.id) || stale(ctx, card) || store.getState().data !== data) return;
     if (card.kind === 'purchase') {
       if (card.itemId) dialogs.editItem(card.itemId, card.item);
       else dialogs.reviewPurchase(card.item);
@@ -67,6 +68,8 @@ function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; 
   }
   return cards.map(c => {
     const changed = stale(ctx, c);
+    const conflict = conflicts.get(c.id);
+    const assumed = c.kind === 'sale' ? assumedZero(c.fields) : [];
     const label = c.saleId ? 'Edit sale' : c.itemId ? 'Edit item' : c.kind === 'sale' ? 'Review sale' : 'Review item';
     return <article key={c.id} className="mt-3 space-y-2 rounded-2xl border border-line bg-surface p-3 text-sm" data-testid="assistant-card">
       <div className="flex flex-wrap justify-between gap-1">
@@ -75,11 +78,13 @@ function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; 
       </div>
       {c.kind === 'purchase' ? <p>{[c.item.purchaseDate, c.item.category, c.item.condition, c.item.source].filter(Boolean).join(' · ')}</p> :
         <><p>{c.fields.sale_date} · Fees {money(c.fields.fees ?? 0)} · Shipping {money(c.fields.shipping ?? 0)}</p>
-          <p>Projected profit {money(c.profit)}</p></>}
+          <p>Projected profit {money(c.profit)}</p>
+          {assumed.length > 0 && <p className="text-warn-text">Profit assumes zero for {assumed.join(' and ')}. Check before saving.</p>}</>}
       <p className="font-semibold">{c.kind === 'purchase' ? 'Cost' : 'Sale total'} {money(c.total)}</p>
       {changed && <p role="alert">The record or available stock changed. Check the details and ask again.</p>}
+      {!changed && conflict && <p role="alert">{conflict}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={disabled || changed} onClick={() => review(c)}>{label}</Button>
+        <Button variant="primary" disabled={disabled || changed || !!conflict} onClick={() => review(c)}>{label}</Button>
         <Button disabled={disabled} onClick={() => remove(c.id)}>Discard</Button>
       </div>
     </article>;

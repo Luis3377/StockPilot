@@ -3,7 +3,6 @@ import { computeSale, daysWithoutSale, inventoryTotals, itemCostValue, salesByIt
 import { isValidISODate, periodRange, type DateRange } from '../../domain/dates';
 import { formatMoney, fromCents, toCents } from '../../domain/money';
 import type { Item } from '../../domain/types';
-import { matchItem } from '../../insights/assistant';
 import {
   expensesCalculation, inventoryCostCalculation, inventorySpendCalculation, inventoryWorthCalculation,
   itemRankingCalculation, profitCalculation, projectedProfitCalculation, revenueCalculation,
@@ -38,6 +37,34 @@ function figure(ctx: CalcContext, c: Calculation, period: string | DateRange) {
     warnings: c.warnings.slice(0, 4) };
 }
 
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/['‘’ʼ]/g, '');
+function words(s: string) {
+  return (s.match(/[\p{L}\p{N}]+/gu) ?? []).map(word => {
+    if (!/^[a-z]{3,}s$/.test(word) || /(ss|us|is)$/.test(word)) return word;
+    if (/[^aeiou]ies$/.test(word)) return word.slice(0, -3) + 'y';
+    if (/(sh|ch|ss|x|z)es$/.test(word)) return word.slice(0, -2);
+    return word.slice(0, -1);
+  });
+}
+
+function findItems(items: Item[], query: string) {
+  const raw = query.trim().toLowerCase();
+  if (raw === '*') return items;
+  const term = fold(raw).replace(/^how many\s+/, '').replace(/\s+do (i|we) have\??$/, '').trim();
+  const tokens = words(term);
+  if (!tokens.length) return [];
+  // Match the whole query within a single field. A lone shared word can skew counts.
+  const matches = (field: string) => {
+    const value = fold(field);
+    if (value.includes(term)) return true;
+    const parts = words(value);
+    return tokens.every(t => parts.includes(t));
+  };
+  const results = items.filter(i => i.sku.toLowerCase().includes(raw) || matches(i.name) || matches(i.category));
+  const exact = (i: Item) => Number(i.sku.toLowerCase() === raw);
+  return results.sort((a, b) => exact(b) - exact(a));
+}
+
 function brief(item: Item) {
   return { item_id: item.id, name: item.name, sku: item.sku, quantity: item.quantity, status: stockStatus(item) };
 }
@@ -53,14 +80,12 @@ export function read(ctx: CalcContext, call: ReadCall) {
   const current = { as_of: today, basis: 'recorded' };
   switch (call.name) {
     case 'find_items': {
-      const q = call.args.query.trim().toLowerCase();
-      const best = q === '*' ? null : matchItem(q, items);
-      const matches = items.filter(i => q === '*' || i.name.toLowerCase().includes(q) || i.sku.toLowerCase().includes(q) || i === best);
-      if (best) matches.sort((a, b) => Number(b === best) - Number(a === best));
+      const matches = findItems(items, call.args.query);
       // Give the model exact counts across the whole result even when only a few rows fit.
       const totals = inventoryTotals(matches);
       return { ...current, count: totals.totalItems, items_in_stock: totals.itemsInStock, units_in_stock: totals.unitsInStock,
-        truncated: matches.length > limit, items: matches.slice(0, limit).map(brief) };
+        retry_hint: matches.length ? undefined : 'Try a shorter name, different spelling, SKU or category before concluding the item is absent.',
+        truncated: matches.length > limit, items: matches.slice(0, limit).map(i => ({ ...brief(i), category: i.category })) };
     }
     case 'get_item': {
       const item = items.find(i => i.id === call.args.item_id);

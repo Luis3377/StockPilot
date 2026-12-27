@@ -56,11 +56,17 @@ the selected record, date, available stock or price basis run in the browser.
   present inventory, projections and all-time spend. Comparisons use a minus b
   in cents from the same calculations used by Insights. StockPilot’s month-close
   change calculation assumes consecutive months and profit.
-- `find_items` accepts `*` and reports exact counts before limiting rows.
+- `find_items` keeps the same `query` and `limit` schema. It searches names,
+  SKUs and categories, accepts `*` and counts before limiting rows. On a miss,
+  use `retry_hint` before telling someone they have no matching stock.
   `get_item` includes up to five recent sales for targeting an edit.
 - `propose_purchase` accepts up to 20 lines. Use one price basis per line
   or sale. `propose_change` identifies a draft by the returned draft ID or a
   saved item or sale by its lookup ID. No tool commits a change.
+- Disclose costs listed in a sale draft’s `assumed_zero` or ask for them.
+  An explicit zero is known. Explain any `stock_warnings` by draft ID.
+  Earlier drafts have priority. A correction or discard recalculates which
+  later drafts can enter review without changing stock.
 - `ToolSession.run(name, raw)` adapts the owner voice contract and demo
   pattern from `cca26b3`. The stream uses the completed-batch and duplicate
   checks from the voice event flow. Voice can supply the same runner with

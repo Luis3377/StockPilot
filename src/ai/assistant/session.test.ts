@@ -106,3 +106,77 @@ describe('review-only proposals', () => {
     expect(run('propose_sale', { ...price, item_id })).toMatchObject({ error: 'invalid' });
   });
 });
+
+describe('reseller search', () => {
+  it('finds normalized names and simple plurals, keeps SKU punctuation and suggests retrying misses', () => {
+    const { ctx, run } = setup();
+    for (const name of ['Pokémon Charizard card', "Levi's 501 jeans", 'Nike Dunk', 'Phone cases', 'Packing boxes']) {
+      ctx.data = withItem({ name }, ctx.data).data;
+    }
+    const find = (query: string) => run('find_items', { query, limit: null });
+    for (const [query, name] of [['pokemon', 'Pokémon Charizard card'], ['levis', "Levi's 501 jeans"],
+      ['Levi’s', "Levi's 501 jeans"], ['nikes', 'Nike Dunk'], ['dunks', 'Nike Dunk'], ['nike dunks', 'Nike Dunk'],
+      ['case', 'Phone cases'], ['box', 'Packing boxes']]) {
+      expect(find(query), query).toMatchObject({ count: 1, items: [{ name }] });
+    }
+    expect(find(ctx.data.items[0].sku.toLowerCase())).toMatchObject({ count: 1, items: [{ name: 'Lamp' }] });
+    for (const query of ['???', 'dunkz', 'Pokémon binders']) {
+      expect(find(query)).toMatchObject({ count: 0, items: [], retry_hint: expect.stringMatching(/try/i) });
+    }
+  });
+  it('counts full category matches once per item, even with overlapping names and a row limit', () => {
+    const { ctx, run } = setup();
+    for (const name of ['Mario Kart', 'Video game bundle']) {
+      ctx.data = withItem({ name, category: 'Video Games', quantity: 3 }, ctx.data).data;
+    }
+    ctx.data = withItem({ name: 'Video camera', category: 'Electronics' }, ctx.data).data;
+    for (const query of ['video games', 'video game', 'How many video games do I have?']) {
+      expect(run('find_items', { query, limit: 1 })).toMatchObject({
+        count: 2, units_in_stock: 6, truncated: true, items: [{ category: 'Video Games' }],
+      });
+    }
+  });
+});
+
+describe('sale draft warnings', () => {
+  it('distinguishes unknown fees and shipping from explicit zero, including after correction', () => {
+    const { run, session, item_id } = setup();
+    const draft = run('propose_sale', { ...price, quantity: 1, item_id, fees: null, shipping: null });
+    expect(draft).toMatchObject({ drafts: [{ projected_profit: { cents: 2000 }, assumed_zero: ['fees', 'shipping'] }] });
+    const target = { kind: 'draft', id: session.cards[0].id };
+    expect(run('propose_change', { target, changes: { ...changes, fees: 0 } }))
+      .toMatchObject({ drafts: [{ assumed_zero: ['shipping'] }] });
+    expect(run('propose_change', { target, changes: { ...changes, shipping: 2 } }))
+      .toMatchObject({ drafts: [{ assumed_zero: [], projected_profit: { cents: 1800 } }] });
+    expect(run('propose_sale', { ...price, item_id, fees: null, shipping: 0 }))
+      .toMatchObject({ drafts: [{ assumed_zero: ['fees'] }] });
+  });
+  it('warns as soon as combined unsaved sales exceed stock, across turns and after revisions', () => {
+    const { run, session, item_id, ctx } = setup();
+    const sell = (quantity: number) => run('propose_sale', { ...price, item_id, quantity });
+    expect(sell(1)).not.toHaveProperty('stock_warnings');
+    expect(sell(3)).not.toHaveProperty('stock_warnings');
+    const next = new ToolSession(ctx, session.cards);
+    const result = next.run('propose_sale', JSON.stringify({ ...price, item_id, quantity: 3 }));
+    const [first, second, third] = next.cards;
+    expect(result).toMatchObject({ stock_warnings: [{ draft_id: third.id, on_hand: 4, requested: 7, over_by: 3 }] });
+    const revise = (id: string, quantity: number) => next.run('propose_change', JSON.stringify({
+      target: { kind: 'draft', id }, changes: { ...changes, quantity },
+    }));
+    expect(revise(second.id, 1)).toMatchObject({ stock_warnings: [{ draft_id: third.id, over_by: 1 }] });
+    expect(revise(third.id, 2)).not.toHaveProperty('stock_warnings');
+    expect(revise(first.id, 2)).toMatchObject({ stock_warnings: [{ draft_id: third.id, over_by: 1 }] });
+    expect(ctx.data.items[0].quantity).toBe(4);
+  });
+  it('separates SKUs and counts only incremental units when editing a saved sale', () => {
+    const { run, ctx, item_id, sale } = setup();
+    const other = withItem({ name: 'Other' }, ctx.data);
+    ctx.data = other.data;
+    run('propose_sale', { ...price, item_id, quantity: 4 });
+    expect(run('propose_sale', { ...price, item_id: other.item.id })).not.toHaveProperty('stock_warnings');
+    const target = { kind: 'sale', id: sale.id };
+    expect(run('propose_change', { target, changes: { ...changes, fees: 0 } })).not.toHaveProperty('stock_warnings');
+    expect(run('propose_change', { target, changes: { ...changes, quantity: 2 } }))
+      .toMatchObject({ stock_warnings: [{ item_id, requested: 5, over_by: 1 }] });
+  });
+});

@@ -1,6 +1,6 @@
 import type { CalcContext } from '../../insights/calculations';
 import { checkedCall, parseArguments } from './tools';
-import { propose, type Card } from './drafts';
+import { propose, stockWarnings, type Card } from './drafts';
 import { failure, read } from './read';
 
 function bounded(result: object) {
@@ -21,7 +21,8 @@ export class ToolSession {
       if (call.name === 'propose_purchase' || call.name === 'propose_sale' || call.name === 'propose_change') {
         const result = propose(this.ctx, this.cards, call);
         if ('error' in result) return result;
-        const output = bounded({ ok: true, drafts: result.drafts });
+        const warnings = stockWarnings(this.ctx, result.cards);
+        const output = bounded({ ok: true, drafts: result.drafts, ...(warnings.length ? { stock_warnings: warnings } : {}) });
         if (!('error' in output)) this.cards = result.cards;
         return output;
       }

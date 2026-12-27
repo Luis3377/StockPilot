@@ -53,6 +53,32 @@ function sale(ctx: CalcContext, fields: Sell, target: Target, id: string): Card 
     total: f.revenue, profit: f.netProfit, otherExpenses };
 }
 
+export function assumedZero(fields: Sell) {
+  return (['fees', 'shipping'] as const).filter(cost => fields[cost] === null);
+}
+
+// Earlier drafts take priority for review only. Pending purchases and reductions
+// to saved sales never create sellable stock. Recompute after every change.
+export function stockWarnings(ctx: CalcContext, cards: Card[]) {
+  const pending = new Map<string, number>();
+  const warnings = [];
+  for (const card of cards) {
+    if (card.kind !== 'sale') continue;
+    const { item_id, quantity } = card.fields;
+    const saved = card.saleId ? ctx.data.sales.find(s => s.id === card.saleId) : undefined;
+    const extra = quantity - (saved?.quantity ?? 0);
+    if (extra <= 0) continue;
+    const requested = (pending.get(item_id) ?? 0) + extra;
+    pending.set(item_id, requested);
+    const on_hand = ctx.data.items.find(i => i.id === item_id)?.quantity ?? 0;
+    if (requested > on_hand) {
+      warnings.push({ draft_id: card.id, item_id, requested, on_hand, over_by: requested - on_hand,
+        message: 'These drafts need ' + requested + ' units but only ' + on_hand + ' are on hand. Reduce or discard a draft before review.' });
+    }
+  }
+  return warnings;
+}
+
 function fromItem(item: Item): Line {
   return { name: item.name, quantity: item.quantity, unit_cost: item.unitCost, total_cost: null, category: item.category,
     purchase_date: item.purchaseDate, condition: item.condition, source: null };
@@ -131,6 +157,7 @@ export function propose(ctx: CalcContext, cards: Card[], call: Proposal) {
     drafts.push({ draft_id: card.id, kind: card.kind, unsaved: true, quantity: card.fields.quantity,
       name: card.kind === 'sale' ? card.name : card.item.name, total: amount(ctx, card.total),
       date: card.kind === 'sale' ? card.fields.sale_date : card.item.purchaseDate,
+      assumed_zero: card.kind === 'sale' ? assumedZero(card.fields) : undefined,
       projected_profit: card.kind === 'sale' ? amount(ctx, card.profit) : undefined });
   }
   if (next.length > 40) return invalid('Review or discard outstanding cards first.');
