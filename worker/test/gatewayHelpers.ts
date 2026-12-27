@@ -6,6 +6,7 @@ import type { GatewayDeps, GatewayLedgerApi, LogEntry } from '../src/gateway/han
 import { AccessKeys } from '../src/gateway/identity';
 import { GatewayLedgerCore } from '../src/gateway/ledger';
 import type { Provider } from '../src/gateway/openai';
+import type { LiveUpstream } from '../src/gateway/voice';
 import { ItemSigner } from '../src/gateway/sign';
 import { memorySql } from './helpers';
 
@@ -100,7 +101,37 @@ export function completed(output: object[], u: object | null = usage(), deltas =
   return events;
 }
 
+/** OpenAI's live sessions, faked: records what was sent and answers as told. */
+export interface FakeLive extends LiveUpstream {
+  created: Record<string, unknown>[];
+  closed: string[];
+  answer: (body: Record<string, unknown>) => Promise<Response> | Response;
+  closeOutcome: (id: string) => Awaited<ReturnType<LiveUpstream['close']>>;
+}
+
+export function fakeLive(): FakeLive {
+  let n = 0;
+  const live: FakeLive = {
+    created: [],
+    closed: [],
+    answer: () => Response.json({ session: { id: 'sess_' + ++n }, transport: { sdp: 'v=0\r\nanswer-' + n + '\r\n' } }, { status: 201 }),
+    closeOutcome: () => 'closed',
+    async create(body) {
+      const parsed = JSON.parse(body) as Record<string, unknown>;
+      live.created.push(parsed);
+      return live.answer(parsed);
+    },
+    async close(id) {
+      live.closed.push(id);
+      return live.closeOutcome(id);
+    },
+  };
+  return live;
+}
+
 export interface Harness {
+  live: FakeLive;
+  setNow(t: number): void;
   deps: GatewayDeps;
   core: GatewayLedgerCore;
   logs: LogEntry[];
@@ -125,6 +156,8 @@ export function harness(env: GatewayEnv = ENV): Harness {
     sent.push({ body: parsed });
     return respond(parsed, signal);
   };
+  const live = fakeLive();
+  let clock = NOW;
   const keysFetch = async () => new Response(JSON.stringify({ keys: [(await teamKey()).jwk] }), { headers: { 'Content-Type': 'application/json' } });
   const deps: GatewayDeps = {
     config,
@@ -132,12 +165,17 @@ export function harness(env: GatewayEnv = ENV): Harness {
     keys: config.access ? new AccessKeys(config.access, keysFetch) : null,
     signer: new ItemSigner(config.signingKey || 'unset-signing-key-for-tests-only'),
     provider,
-    now: () => NOW,
+    live,
+    now: () => clock,
     uuid: () => crypto.randomUUID(),
     waitUntil: (p) => work.push(p),
     log: (e) => logs.push(e),
   };
   return {
+    live,
+    setNow(t) {
+      clock = t;
+    },
     deps,
     core,
     logs,

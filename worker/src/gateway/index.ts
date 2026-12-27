@@ -5,6 +5,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { loadGatewayConfig, type GatewayConfig, type GatewayEnv } from './config';
 import { handleGateway, type GatewayLedgerApi } from './handler';
+import { openAiLive } from './voice';
+import { runCutoff } from './voiceRoutes';
 import { AccessKeys } from './identity';
 import { GatewayLedgerCore } from './ledger';
 import { openAiProvider } from './openai';
@@ -14,12 +16,62 @@ export interface Env extends GatewayEnv {
   GATEWAY_LEDGER: DurableObjectNamespace<GatewayLedger>;
 }
 
-/** One global instance serializes every allowance check and update (see ledger.ts). */
+/**
+ * One global instance serializes every allowance check and update (see ledger.ts). It also owns
+ * the voice cutoff: one alarm, set to the earliest moment a call must be closed, rescheduled after
+ * every change to a call and before the method returns, so no call runs without a cutoff.
+ */
 export class GatewayLedger extends DurableObject<Env> {
   private core: GatewayLedgerCore;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.core = new GatewayLedgerCore(ctx.storage.sql);
+  }
+
+  private async reschedule() {
+    const at = this.core.nextCallDeadline();
+    if (at === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(at);
+  }
+  async startCall(args: Parameters<GatewayLedgerCore['startCall']>[0]) {
+    const r = this.core.startCall(args);
+    await this.reschedule();
+    return r;
+  }
+  async armCall(callId: string, upstreamId: string) {
+    const r = this.core.armCall(callId, upstreamId);
+    await this.reschedule();
+    return r;
+  }
+  async renewCall(args: Parameters<GatewayLedgerCore['renewCall']>[0]) {
+    const r = this.core.renewCall(args);
+    await this.reschedule();
+    return r;
+  }
+  claimClose(userKey: string, callId: string | null) {
+    return this.core.claimClose(userKey, callId);
+  }
+  async endCall(args: Parameters<GatewayLedgerCore['endCall']>[0]) {
+    const r = this.core.endCall(args);
+    await this.reschedule();
+    return r;
+  }
+  dueCalls(now: number) {
+    return this.core.dueCalls(now);
+  }
+  activeCalls() {
+    return this.core.activeCalls();
+  }
+  voiceOff() {
+    return this.core.voiceOff();
+  }
+
+  /** The cutoff. Runs even with AI paused or switched off: a running call must always end. */
+  async alarm() {
+    const config = loadGatewayConfig(this.env);
+    const api = this as unknown as GatewayLedgerApi;
+    await runCutoff(api, openAiLive(config.apiKey), config.voice.microsPerSecond, () => Date.now(), (entry) => console.log(JSON.stringify(entry)));
+    await this.reschedule();
   }
   begin(args: Parameters<GatewayLedgerCore['begin']>[0]) {
     return this.core.begin(args);
@@ -80,6 +132,7 @@ export default {
       keys,
       signer,
       provider: openAiProvider(config.apiKey),
+      live: openAiLive(config.apiKey),
       now: () => Date.now(),
       uuid: () => crypto.randomUUID(),
       waitUntil: (work) => ctx.waitUntil(work),

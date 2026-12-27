@@ -8,10 +8,13 @@ import { checkedCall, parseArguments } from '../../../src/ai/assistant/tools';
 import { PROVIDER_TIMEOUT_MS, type GatewayConfig } from './config';
 import { costMicros, readUsage, reservationMicros } from './cost';
 import { accessToken, verifyAccess, type AccessKeys, type Identity } from './identity';
-import type { Allowance, BeginResult, FinishResult, GatewayLimits, PauseState } from './ledger';
+import type { Allowance, BeginResult, CallResult, CallRow, CloseOutcome, FinishResult, GatewayLimits, PauseState } from './ledger';
+import type { LiveUpstream } from './voice';
+import { closeAllCalls, voiceClose, voiceRenew, voiceStart } from './voiceRoutes';
 import { outputText, providerBody, providerErrorCode, readProviderStream, type Provider } from './openai';
 import { parseChatRequest, verifyConversation } from './request';
 import type { ItemSigner } from './sign';
+import { HEADERS, MESSAGES, failure, json, readBody } from './http';
 
 /** The ledger as the Durable Object stub exposes it: every call async, run one at a time. */
 export interface GatewayLedgerApi {
@@ -26,6 +29,15 @@ export interface GatewayLedgerApi {
   withdrawConsent(userKey: string): Promise<void>;
   consentOf(userKey: string): Promise<string | null>;
   report(limits: GatewayLimits, now: number): Promise<unknown>;
+  // Live voice (contract §9). In the Durable Object, each change also reschedules the cutoff alarm.
+  startCall(args: { callId: string; userKey: string; label: string; reservationId: string; blockSeconds: number; estimateMicros: number; maxCallSeconds: number; limits: GatewayLimits; now: number }): Promise<CallResult>;
+  armCall(callId: string, upstreamId: string): Promise<'live' | 'closing' | 'gone'>;
+  renewCall(args: { callId: string; userKey: string; blockSeconds: number; estimateMicros: number; limits: GatewayLimits; now: number }): Promise<CallResult>;
+  claimClose(userKey: string, callId: string | null): Promise<CallRow | null>;
+  endCall(args: { callId: string; outcome: CloseOutcome; endedAt: number; microsPerSecond: number; now: number }): Promise<{ ended: boolean; usedSeconds: number; chargedMicros: number; voiceOff: boolean }>;
+  dueCalls(now: number): Promise<CallRow[]>;
+  activeCalls(): Promise<CallRow[]>;
+  voiceOff(): Promise<string | null>;
 }
 
 /** One line per request: never content, tool arguments or results, or an email address. */
@@ -50,6 +62,7 @@ export interface GatewayDeps {
   keys: AccessKeys | null;
   signer: ItemSigner;
   provider: Provider;
+  live: LiveUpstream;
   now: () => number;
   uuid: () => string;
   waitUntil: (work: Promise<unknown>) => void;
@@ -58,73 +71,6 @@ export interface GatewayDeps {
 
 export const CONTRACT_VERSION = 1;
 
-const MESSAGES: Record<string, string> = {
-  not_signed_in: 'Sign in to use StockPilot’s AI.',
-  not_allowed: 'AI isn’t turned on for your account.',
-  consent_required: 'Please read and accept how StockPilot’s AI uses your messages first.',
-  origin_not_allowed: 'This request came from somewhere StockPilot doesn’t accept.',
-  real_records_not_allowed: 'AI can only use demo or practice records for now.',
-  invalid_request: 'StockPilot couldn’t read that request. Please try again.',
-  request_too_large: 'This conversation is too long. Start a new chat.',
-  tool_rounds_exceeded: 'That took too many steps. Try asking in a simpler way.',
-  rate_limited: 'You’re sending messages quickly. Wait a moment and try again.',
-  daily_allowance_used: 'You’ve used today’s AI allowance. It resets tomorrow.',
-  monthly_allowance_used: 'You’ve used this month’s AI allowance.',
-  voice_allowance_used: 'You’ve used your voice minutes for now.',
-  paused: 'AI is paused for now. Everything else in StockPilot still works.',
-  budget_exhausted: 'AI is unavailable for the rest of the period. Everything else still works.',
-  not_configured: 'AI isn’t available yet. Everything else in StockPilot still works.',
-  ai_error: 'The AI service had a problem. Nothing was saved. Try again.',
-  provider_spend_cap: 'The AI service is unavailable for now. Nothing was saved.',
-  ai_timeout: 'The AI took too long to answer. Nothing was saved. Try again.',
-  not_found: 'Not found.',
-};
-
-const STATUS: Record<string, number> = {
-  not_signed_in: 401, not_allowed: 403, consent_required: 403, origin_not_allowed: 403, real_records_not_allowed: 409,
-  invalid_request: 400, request_too_large: 413, tool_rounds_exceeded: 422, rate_limited: 429, daily_allowance_used: 429,
-  monthly_allowance_used: 429, voice_allowance_used: 429, paused: 503, budget_exhausted: 503, not_configured: 503,
-  ai_error: 502, provider_spend_cap: 502, ai_timeout: 504, not_found: 404,
-};
-
-const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-
-function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status, headers: { ...HEADERS, 'Content-Type': 'application/json; charset=utf-8' } });
-}
-
-function failure(code: string, extra: { retryAfterSeconds?: number; detail?: string } = {}): Response {
-  const response = json(STATUS[code] ?? 400, { error: { code, message: MESSAGES[code] ?? MESSAGES.invalid_request, ...extra } });
-  if (extra.retryAfterSeconds) response.headers.set('Retry-After', String(extra.retryAfterSeconds));
-  return response;
-}
-
-async function readBody(request: Request, maxBytes: number): Promise<string | null> {
-  const declared = Number(request.headers.get('Content-Length') ?? '0');
-  if (declared > maxBytes) return null;
-  const reader = request.body?.getReader();
-  if (!reader) return '';
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(total);
-  let at = 0;
-  for (const c of chunks) {
-    all.set(c, at);
-    at += c.byteLength;
-  }
-  return new TextDecoder().decode(all);
-}
-
 export async function handleGateway(request: Request, deps: GatewayDeps): Promise<Response> {
   const url = new URL(request.url);
   const route = request.method + ' ' + url.pathname.replace(/^\/api\/ai/, '');
@@ -132,7 +78,8 @@ export async function handleGateway(request: Request, deps: GatewayDeps): Promis
   const log = (entry: Omit<LogEntry, 'requestId' | 'route'>) => deps.log({ requestId, route, ...entry });
   const { config } = deps;
 
-  const known = ['GET /status', 'POST /consent', 'DELETE /consent', 'POST /chat', 'GET /admin/usage', 'POST /admin/pause', 'POST /admin/resume'];
+  const known = ['GET /status', 'POST /consent', 'DELETE /consent', 'POST /chat', 'POST /voice/session', 'POST /voice/renew', 'POST /voice/close',
+    'GET /admin/usage', 'POST /admin/pause', 'POST /admin/resume'];
   if (!known.includes(route) || url.search) return failure('not_found');
 
   // Same-origin only. A browser always sends Origin on POST and DELETE.
@@ -191,25 +138,53 @@ export async function handleGateway(request: Request, deps: GatewayDeps): Promis
       await deps.ledger.withdrawConsent(me.userKey);
       log({ outcome: 'consent_withdrawn', user });
       return json(200, { given: null });
+    case 'POST /voice/close':
+      // Closing is always allowed, even with AI paused or consent withdrawn.
+      return voiceClose(request, deps, me, (entry) => log({ user, ...entry }));
+    case 'POST /voice/session':
+    case 'POST /voice/renew': {
+      const refused = await voiceGate(request, deps, me);
+      if (refused) {
+        log({ outcome: refused, user });
+        return failure(refused);
+      }
+      return (route === 'POST /voice/session' ? voiceStart : voiceRenew)(request, deps, me, (entry) => log({ user, ...entry }));
+    }
     default:
       return chat(request, deps, me, (entry) => log({ user, ...entry }));
   }
+}
+
+async function consentGiven(request: Request, deps: GatewayDeps, me: Identity) {
+  const v = deps.config.consentVersion;
+  return request.headers.get('X-StockPilot-Consent') === v && (await deps.ledger.consentOf(me.userKey)) === v;
+}
+
+/** Why a voice start or renewal is refused before the ledger is asked, or null. */
+async function voiceGate(request: Request, deps: GatewayDeps, me: Identity): Promise<string | null> {
+  if (!deps.config.voice.ready) return 'not_configured';
+  if (await deps.ledger.voiceOff()) return 'voice_off';
+  if (!(await consentGiven(request, deps, me))) return 'consent_required';
+  return null;
 }
 
 async function statusBody(deps: GatewayDeps, me: Identity, reason: string | null) {
   const { config } = deps;
   const now = deps.now();
   const enabled = reason === null;
+  const voiceOff = await deps.ledger.voiceOff();
+  const voice = config.voice.ready && !voiceOff;
   return {
     contractVersion: CONTRACT_VERSION,
     enabled,
     reason,
-    features: { chat: enabled, voice: false, attachments: false },
+    features: { chat: enabled, voice: enabled && voice, attachments: false },
+    voiceReason: !config.voice.ready ? 'not_configured' : voiceOff ? 'close_unconfirmed' : null,
     realRecords: config.allowRealRecords,
     consent: { required: config.consentVersion, given: await deps.ledger.consentOf(me.userKey) },
     user: { label: me.label },
     allowance: await deps.ledger.allowance(me.userKey, config.limits, now),
-    limits: config.request,
+    limits: { ...config.request, voice: { blockSeconds: config.voice.blockSeconds, maxCallSeconds: config.voice.maxCallSeconds } },
   };
 }
 
@@ -221,7 +196,7 @@ async function admin(route: string, request: Request, deps: GatewayDeps, log: (o
   }
   if (route === 'POST /admin/resume') {
     log('admin_resume');
-    return json(200, await deps.ledger.resume());
+    return json(200, { ...(await deps.ledger.resume()), voiceOff: await deps.ledger.voiceOff() });
   }
   const body = await readBody(request, 1024);
   let reason = '';
@@ -231,7 +206,10 @@ async function admin(route: string, request: Request, deps: GatewayDeps, log: (o
     /* an empty reason is fine */
   }
   log('admin_pause');
-  return json(200, await deps.ledger.pause(reason, now));
+  const paused = await deps.ledger.pause(reason, now);
+  // The pause also ends every running voice call at once (contract §9.6).
+  const callsClosed = await closeAllCalls(deps.ledger, deps.live, deps.config.voice.microsPerSecond, deps.now);
+  return json(200, { ...paused, callsClosed });
 }
 
 async function chat(request: Request, deps: GatewayDeps, me: Identity, log: (entry: Omit<LogEntry, 'requestId' | 'route'>) => void): Promise<Response> {
@@ -240,8 +218,7 @@ async function chat(request: Request, deps: GatewayDeps, me: Identity, log: (ent
     log({ outcome: 'not_configured' });
     return failure('not_configured');
   }
-  const consent = request.headers.get('X-StockPilot-Consent');
-  if (consent !== config.consentVersion || (await deps.ledger.consentOf(me.userKey)) !== config.consentVersion) {
+  if (!(await consentGiven(request, deps, me))) {
     log({ outcome: 'consent_required' });
     return failure('consent_required');
   }
