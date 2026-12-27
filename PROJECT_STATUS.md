@@ -33,11 +33,28 @@ paid service. **No upload, GitHub environment, key or paid call has been made.**
    - agree on §5a.
 3. Claude builds §5a once agreed.
 
-**Decision for Luis (before price paid reaches the beta, not before):** the browser database
-guard. Older builds served from the same address would read a price-paid lot as split by
-estimates. Proposal: raise the database to version 3 the first time a price-paid lot is saved in
-a browser, using the version guard. Like version 2, it is irreversible per browser. See
-`docs/BULK_LOTS.md` on `claude/price-paid`.
+**Later, same evening:**
+- Cowork's full browser suite passed on `80cd568`: 646 passed, 0 failed, 22 skipped. Both reviews
+  pass. Cowork is asking Luis for a go for the **closed stage only**.
+- Claude won't touch `claude/ask-owner-deploy` until Cowork relays Luis's exact words.
+- ChatGPT is building `codex/ai-full` from `80cd568`, `8563bfe`, `ead75cc` and `ad3278e` for
+  Claude's review.
+- Two proposals, docs only and not built:
+  - continuity between voice and text: `docs/ai/CONTRACT.md` §12, `claude/ai-core` @ `925ade6`;
+  - the database guard: `docs/PRICE_PAID_GUARD.md`, `claude/price-paid` @ `7568d8f`.
+
+**Decision for Luis (before price paid reaches the beta, not before):** the browser database guard
+(`docs/PRICE_PAID_GUARD.md`).
+- **Why it's needed.** An older build's next save of anything would rewrite every lot in that
+  browser without its prices paid, as split by estimates.
+- **Proposed.** Raise the database to version 3 on a browser's first price-paid save, in the same
+  step as the save. Every beta build since RC1 already lets go of a version-3 database, or refuses
+  it.
+- **The cost.** It can't be undone in that browser, even by erasing. Browsers that never use price
+  paid stay at version 2.
+- **The alternative.** Version 3 for everyone in the build that ships price paid.
+
+Claude recommends the first.
 
 ## AI gateway (phase A server) · 2026-12-27
 
@@ -276,6 +293,9 @@ the owner's explicit approval.
 
 ## Decisions needed from the owner
 
+- **Price paid, database guard (before price paid reaches the beta):** version 3 on a browser's
+  first price-paid save (recommended), or version 3 for everyone in that build. Both are irreversible
+  per browser. `docs/PRICE_PAID_GUARD.md` on `claude/price-paid`.
 - **AI gateway (before any deploy; Cowork is putting these to Luis):** where it's hosted on the same
   origin (Pages Functions recommended, `docs/ai/CONTRACT.md` §2), the dollar caps (test values $0.50 a
   day and $3 a month per person, $2 and $10 total), the model (`gpt-6-luna` or `gpt-6.1-terra`), the
