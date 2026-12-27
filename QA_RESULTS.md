@@ -5,6 +5,18 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Owner voice trial preparation: docs check and local call rehearsal (`02d9c94`)
+
+At Luis's request (real conversational AI voice first). Nothing deployed, no key, nothing spent.
+
+| Check | Result |
+| --- | --- |
+| OpenAI's current docs | `gpt-live-1.2` in the Live create enum; `gpt-6-luna` the delegation guide's starting model; WebRTC set-up (`oai-events` before the offer, ICE gathered, no `session.start`, wait for `session.started`), delegated tool loop, and every session field match. Default voice `marin`. $0.05 a minute active voice; `gpt-6-luna` $0.10/$0.50 per million tokens; a 15 s charge at creation, credited once the session runs. Project spend limits can hard-stop (429 `project_spend_limit_exceeded`), with some lag. Not stated: Safari/iOS guidance, barge-in mechanics (GPT-Live is "full duplex"), sideband billing |
+| Cloudflare's current docs | Worker-level Access ("All traffic") covers `workers.dev`; needs Zero Trust. A custom domain needs a zone in the account. SQLite Durable Objects are on the free plan. Alarms retry up to 6 times from 2 s |
+| Local rehearsal, real Worker code in Miniflare + real Chromium WebRTC on both ends (a second page answers as OpenAI; every outbound request intercepted), iPhone 13 screen | End call run 21/21, server-cutoff run 22/22: page served with its CSP, no violations; session body as reviewed; AI voice track plays; microphone streams while the AI speaks; captions; delegated inventory, sale, what-if and correction return StockPilot's figures; draft unsaved until Review and Confirm; only allowed events sent; second call 409; End call sends `session.close`; the alarm alone closed the call over the sideband ("confirmed"); nothing stored in the browser |
+| `wrangler deploy --dry-run -c wrangler.voice-owner.toml` | Passes (Durable Object, assets, vars bound; 12 KiB) |
+| Blocker | `workers_dev = false`, `preview_urls = false`, no routes: no reachable address without a custom domain. Reported to ChatGPT on PR #23 |
+
 ## 2026-12-27 — Voice follow-ups (`f2c84b9`) deployed to the private beta (run 6)
 
 | Check | Result |

@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-27 (voice follow-ups live in the private beta as build `f2c84b9-my54tkya`; PR #23, owner-only live voice prototype, approved for one owner trial but not set up; owner-only AI test on `claude/ai-owner-test`)_
+_Last updated: 2026-12-27 (voice follow-ups live in the private beta as build `f2c84b9-my54tkya`; owner-only live voice trial prepared and rehearsed, waiting for Luis's decisions; owner-only AI test on `claude/ai-owner-test`)_
 
 ## Voice follow-ups · 2026-12-27
 
@@ -32,10 +32,12 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   build `d4a1126-my4zfjnw` (PR #21), run 52017081053 (run 5), deployment `a7350b1f`, approved by
   Luis3377 after his go relayed by Cowork.
 
-- **Owner-only live voice prototype (PR #23, `codex/owner-live-voice`), not deployed, paid AI off:**
-  Claude's re-review of `02d9c94` (2026-12-27): all five conditions from `f04f4cc` met; approve for one
-  owner-only trial. Needs Luis's go for that commit, his own Access, OpenAI project, key and hard limit,
-  and admission off afterwards (`docs/OWNER_VOICE.md` on that branch). Nothing set up or spent.
+- **Owner-only live voice trial (PR #23, `codex/owner-live-voice` @ `02d9c94`), not deployed, paid AI
+  off:** Luis made it the priority (2026-12-27) and paused work on the rules-based voice assistant.
+  Claude verified it against OpenAI's and Cloudflare's current docs and rehearsed a whole call locally
+  (real Worker code, real WebRTC, stand-in for OpenAI): all checks pass. One blocker: the reviewed
+  config has no reachable address without a custom domain (reported to ChatGPT on PR #23). Plan and
+  Luis's steps: `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`. Nothing deployed, no key or token, nothing spent.
 - **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
   (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by
@@ -183,6 +185,12 @@ Standing rule: no expenses, nothing published, no tester contact, no production 
 the owner's explicit approval.
 
 ## Decisions needed from the owner
+
+- **Owner voice trial (2026-12-27):** (1) the address: free `workers.dev` (needs ChatGPT's one-line
+  config change) or his own domain; (2) how the Worker is uploaded (recommended: a 7-day Cloudflare
+  API token, "Workers Scripts: Edit", entered in Claude's secure form); (3) the go for deployment with
+  voice off; later (4) the OpenAI project, $5 hard limit, key and pass, and (5) the go for one paid
+  call. Steps in `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`.
 
 Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
 `docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:
