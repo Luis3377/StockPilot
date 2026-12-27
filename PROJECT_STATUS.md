@@ -1,6 +1,22 @@
 # Project status
 
-_Last updated: 2026-12-27 (iPhone keyboard fix `12e628e` approved by Claude Code, awaiting Luis's real-iPhone retest; Ask StockPilot `e1e3dba` live in the private beta as build `e1e3dba-my5fa7h0`, run 7 approved by Luis; owner-only live voice trial done, $0.09, voice off; owner-only AI test on `claude/ai-owner-test`)_
+_Last updated: 2026-12-27 (AI gateway server built and tested with mocks on `claude/ai-core` @ `d46d8ef`, nothing deployed; iPhone keyboard fix `12e628e` approved by Claude Code, awaiting Luis's real-iPhone retest; Ask StockPilot `e1e3dba` live in the private beta as build `e1e3dba-my5fa7h0`, run 7 approved by Luis; owner-only live voice trial done, $0.09, voice off; owner-only AI test on `claude/ai-owner-test`)_
+
+## AI gateway (phase A server) · 2026-12-27
+
+Claude Code built the server half of phase A on `claude/ai-core` (@ `d46d8ef`, contract revision 3 in
+`docs/ai/CONTRACT.md`), all behind mocks: no key, no paid call, no deploy. In `worker/src/gateway/`:
+sign-in through Cloudflare Access, a ledger that reserves the worst case against each person's daily
+and monthly allowance and the total budget before every call (capped at $100 a month in code), a
+signature on every item the model makes, request checks, the OpenAI adapter with `store: false`, the
+routes (status, consent, chat, owner pause/resume/usage) and logs with no content. Its own Worker
+config ships with AI off and real records refused. A beta build now also refuses the AI assistant
+build (`--mode askai`) and any `VITE_AI_*` setting. ChatGPT's `src/ai/assistant/tools.ts` is the one
+tool source; ChatGPT's client needs one change (read `server_item` wrappers). Tests: Worker 211, app
+844, real-build beta guard 12/12. A first chat message reserves about $0.0016 on `gpt-6-luna`
+($0.016 on `gpt-6.1-terra`). Left for phase A: voice sessions on the shared ledger, and an owner
+script for pause and usage. Deploying, a key, the caps, the model, the first users and real records
+are Luis's decisions (listed under "Decisions needed").
 
 ## iPhone keyboard fix · 2026-12-27
 
@@ -209,6 +225,12 @@ Standing rule: no expenses, nothing published, no tester contact, no production 
 the owner's explicit approval.
 
 ## Decisions needed from the owner
+
+- **AI gateway (before any deploy; Cowork is putting these to Luis):** where it's hosted on the same
+  origin (Pages Functions recommended, `docs/ai/CONTRACT.md` §2), the dollar caps (test values $0.50 a
+  day and $3 a month per person, $2 and $10 total), the model (`gpt-6-luna` or `gpt-6.1-terra`), the
+  first people on the AI list, and whether real records may ever be sent. Then his separate go for the
+  key, the deploy and switching AI on.
 
 - **Owner voice, second test (planned by Luis, not approved):** the features he wants (he'll explain),
   then his explicit go for a second paid call with a new trial ID. Until then nothing is pushed to
