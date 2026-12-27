@@ -16,6 +16,7 @@ Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile o
 | Signed out | `302` to Cloudflare Access on the root, `/version.json`, `/manifest.webmanifest`, `/assets/`, `/index.html`, `26050bd3` (root and `/version.json`), and the older `65f1cef3`, `a7350b1f`, `a5f8bec8`, `d0efa57c` |
 | Records | GitHub deployment for `e1e3dba`: success (`f2c84b9` now inactive). Production still `281d57b`; last Pages run Oct 28 |
 | Workers (read-only API) | Unchanged since the voice-off upload: scanner deployment `75122ae5…` (Nov 11), owner voice last changed 03:38 UTC with `VOICE_ENABLED` false |
+| CI run 52064283044 (run 182) on `e1e3dba` | All four jobs pass: test, e2e desktop, e2e mobile, scanner-backend |
 
 Next: Cowork's signed-in retest on Luis's desktop (`docs/beta/ASK_RETEST.md`). On a real iPhone: the
 first microphone tap with the permission prompt, VoiceOver reading each reply once, the keyboard
