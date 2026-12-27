@@ -24,8 +24,12 @@ minute separately from tool rounds; the Stop button's upstream abort confirmed f
 saving and untrusted text) and **voice sessions on the shared ledger**: 60-second blocks reserved
 before each starts, renewal, close and a server cutoff over OpenAI's side channel (from the owner
 trial), the owner's pause ending every call, and voice switched off for everyone if a close can't be
-confirmed. Voice ships off. Worker tests 240. Next on Claude's list: the owner pause and usage script,
-a draft attachments contract, and an owner-only AI test proposal for Luis (prepared, not run).
+confirmed. Voice ships off. Worker tests 240. Then (@ `b139293`): Luis's pause and usage script
+(`scripts/ai-admin/admin.mjs`, his own Access sign-in through `cloudflared`, nothing secret in the
+repository; app tests 857), a draft contract for photos, receipts, invoices, PDFs, CSV and XLSX
+(`docs/ai/ATTACHMENTS.md`, nothing built), and a proposal for an owner-only test of the AI chat on
+demo records (`docs/ai/OWNER_TEST_PROPOSAL.md`, not run). Next for Claude: review ChatGPT's
+`codex/ai-integration` commit when Cowork sends it.
 
 ## iPhone keyboard fix · 2026-12-27
 
@@ -239,7 +243,14 @@ the owner's explicit approval.
   origin (Pages Functions recommended, `docs/ai/CONTRACT.md` §2), the dollar caps (test values $0.50 a
   day and $3 a month per person, $2 and $10 total), the model (`gpt-6-luna` or `gpt-6.1-terra`), the
   first people on the AI list, and whether real records may ever be sent. Then his separate go for the
-  key, the deploy and switching AI on.
+  key, the deploy and switching AI on. For a first owner-only test, `docs/ai/OWNER_TEST_PROPOSAL.md`
+  proposes its own Worker and Luis-only sign-in, $1 a day and $5 a month, an OpenAI hard limit of $5,
+  and demo records only (expected under $0.25 for 100 questions).
+- **Attachments (financial policy, `docs/ai/ATTACHMENTS.md` §10):** how a receipt with several priced
+  lines becomes records. A lot splits cost by *estimated value*, so using printed prices there would
+  mix paid and projected figures; Claude proposes a "by price paid" split. Also: tax and discounts in
+  cost, real documents to OpenAI (and zero retention), and two browser libraries (pdf.js, an XLSX
+  reader).
 
 - **Owner voice, second test (planned by Luis, not approved):** the features he wants (he'll explain),
   then his explicit go for a second paid call with a new trial ID. Until then nothing is pushed to
