@@ -1,0 +1,125 @@
+# Owner-only voice trial (docs/beta/OWNER_VOICE_TRIAL_PLAN.md). Uploads the separate Worker
+# stockpilot-owner-voice from the reviewed commit only. It never touches the beta, production or
+# the scanner Worker.
+#
+# Runs only on a push to claude/owner-voice-deploy. The file owner-voice-stage in that push says
+# which settings to upload:
+#   closed  voice off, no page address: the Worker refuses every request
+#   origin  voice off, page address set
+#   live    voice on (paid calls possible): needs the owner's separate approval first
+#   off     voice off again, page address kept
+# The upload job runs in the GitHub environment "owner-voice", which only the owner approves.
+# Its secrets: CLOUDFLARE_API_TOKEN (Workers Scripts: Edit + Account Settings: Read, short expiry),
+# CLOUDFLARE_ACCOUNT_ID and OWNER_VOICE_ORIGIN (the Worker's workers.dev address). The repository
+# and its Actions logs are public: the address is a secret so the logs hide it.
+name: Owner voice trial (separate Worker)
+
+on:
+  push:
+    branches: [claude/owner-voice-deploy]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-voice
+  cancel-in-progress: false
+
+env:
+  REVIEWED_COMMIT: cca26b3913de10b2980654dd7ab81432a68bc3eb
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      stage: ${{ steps.stage.outputs.stage }}
+    steps:
+      - name: Read the requested stage
+        uses: actions/checkout@v4
+        with:
+          path: request
+      - id: stage
+        run: |
+          stage=$(tr -d '[:space:]' < request/owner-voice-stage)
+          case "$stage" in closed|origin|live|off) ;; *) echo "Unknown stage '$stage'"; exit 1 ;; esac
+          echo "Stage: $stage"
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
+      - name: Check out the reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REVIEWED_COMMIT }}
+          path: app
+      - name: Refuse anything but the reviewed commit
+        working-directory: app
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVIEWED_COMMIT"
+          grep -qx 'name = "stockpilot-owner-voice"' worker/wrangler.voice-owner.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            app/worker/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: app/worker
+      - name: Unit tests (app and Worker)
+        working-directory: app
+        run: |
+          npm test
+          npm run test:worker
+      - name: Build the owner page
+        working-directory: app
+        run: npm run build:voice-owner
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-voice-owner
+          path: app/dist-voice-owner
+          retention-days: 7
+
+  upload:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: owner-voice
+    steps:
+      - name: Check out the reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REVIEWED_COMMIT }}
+      - run: test "$(git rev-parse HEAD)" = "$REVIEWED_COMMIT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-voice-owner
+          path: dist-voice-owner
+      - run: npm ci
+        working-directory: worker
+      - name: Upload the Worker with the stage's settings
+        working-directory: worker
+        env:
+          STAGE: ${{ needs.build.outputs.stage }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OWNER_VOICE_ORIGIN: ${{ secrets.OWNER_VOICE_ORIGIN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "The owner-voice environment's Cloudflare secrets are missing"; exit 1; }
+          case "$STAGE" in
+            closed) vars=() ;;
+            origin|off|live)
+              [[ "$OWNER_VOICE_ORIGIN" =~ ^https://stockpilot-owner-voice\.[a-z0-9-]+\.workers\.dev$ ]] || { echo "OWNER_VOICE_ORIGIN must be the Worker's own workers.dev address"; exit 1; }
+              vars=(--var "OWNER_ORIGIN:$OWNER_VOICE_ORIGIN" --var TRIAL_ID:owner-trial-1)
+              if [ "$STAGE" = live ]; then vars+=(--var VOICE_ENABLED:true); fi ;;
+            *) echo "Unknown stage"; exit 1 ;;
+          esac
+          echo "Stage $STAGE: voice $([ "$STAGE" = live ] && echo ON || echo off), page address $([ "$STAGE" = closed ] && echo empty || echo set)"
+          npx wrangler deploy -c wrangler.voice-owner.toml "${vars[@]}"
