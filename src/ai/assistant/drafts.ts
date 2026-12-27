@@ -160,6 +160,8 @@ export function propose(ctx: CalcContext, cards: Card[], call: Proposal) {
       assumed_zero: card.kind === 'sale' ? assumedZero(card.fields) : undefined,
       projected_profit: card.kind === 'sale' ? amount(ctx, card.profit) : undefined });
   }
-  if (next.length > 40) return invalid('Review or discard outstanding cards first.');
+  if (next.length > 100) return invalid('Review or discard outstanding cards first.');
+  // Keep 100 proposals within the gateway's tool-output budget. IDs are in input order.
+  if (drafts.length > 20) return { cards: next, drafts: drafts.map(({ draft_id }, index) => ({ draft_id, line: index + 1, unsaved: true })) };
   return { cards: next, drafts };
 }

@@ -85,7 +85,8 @@ export interface BidLotPrefill {
   lineBidItemIds: (string | null)[];
 }
 
-function draftFromPrefill(p: BidLotPrefill): Draft {
+export type DocumentLot = { saved: () => void; input: LotInput; sourceDocument: import('../../domain/types').SourceDocument };
+function draftFromPrefill(p: Pick<BidLotPrefill, 'input' | 'lineBidItemIds'>): Draft {
   const { input } = p;
   return {
     name: input.name,
@@ -165,10 +166,11 @@ function toInput(d: Draft): { input: LotInput; typing: Record<string, string> } 
   };
 }
 
-export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean; onClose: () => void; fromBid?: BidLotPrefill | null }) {
+export function LotFormDialog({ open, onClose, fromBid = null, documentLot: prefill }: { documentLot?: DocumentLot; open: boolean; onClose: () => void; fromBid?: BidLotPrefill | null }) {
   const data = useAppState((s) => s.data);
   const { money, currency } = useMoney();
   const toast = useToast();
+  const documentLot = import.meta.env.MODE === 'askai' ? prefill : undefined;
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [step, setStep] = useState(0);
@@ -182,16 +184,17 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
   // Start fresh whenever the dialog opens or closes, so reopening never shows the last lot.
   // (Unsaved scan photos were already discarded by close().)
   useEffect(() => {
-    setDraft(fromBid ? draftFromPrefill(fromBid) : emptyDraft());
+    setDraft(documentLot ? draftFromPrefill({ input: documentLot.input, lineBidItemIds: [] }) : fromBid ? draftFromPrefill(fromBid) : emptyDraft());
     setStep(0);
     setErrors({});
     createdPhotos.current = [];
     saved.current = false;
-  }, [open, fromBid]);
+  }, [open, fromBid, documentLot]);
 
   const categories = useMemo(() => knownCategories(data), [data]);
 
   const { input, typing } = toInput(draft);
+  if (documentLot && !input.purchaseDate) typing.purchaseDate = 'Enter the purchase date.';
   const totalCents = toCents(input.purchasePrice ?? 0) + input.extraCosts.reduce((c, x) => c + toCents(x.amount ?? 0), 0);
   // The review step re-splits live as estimates change, and shows why when it can't.
   let preview: Allocation | null = null;
@@ -322,12 +325,14 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
         const src = resolveSource(made.data, draft.source, draft.sourceType);
         let next = src.sourceId ? assignSource(src.data, 'lot', made.lot.id, src.sourceId, undefined, { newRecord: true }) : src.data;
         next = linkToSession(next, 'lot', made.lot.id, draft.sessionId || null);
+        if (documentLot) next = { ...next, lots: next.lots.map(l => l.id === made.lot.id ? { ...l, sourceDocument: documentLot.sourceDocument } : l) };
         return { ...made, data: next };
       });
       saved.current = true;
       toast.success(`Saved “${r.lot.name}” and added ${plural(r.items.length, 'item')} to inventory.${fromBid ? ' The plan’s original estimate is kept for comparison.' : ''}`);
-      onClose();
-      navigate(`/inventory/lots/${r.lot.id}`);
+      if (documentLot) documentLot.saved();
+      else onClose();
+      if (!documentLot) navigate(`/inventory/lots/${r.lot.id}`);
     } catch (e) {
       if (!isDomainError(e)) throw e;
       setErrors(Object.keys(e.fields).length ? e.fields : { form: e.message });
@@ -562,7 +567,8 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
 
       {step === 2 && (
         <div className="space-y-4" data-testid="lot-step-review">
-          <MethodChoice value={draft.method} onChange={(m) => set('method', m)} />
+          {documentLot ? <p>Equal cost per unit. Printed prices are for reference only.</p> :
+            <MethodChoice value={draft.method} onChange={(m) => set('method', m)} />}
           {draft.method === 'relative_value' ? (
             <p className="text-sm text-ink-2">
               Each item’s share = total cost × (its estimated resale value ÷ all items’ estimated resale value). Items you expect to sell for more carry more of the cost.

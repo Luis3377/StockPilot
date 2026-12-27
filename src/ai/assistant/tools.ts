@@ -47,7 +47,7 @@ export const tools = [
   tool('slow_movers', 'Stock without a sale for at least min_days. Null uses Settings.', { min_days: optional(count(36500)), limit }),
   tool('restock_candidates', 'Low-stock alerts and recent sales, without ordering anything.', { limit }),
   tool('propose_purchase', 'One unsaved review card per line. Require exactly one of total_cost or unit_cost. Ask if unclear. Dates YYYY-MM-DD. Money in currency units.', {
-    items: { type: 'array', minItems: 1, maxItems: 20, items: object({ name: string(), quantity, ...purchase }) },
+    items: { type: 'array', minItems: 1, maxItems: 100, items: object({ name: string(), quantity, ...purchase }) },
   }),
   tool('propose_sale', 'Draft only. Use an exact item ID. Require total_price or unit_price, never both. Ask if unclear. Fees and shipping are totals in currency units. Leave unknown costs null. Disclose assumed_zero costs and stock_warnings.', {
     item_id: string(), quantity, ...sale,
@@ -91,7 +91,7 @@ export function validArguments(name: string, args: unknown): boolean {
 }
 
 export function parseArguments(raw: string): Record<string, unknown> | null {
-  if (raw.length > 16384) return null;
+  if (raw.length > 98304) return null;
   try {
     const obj = JSON.parse(raw);
     return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : null;

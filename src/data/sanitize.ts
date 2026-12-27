@@ -133,6 +133,20 @@ function arr(o: Obj, key: string, where: string): unknown[] {
   return v;
 }
 
+// Optional, backwards compatible provenance. Never deserialize a page or OCR text.
+function provenance(raw: unknown) {
+  const hash = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{64}$/.test(s);
+  if (!isObj(raw) || !hash(raw.sha256) || typeof raw.addedAt !== 'string' || !isValidISODate(raw.addedAt)) return {};
+  const kind = raw.kind;
+  if (kind !== 'receipt' && kind !== 'invoice' && kind !== 'order_confirmation' && kind !== 'packing_slip' && kind !== 'item_photo') return {};
+  const sourceDocument: import('../domain/types').SourceDocument = {
+    kind, sha256: raw.sha256, addedAt: raw.addedAt,
+    ...(Array.isArray(raw.otherPages) ? { otherPages: raw.otherPages.filter(hash).slice(0, 3) } : {}),
+    ...(hash(raw.purchaseKey) ? { purchaseKey: raw.purchaseKey } : {}),
+  };
+  return { sourceDocument };
+}
+
 function sanitizeItem(raw: unknown, n: number): Item {
   const where = `Item ${n}`;
   if (!isObj(raw)) fail(where, 'is not an object');
@@ -143,6 +157,7 @@ function sanitizeItem(raw: unknown, n: number): Item {
   return {
     id: str(raw, 'id', where, true),
     name: str(raw, 'name', where, true),
+    ...provenance(raw.sourceDocument),
     sku: str(raw, 'sku', where),
     category: str(raw, 'category', where),
     quantity: num(raw, 'quantity', where, { integer: true, min: 0 }),
@@ -352,6 +367,7 @@ function sanitizeLot(raw: unknown, n: number): Lot {
   return {
     id: str(raw, 'id', where, true),
     name: str(raw, 'name', where, true),
+    ...provenance(raw.sourceDocument),
     purchasePrice: num(raw, 'purchasePrice', where, { min: 0 }),
     extraCosts: arr(raw, 'extraCosts', where).map((c) => sanitizeExtraCost(c, where)),
     purchaseDate: optDate(raw, 'purchaseDate', where),

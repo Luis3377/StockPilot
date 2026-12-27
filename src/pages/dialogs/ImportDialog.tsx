@@ -11,7 +11,14 @@ import { useToast } from '../../ui/Toast';
 import { plural, pluralWord } from '../../domain/format';
 import { useMoney } from '../../lib/hooks';
 
-export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+type Bulk = {
+  preview: ImportPreview;
+  apply: (data: import('../../domain/types').AppData) => ReturnType<typeof applyInventoryImport>;
+  saved: () => void;
+};
+export function ImportDialog({ open, onClose, initial: selected, bulk: proposed }: { bulk?: Bulk; initial?: { name: string; text: string }; open: boolean; onClose: () => void }) {
+  const initial = import.meta.env.MODE === 'askai' ? selected : undefined;
+  const bulk = import.meta.env.MODE === 'askai' ? proposed : undefined;
   const data = useAppState((s) => s.data);
   const practicing = useAppState((s) => s.dataset === 'practice');
   const collector = useAppState((s) => s.settings.mode === 'collector');
@@ -26,14 +33,14 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
   // nothing typed straight after opening is overwritten.
   useLayoutEffect(() => {
     if (open) {
-      setFileName('');
-      setText(null);
+      setFileName(initial?.name ?? '');
+      setText(initial?.text ?? null);
       setHandling('skip');
       setError(null);
     }
-  }, [open]);
+  }, [open, initial]);
 
-  const preview: ImportPreview | null = text === null ? null : previewInventoryImport(text, data);
+  const preview: ImportPreview | null = bulk?.preview ?? (text === null ? null : previewInventoryImport(text, data));
   const duplicates = preview?.rows.filter((r) => r.duplicateOf).length ?? 0;
   const fresh = (preview?.rows.length ?? 0) - duplicates;
   const willImport = fresh + (handling === 'update' ? duplicates : 0);
@@ -58,7 +65,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
     if (!preview) return;
     let result: ReturnType<typeof applyInventoryImport>;
     try {
-      result = store.importInventory((d) => applyInventoryImport(d, preview, handling));
+      result = store.importInventory((d) => bulk ? bulk.apply(d) : applyInventoryImport(d, preview, handling));
     } catch (e) {
       // e.g. purchase dates in a closed month
       toast.error(isDomainError(e) || e instanceof PracticeLockError ? e.message : 'The import could not be applied. Your data was not changed.');
@@ -69,7 +76,8 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
     if (result.skipped) parts.push(`${result.skipped} duplicates skipped`);
     if (result.failed.length) parts.push(`${result.failed.length} failed`);
     toast.success(`Import finished: ${parts.join(', ')}.`);
-    onClose();
+    if (bulk) bulk.saved();
+    else onClose();
   };
 
   return (
@@ -78,15 +86,15 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
       confirmDiscard={false}
       open={open}
       onClose={onClose}
-      title="Import inventory from CSV"
-      description="Spreadsheet exports from Excel, Google Sheets or other apps work."
+      title={bulk ? "Confirm new inventory" : "Import inventory from CSV"}
+      description={bulk ? "Check every new item before saving. Existing stock stays separate." : "Spreadsheet exports from Excel, Google Sheets or other apps work."}
       size="lg"
       testId="import-dialog"
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{bulk ? "Back to drafts" : "Cancel"}</Button>
           <Button variant="primary" onClick={run} disabled={practicing || !preview || willImport === 0}>
-            {willImport > 0 ? `Import ${plural(willImport, 'item')}` : 'Import'}
+            {willImport > 0 ? `${bulk ? 'Save' : 'Import'} ${plural(willImport, 'item')}` : 'Import'}
           </Button>
         </>
       }
@@ -97,7 +105,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
             {PRACTICE_DATA_LOCK}
           </p>
         )}
-        <div className="rounded-2xl border border-dashed border-line-strong bg-surface-2 p-5 text-center">
+        {!bulk && <div className="rounded-2xl border border-dashed border-line-strong bg-surface-2 p-5 text-center">
           <FileUp className="mx-auto mb-2 size-6 text-ink-2" />
           <p className="text-sm text-ink-2">
             {fileName ? (
@@ -117,7 +125,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
             </Button>
           </div>
           <input ref={inputRef} type="file" accept=".csv,text/csv" className="sr-only" aria-label="CSV file to import" data-testid="import-file" onChange={(e) => void choose(e.target.files?.[0])} />
-        </div>
+        </div>}
         {error && <p className="text-sm text-bad-text">{error}</p>}
 
         {preview && preview.missingColumns.length > 0 && (
@@ -150,7 +158,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
                 />
               </div>
             )}
-            {preview.rows.length > 0 && <PreviewRows rows={preview.rows} collector={collector} />}
+            {preview.rows.length > 0 && <PreviewRows rows={preview.rows} collector={collector} all={!!bulk} />}
             {preview.ignoredColumns.length > 0 && <p className="text-xs text-muted">Ignored columns: {preview.ignoredColumns.join(', ')}</p>}
             {preview.errors.length > 0 && (
               <IssueList title={`${plural(preview.errors.length, 'row')} will be skipped`} issues={preview.errors} tone="bad" />
@@ -175,9 +183,9 @@ const PREVIEW_LIMIT = 50;
  * The rows that will be imported, with the amounts as they'll be saved, so a misread amount can be
  * caught before anything changes (SP-018).
  */
-function PreviewRows({ rows, collector }: { rows: ImportRow[]; collector: boolean }) {
+function PreviewRows({ rows, collector, all }: { rows: ImportRow[]; collector: boolean; all: boolean }) {
   const { money } = useMoney();
-  const shown = rows.slice(0, PREVIEW_LIMIT);
+  const shown = all ? rows : rows.slice(0, PREVIEW_LIMIT);
   return (
     <div className="rounded-xl border border-line">
       <h3 className="border-b border-line px-3 py-2 text-sm font-medium text-ink">What will be imported</h3>

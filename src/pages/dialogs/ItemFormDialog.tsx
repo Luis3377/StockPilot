@@ -27,6 +27,7 @@ import type { ItemDraft } from '../../domain/voice';
 
 interface Props {
   draft?: ItemDraft;
+  documentItem?: { saved: () => void; sourceDocument: import('../../domain/types').SourceDocument; identifier: string; brand: string };
   open: boolean;
   itemId: string | null;
   /** Opened from "Scan with AI": highlight the scanner. */
@@ -105,7 +106,8 @@ function AiLabel({ text, on }: { text: string; on: boolean }) {
   );
 }
 
-export function ItemFormDialog({ open, itemId, scan = false, draft, onClose }: Props) {
+export function ItemFormDialog({ open, itemId, scan = false, draft, documentItem: prefill, onClose }: Props) {
+  const documentItem = import.meta.env.MODE === 'askai' ? prefill : undefined;
   const data = useAppState((s) => s.data);
   const settings = useAppState((s) => s.settings);
   const toast = useToast();
@@ -145,7 +147,7 @@ export function ItemFormDialog({ open, itemId, scan = false, draft, onClose }: P
       if (draft && (!itemId || (import.meta.env.MODE === 'askai' && item))) {
         const { source, name, quantity, unitCost, condition, purchaseDate } = draft;
         setSource(item && !source ? sourceDraft() : { text: source, type: guessSourceType(source), sessionId: '' });
-        setForm({ ...start, name, category: import.meta.env.MODE === 'askai' ? draft.category ?? start.category : start.category, quantity: String(quantity), unitCost: moneyText(unitCost), condition, purchaseDate });
+        setForm({ ...start, ...(documentItem && { sku: documentItem.identifier, notes: documentItem.brand }), name, category: import.meta.env.MODE === 'askai' ? draft.category ?? start.category : start.category, quantity: String(quantity), unitCost: moneyText(unitCost), condition, purchaseDate });
       } else {
         setSource(sourceDraft());
         setForm(start);
@@ -277,6 +279,7 @@ export function ItemFormDialog({ open, itemId, scan = false, draft, onClose }: P
         const src = resolveSource(r.data, source.text, source.type);
         let next = assignSource(src.data, 'item', r.item.id, src.sourceId, undefined, { newRecord: !item });
         next = linkToSession(next, 'item', r.item.id, source.sessionId || null);
+        if (documentItem && !item) next = { ...next, items: next.items.map(i => i.id === r.item.id ? { ...i, sourceDocument: documentItem.sourceDocument } : i) };
         return { ...r, data: next };
       });
       saved.current = true;
@@ -288,7 +291,8 @@ export function ItemFormDialog({ open, itemId, scan = false, draft, onClose }: P
         forgetPhotos(removed);
       }
       toast.success(item ? `Saved changes to "${result.item.name}"` : `Added "${result.item.name}" to your ${settings.mode === 'collector' ? 'collection' : 'inventory'}`);
-      onClose();
+      if (documentItem) documentItem.saved();
+      else onClose();
     } catch (err) {
       if (isDomainError(err) && Object.keys(err.fields).length) showErrors(err.fields);
       else toast.error(isDomainError(err) ? err.message : 'The item could not be saved.');

@@ -14,7 +14,16 @@ export interface ValuePoint {
   value: number;
 }
 
+export interface SourceDocument {
+  sha256: string;
+  otherPages?: string[];
+  kind: 'receipt' | 'invoice' | 'packing_slip' | 'order_confirmation' | 'item_photo';
+  addedAt: string;
+  purchaseKey?: string;
+}
+
 export interface Item {
+  sourceDocument?: SourceDocument;
   id: string;
   name: string;
   sku: string;
@@ -226,6 +235,7 @@ export interface LotChange {
 }
 
 export interface Lot {
+  sourceDocument?: SourceDocument;
   id: string;
   name: string;
   /** What was paid for the lot itself. */
