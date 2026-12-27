@@ -33,11 +33,18 @@ it('permits one attempt and returns only the audio answer', async () => {
   expect(await first.json()).toEqual({ sdp: 'v=0 answer' });
   expect(provider.mock.calls[0][0]).toBe('https://api.openai.com/v1/live/sessions');
   const payload = JSON.parse(String(provider.mock.calls[0][1]?.body));
-  expect(payload.session.delegation.responses.parallel_tool_calls).toBe(false);
+  expect(payload.session.client.data_channel.allowed_client_events).toEqual([
+    'response.item.create', 'response.create', 'session.close',
+  ]);
+  expect(payload.session.store).toBe(false);
+  expect(payload.session.delegation.responses).not.toHaveProperty('store');
+  expect(payload.session.delegation.responses).toMatchObject({
+    parallel_tool_calls: false, max_output_tokens: 1000, reasoning: { effort: 'low' }, service_tier: 'default',
+  });
   expect(payload.session.delegation.responses.tools.every((tool: { strict: boolean }) => tool.strict)).toBe(true);
   expect(payload.transport.sdp).toBe(offer);
   expect(payload.session.delegation.responses.tools.map((t: { name: string }) => t.name)).toEqual(
-    ['inventory', 'purchase', 'sale', 'what_if', 'target']);
+    ['inventory', 'purchase', 'rename_purchase', 'sale', 'what_if', 'target']);
   expect((await voiceRequest(request(), env, { claim, arm }, provider)).status).toBe(409);
   expect(provider).toHaveBeenCalledTimes(1);
 });

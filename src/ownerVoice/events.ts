@@ -5,11 +5,15 @@ type Event = { delegation_id?: string; event?: { type: string; response?: { id?:
 
 // Live forwards completed function items separately from the response snapshot.
 // Ignore partial, duplicate and cancelled work, then continue once per batch.
-export function toolEvents(demo: Demo, send: (command: object) => void, changed: (error?: string) => void) {
+export function toolEvents(demo: Demo, send: (command: object) => void, changed: (error?: string) => void,
+  stop: (message: string) => void) {
+  let consecutive = 0;
+  let total = 0;
+  let stopped = false;
   const seen = new Set<string>();
   const pending = new Map<string, { id: string; calls: Call[] }>();
   return ({ delegation_id: delegation, event }: Event) => {
-    if (!delegation || !event) return;
+    if (stopped || !delegation || !event) return;
     const id = event.response?.id;
     if (event.type === 'response.created' && id) {
       pending.set(delegation, { id, calls: [] });
@@ -27,7 +31,21 @@ export function toolEvents(demo: Demo, send: (command: object) => void, changed:
     }
     if (id !== batch.id || !['response.completed', 'response.failed', 'response.incomplete', 'response.cancelled'].includes(event.type)) return;
     pending.delete(delegation);
-    if (event.type !== 'response.completed' || !batch.calls.length) return;
+    if (event.type !== 'response.completed') return;
+    if (!batch.calls.length) {
+      consecutive = 0;
+      return;
+    }
+    // Count each batch that would send response.create. Stop BEFORE executing
+    // any over-limit tool, even if the next call has a fresh delegation ID.
+    consecutive++;
+    total++;
+    if (consecutive > 4 || total > 12) {
+      stopped = true;
+      pending.clear();
+      stop('Tool limit reached. Call ended. Review any unsaved draft.');
+      return;
+    }
     for (const call of batch.calls) {
       const result = demo.run(call.name, call.arguments);
       changed(result.error);

@@ -46,7 +46,7 @@ it.each([{ quantity: 1.5 }, { quantity: '2' }, { quantity: 0 }, { basis: 'guess'
 
 it('waits for completion, handles repeated events only once and ignores cancelled work', () => {
   const d = new Demo(), send = vi.fn();
-  const handler = toolEvents(d, send, vi.fn());
+  const handler = toolEvents(d, send, vi.fn(), vi.fn());
   const call = { type: 'function_call', call_id: 'c', name: 'sale', arguments: JSON.stringify(sale) };
   const emit = (type: string, id: string, item?: typeof call) =>
     handler({ delegation_id: id, event: { type: 'response.' + type, response: { id }, item } });
@@ -102,4 +102,61 @@ it('targets a profit on stock without reading or replacing a pending purchase', 
   expect(d.run('target', JSON.stringify({ ...target, quantity: 7 })).error).toContain('Only 6');
   expect(d.run('target', JSON.stringify({ ...target, sku: 'missing' })).error).toBeTruthy();
   expect(d.draft).toEqual(before);
+});
+
+it('keeps a good purchase reviewable across invalid unrelated calls', () => {
+  const d = new Demo();
+  d.run('purchase', JSON.stringify(order));
+  const before = d.draft;
+  for (const [name, raw] of [
+    ['sale', JSON.stringify({ ...sale, quantity: 0 })],
+    ['purchase', JSON.stringify({ ...order, name: 'Monitor', quantity: 0 })],
+    ['purchase', '{'],
+    ['purchase', '{}'],
+    ['rename_purchase', JSON.stringify({ currentName: 'Other', newName: 'Screen' })],
+  ]) {
+    expect(d.run(name, raw).error).toBeTruthy();
+    expect(d.draft).toEqual(before);
+    expect(d.blocked).toBe(false);
+  }
+  expect(d.confirm()).toBe(true);
+});
+
+it('only blocks invalid sale edits targeting the pending SKU, until corrected', () => {
+  const d = new Demo();
+  d.run('sale', JSON.stringify(sale));
+  d.run('purchase', JSON.stringify({ ...order, quantity: 0 }));
+  d.run('sale', JSON.stringify({ ...sale, quantity: 0, sku: 'SP-0002' }));
+  expect(d.blocked).toBe(false);
+  d.run('sale', JSON.stringify({ ...sale, quantity: 0 }));
+  expect(d.confirm()).toBe(false);
+  d.run('sale', JSON.stringify({ ...sale, quantity: 1 }));
+  expect(d.confirm()).toBe(true);
+});
+
+it('renames just the pending purchase, preserving split cost and refusing stale references', () => {
+  const d = new Demo();
+  d.run('purchase', JSON.stringify(order));
+  const rename = { currentName: order.name, newName: 'Game controllers' };
+  expect(d.run('rename_purchase', JSON.stringify(rename)).unsaved)
+    .toMatchObject({ name: rename.newName, quantity: order.quantity, total: order.amount });
+  expect(d.run('rename_purchase', JSON.stringify({ ...rename, newName: 'Other' })).error).toBeTruthy();
+  expect(d.run('purchase', JSON.stringify(order)).error).toBeTruthy();
+  expect(d.confirm()).toBe(true);
+  expect(d.items.at(-1)).toMatchObject({ name: rename.newName, quantity: 30, unitCost: 16.6667 });
+  expect(d.items[1].name).toBe('Game controller');
+  expect(d.run('rename_purchase', JSON.stringify(rename)).error).toBeTruthy();
+});
+
+it('a rename cannot change the price or clear an outstanding invalid quantity', () => {
+  const d = new Demo();
+  d.run('purchase', JSON.stringify(order));
+  const rename = { currentName: order.name, newName: 'Stereo' };
+  expect(d.run('rename_purchase', JSON.stringify({ ...rename, amount: 0 })).error).toBeTruthy();
+  expect(d.draft).toMatchObject({ name: order.name, total: order.amount });
+  d.run('purchase', JSON.stringify({ ...order, quantity: 0 }));
+  expect(d.run('rename_purchase', JSON.stringify(rename)).error).toBeTruthy();
+  expect(d.confirm()).toBe(false);
+  d.run('purchase', JSON.stringify(order));
+  expect(d.confirm()).toBe(true);
 });

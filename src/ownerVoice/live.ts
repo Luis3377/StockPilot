@@ -36,7 +36,7 @@ export function connect(pass: string, demo: Demo, audio: HTMLAudioElement, ui: L
     } else release();
     ui.ended(message);
   }
-  const handle = toolEvents(demo, command => channel!.send(JSON.stringify(command)), ui.changed);
+  const handle = toolEvents(demo, command => channel!.send(JSON.stringify(command)), ui.changed, end);
   function receive({ data }: MessageEvent) {
     try {
       const msg = JSON.parse(data);

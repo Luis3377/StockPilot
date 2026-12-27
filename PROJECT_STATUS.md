@@ -7,8 +7,9 @@ _Updated 2026-12-26. The beta ref was at `d4a1126` when checked. No deploy made 
 `codex/owner-live-voice` adds a separate, disabled GPT-Live trial based on
 `codex/voice-followups` at `f2c84b9`. The Worker now schedules an independent
 three-minute shutdown, verifies the close acknowledgement and retries if needed.
-The demo protects unsaved transactions and calculates targets for stock SKUs.
-Temporary demo records only. The next
+The Worker restricts page commands and pins delegated response settings.
+The browser stops excess tool rounds. Temporary demo drafts support name
+corrections and stay reviewable after unrelated invalid requests. The next
 step is Claude Code review and Cowork retest on the same commit using the
 [owner voice guide](docs/OWNER_VOICE.md). Real microphone behavior remains unverified.
 The earlier entries below describe the preceding branches.

@@ -24,6 +24,10 @@ export const tools = [
   tool('purchase', 'Prepare or correct an unsaved purchase for today.', {
     name: { type: 'string', description: 'Item or lot name supplied by the owner.' }, ...price,
   }),
+  tool('rename_purchase', 'Correct only a misheard name on the current unsaved purchase. Never substitute a new transaction.', {
+    currentName: { type: 'string', description: 'Existing purchase name from inventory.' },
+    newName: { type: 'string', description: 'Corrected name explicitly given by the owner.' },
+  }),
   tool('sale', 'Prepare or correct an unsaved sale from demo inventory for today.', { sku, ...selling }),
   tool('what_if', 'Project a hypothetical sale without changing anything. For a pending purchase use DRAFT as sku and spread the full purchase cost over the sellable quantity. Otherwise use a stock SKU.', { sku, ...selling }),
   tool('target', 'Minimum price each for a desired total profit after fees and shipping. Use a stock SKU for the requested units or DRAFT to recover the entire unsaved purchase cost.', {
@@ -32,22 +36,30 @@ export const tools = [
   }),
 ];
 
-export function argumentsFor(name: string, input: string): Record<string, unknown> | null {
+// Decode once so the draft can check identity before a failed field validation
+// blocks review. Never apply values until they pass the full schema.
+export function parseArguments(input: string): Record<string, unknown> | null {
+  if (input.length > 2048) return null;
+  try {
+    const obj = JSON.parse(input);
+    return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : null;
+  } catch { return null; }
+}
+
+export function validArguments(name: string, obj: Record<string, unknown>): boolean {
   const spec = tools.find(t => t.name === name);
-  if (!spec || input.length > 2048) return null;
-  let obj;
-  try { obj = JSON.parse(input); } catch { return null; }
+  if (!spec) return false;
   const { required, properties } = spec.parameters;
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj) || Object.keys(obj).length !== required.length) return null;
+  if (Object.keys(obj).length !== required.length) return false;
   for (const k of required) {
     const field = properties[k], v = obj[k];
-    if (!Object.hasOwn(obj, k)) return null;
+    if (!Object.hasOwn(obj, k)) return false;
     if (field.type === 'string') {
-      if (typeof v !== 'string' || !v.trim() || v.length > 80 || /[\x00-\x1f]/.test(v) || (field.enum && !field.enum.includes(v))) return null;
+      if (typeof v !== 'string' || !v.trim() || v.length > 80 || /[\x00-\x1f]/.test(v) || (field.enum && !field.enum.includes(v))) return false;
     } else if (field.type === 'integer') {
-      if (!Number.isInteger(v) || v < 1 || v > 10000) return null;
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 10000) return false;
     } else if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1000000 ||
-        Number(v.toFixed(2)) !== v || (k === 'feePercent' && v > 100)) return null;
+        Number(v.toFixed(2)) !== v || (k === 'feePercent' && v > 100)) return false;
   }
-  return obj;
+  return true;
 }

@@ -36,6 +36,15 @@ async function mockVoice(page: Page, delay = false) {
       readyState: 'open', close() {}, onmessage(_m: { data: string }) {},
     };
     function emit(data: unknown) { channel.onmessage({ data: JSON.stringify(data) }); }
+    window.addEventListener('trial-loop', () => {
+      for (let i = 1; i <= 4; i++) {
+        const id = 'more-' + i;
+        for (const type of ['response.created', 'response.output_item.done', 'response.completed']) {
+          emit({ type: 'response.event', delegation_id: id, event: { type, response: { id },
+            item: { type: 'function_call', name: 'inventory', call_id: id, arguments: '{}' } } });
+        }
+      }
+    });
     Object.defineProperty(window, 'RTCPeerConnection', { value: class {
       iceGatheringState = 'complete';
       addTrack() {}
@@ -86,4 +95,15 @@ test('ending before microphone permission is granted cancels startup', async ({ 
   await page.evaluate(() => window.dispatchEvent(new Event('allow')));
   await expect(page.locator('body')).toHaveAttribute('data-stopped', 'yes');
   expect(attempts).toEqual(0);
+});
+
+test('a simulated tool loop releases the microphone and keeps the draft for review', async ({ page }) => {
+  await mockVoice(page);
+  await expect(page.getByText('Unsaved sale')).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('trial-loop')));
+  await expect(page.getByRole('status')).toContainText('Tool limit reached');
+  await expect(page.locator('body')).toHaveAttribute('data-stopped', 'yes');
+  await expect(page.locator('body')).toHaveAttribute('data-closed', 'yes');
+  await expect(page.getByText('Review draft')).toBeVisible();
+  await expect(page.getByText('× 6')).toBeVisible();
 });

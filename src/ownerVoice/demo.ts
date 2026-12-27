@@ -3,7 +3,7 @@ import { computeSale } from '../domain/calc';
 import { todayISO } from '../domain/dates';
 import { exactPerUnit, fromCents, multiplyMoney, roundMoney, sumMoney, toCents } from '../domain/money';
 import { emptyData, type AppData } from '../domain/types';
-import { argumentsFor } from './contract';
+import { parseArguments, validArguments } from './contract';
 
 export type Preview = {
   kind: 'purchase' | 'sale' | 'what_if' | 'target';
@@ -19,7 +19,7 @@ function stock(data: AppData) {
 export class Demo {
   private data = addItem(addItem(emptyData(), { name: 'Desk lamp', quantity: 6, unitCost: 10 }).data,
     { name: 'Game controller', quantity: 4, unitCost: 15 }).data;
-  private pending?: { preview: Preview; next: AppData; identity: string };
+  private pending?: { preview: Preview; next: AppData; identity: string; purchaseId?: string };
   comparison?: Preview;
   blocked = false;
   get items() { return stock(this.data); }
@@ -36,19 +36,32 @@ export class Demo {
 
   run(name: string, raw: string) {
     const edit = name === 'purchase' || name === 'sale';
-    const args = argumentsFor(name, raw);
-    if (!args) {
-      if (edit) this.blocked = true;
+    const args = parseArguments(raw);
+    const target = name === 'purchase' ? args?.name : args?.sku;
+    const identity = typeof target !== 'string' ? '' : name === 'purchase' ? target.trim().toLowerCase() : target;
+    // A malformed attempt at a different transaction must leave the original
+    // draft reviewable. Only a known matching edit can invalidate it.
+    if (edit && this.pending && (this.pending.preview.kind !== name || !identity || this.pending.identity !== identity)) {
+      return { error: 'I kept the current draft. End the call and confirm or discard it before starting another transaction.' };
+    }
+    if (edit && this.pending) this.blocked = true;
+    if (!args || !validArguments(name, args)) {
       return { error: 'Unsupported request or invalid values. Clarify the details.' };
     }
     if (name === 'inventory') return { items: this.items, draft: this.draft, correctionNeeded: this.blocked };
-    // A different item or direction is a new transaction. Reject it before
-    // changing even the review state of the original draft.
-    const identity = name === 'purchase' ? String(args.name).trim().toLowerCase() : String(args.sku);
-    if (edit && this.pending && (this.pending.preview.kind !== name || this.pending.identity !== identity)) {
-      return { error: 'I kept the current draft. End the call and confirm or discard it before starting another transaction.' };
+    if (name === 'rename_purchase') {
+      const pending = this.pending;
+      if (!pending?.purchaseId || this.blocked || pending.identity !== String(args.currentName).trim().toLowerCase()) {
+        return { error: 'Check the current purchase name and resolve any outstanding correction first.' };
+      }
+      const corrected = String(args.newName).trim();
+      // Keep the original ID, date, exact unit cost and every existing stock item.
+      const items = pending.next.items.map(i => i.id === pending.purchaseId ? { ...i, name: corrected } : i);
+      this.pending = { ...pending, identity: corrected.toLowerCase(), next: { ...pending.next, items },
+        preview: { ...pending.preview, name: corrected } };
+      this.comparison = undefined;
+      return { unsaved: this.draft };
     }
-    if (edit) this.blocked = true;
     this.comparison = undefined;
     // The shared tool schema has checked the primitive type of every field used below.
     const { quantity, amount, feePercent, fees, shipping, desiredProfit } = args as Record<string, number>;
@@ -59,7 +72,7 @@ export class Demo {
         const item = { name: String(args.name).trim(), quantity, unitCost: exactPerUnit(total, quantity), purchaseDate: todayISO() };
         const result = addItem(this.data, item);
         if (multiplyMoney(result.item.unitCost, quantity) !== total) return { error: 'Cannot split that total exactly.' };
-        this.pending = { identity, next: result.data, preview: { kind: name, name: item.name, quantity, total } };
+        this.pending = { identity, purchaseId: result.item.id, next: result.data, preview: { kind: name, name: item.name, quantity, total } };
         this.blocked = false;
         return { unsaved: this.draft };
       }

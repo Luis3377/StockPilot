@@ -5,6 +5,21 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — PR #23 review fixes after `c70b9c6`
+
+App and Worker typechecks, the owner build, 861 app tests, 93 Worker tests,
+10 owner browser checks and a packaging dry run passed. The separate beta
+build excluded the owner controls, endpoints and rename tool. In the simulated
+Cloudflare runtime one of three concurrent attempts started a session and the
+server retried shutdown successfully.
+
+Regression checks cover SP-053, explicit purchase renames, the three permitted
+client events, storage and delegated response settings. The browser stops before
+the fifth consecutive or thirteenth total tool round. Desktop and iPhone-sized
+Chromium simulations verified microphone stop, close request and draft review
+after an excessive loop. No live call, real phone, account change or deployment.
+Actual provider acceptance, timing and charges remain unverified.
+
 ## 2026-12-26 — Owner voice retest after Cowork review
 
 Included PR #22 at `f2c84b9`. Both typechecks, the owner build, 855 app tests,

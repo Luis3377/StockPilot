@@ -32,8 +32,11 @@ Review and confirm the demo purchase, then reload. Only the original demo stock
 should remain. The sample dialogue is scripted to demonstrate the math.
 
 Check the regression cases in `src/ownerVoice/demo.test.ts`. With a controller
-purchase pending, a lamp sale must leave the purchase available for review.
-Changing transaction type, purchase name or sale SKU requires confirmation or
+purchase pending, a lamp sale must leave the purchase available for review,
+even if the sale quantity is zero. An invalid quantity on that same purchase
+blocks confirmation until corrected or discarded. To correct a misheard name,
+use `rename_purchase` with the current and corrected names. It changes only
+the pending purchase name. A different transaction requires confirmation or
 discard first. A repeat of the same item and direction is treated as a correction.
 A $10 desk lamp with $5 desired profit and no expenses should target $15. Use
 the inventory SKU for a stock target and `DRAFT` for the whole pending lot.
@@ -57,6 +60,13 @@ this step. Any change needs fresh review and retest.
   checks structured inputs and computes results. No model tool confirms a draft.
   End the call, then review and manually confirm to change only in-memory demo stock.
   Review is essential because the model can still misunderstand speech.
+- The page can send only `response.item.create`, `response.create` and
+  `session.close` over the data channel. The Worker excludes `session.update`.
+  Each delegated response uses the default service tier, low reasoning effort
+  and a 1,000-token output limit. The browser permits four tool rounds in a row
+  and twelve across the call. A completed response without tools resets only
+  the consecutive count. Before running an excess round, the page stops the
+  microphone and requests closure. These client limits do not enforce a spending cap.
 - Each approved trial ID permits one session creation attempt, including failures.
   The browser closes on exit or after three minutes. Independently, before returning
   the SDP answer the Worker stores the provider session ID and arms a Durable Object
@@ -105,8 +115,12 @@ this step. Any change needs fresh review and retest.
 ## API checks
 
 The [Live session creation reference](https://developers.openai.com/api/reference/resources/live/methods/create)
-lists `parallel_tool_calls` under delegated Responses configuration and `strict` on
-each function tool. The [server controls guide](https://developers.openai.com/api/docs/guides/voice-server-controls)
+places `allowed_client_events` under `session.client.data_channel`. The fields
+`parallel_tool_calls`, `max_output_tokens`, `reasoning.effort` and `service_tier`
+belong under `session.delegation.responses`, with `strict` on each function tool.
+The Worker sets `session.store` to false for session forking and recording download.
+The reference lists no separate delegated `store` field. This setting alone
+does not guarantee zero data retention. The [server controls guide](https://developers.openai.com/api/docs/guides/voice-server-controls)
 documents closing over the [sideband](https://developers.openai.com/api/reference/resources/live/sideband-websocket).
 See also [WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc),
 [delegation](https://developers.openai.com/api/docs/guides/live-delegation),
