@@ -32,13 +32,16 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   build `d4a1126-my4zfjnw` (PR #21), run 52017081053 (run 5), deployment `a7350b1f`, approved by
   Luis3377 after his go relayed by Cowork.
 
-- **Owner-only live voice trial (PR #23, `codex/owner-live-voice` @ `02d9c94`), not deployed, paid AI
-  off:** Luis made it the priority (2026-12-27) and paused work on the rules-based voice assistant.
-  Claude verified it against OpenAI's and Cloudflare's current docs and rehearsed a whole call locally
-  (real Worker code, real WebRTC, stand-in for OpenAI): all checks pass. One blocker: the reviewed
-  config has no reachable address without a custom domain; Luis chose the free `workers.dev` address
-  and ChatGPT was asked on PR #23 for the one-line change. Plan and
-  Luis's steps: `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`. Nothing deployed, no key or token, nothing spent.
+- **Owner-only live voice trial (PR #23, `codex/owner-live-voice` @ `cca26b3`): uploaded with voice OFF,
+  paid AI off.** Luis made it the priority (2026-12-27). `cca26b3` (free `workers.dev` address) passed
+  Claude's and Cowork's reviews. The separate Worker `stockpilot-owner-voice` is uploaded from GitHub
+  Actions (`.github/workflows/deploy-owner-voice.yml`, environment `owner-voice`, Luis approves every
+  run): stage `closed` (run 52044367185) then `origin` (run 52045651475), both approved by Luis. Live
+  settings: voice `false`, page address set, trial `owner-trial-1`, no secrets; Cloudflare Access for
+  Luis only, so signed out every address redirects to the sign-in; previews off. Scanner, beta and
+  production unchanged. (Uploading from Claude's cloud session fails: its proxy overwrites wrangler's
+  asset upload token.) Next, all Luis's: the two Worker secrets, then his explicit go for one paid call;
+  only then Claude pushes stage `live`. Plan: `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`. Nothing spent.
 - **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
   (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by
@@ -187,11 +190,11 @@ the owner's explicit approval.
 
 ## Decisions needed from the owner
 
-- **Owner voice trial (2026-12-27):** (1) ~~the address~~ decided: free `workers.dev`, Access for Luis
-  only (ChatGPT asked on PR #23 for the one-line config change); (2) how the Worker is uploaded (recommended: a 7-day Cloudflare
-  API token, "Workers Scripts: Edit", entered in Claude's secure form); (3) the go for deployment with
-  voice off; later (4) the OpenAI project, $5 hard limit, key and pass, and (5) the go for one paid
-  call. Steps in `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`.
+- **Owner voice trial (2026-12-27):** address, upload route and voice-off uploads done. Still Luis's:
+  (1) the OpenAI project with a $5 hard limit, prepaid credit, auto recharge off, and one key; (2) the
+  Worker secrets `OPENAI_API_KEY` and `VOICE_PASS`, entered by him in Cloudflare; (3) the explicit go for
+  one paid call (about $0.25), then approving the `live` run on GitHub. Steps in
+  `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`.
 
 Actions only the owner can take (sign-in, payment details, credentials, approvals) are tagged in
 `docs/beta/COWORK_INFRA_HANDOFF.md`. Decisions waiting for the owner:

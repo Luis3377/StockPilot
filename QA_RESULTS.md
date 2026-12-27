@@ -5,6 +5,22 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Owner voice: voice-off uploads from GitHub Actions
+
+Luis approved the GitHub route (relayed by Cowork, 8:19 PM Central, Dec 26). Cowork set up the
+`owner-voice` environment with him. `claude/owner-voice-deploy` starts at `1753898`; each stage is one
+commit changing only `owner-voice-stage`. Those commit messages carry no attribution lines, because the
+workflow requires them to be exactly `Owner voice stage: <stage>`.
+
+| Stage | Run | Result |
+| --- | --- | --- |
+| `closed` (`5504e7c`) | 52044367185, approved by Luis3377 | Build: stage check, commit check, app and Worker tests, build all pass. Upload: voice `false`, address and trial ID empty. Token, account ID and address masked; none appear in the public log |
+| `origin` (`87bdb9b`) | 52045651475, approved by Luis3377 | Same checks pass. Cloudflare reports voice `false`, the address exactly the Worker's own, trial `owner-trial-1`, no secret bindings |
+| Signed out, after each stage | — | The page, an asset, `/voice/status` and `/voice/session`: all 302 to the Access sign-in. Previews off |
+| Scanner, beta, production, PR #23 | — | Unchanged against the snapshot taken before the first push: scanner's 11 November deployment, `beta` `f2c84b9` (302), production `281d57b`, `cca26b3` |
+
+Stopped there, as asked: stage `live` needs Luis's explicit go for paid use.
+
 ## 2026-12-27 — Owner voice: first upload attempt, and the GitHub Actions upload route
 
 | Check | Result |
