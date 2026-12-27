@@ -36,31 +36,32 @@ commit or a GitHub comment. The repository is public.
   1,000 output tokens, low reasoning, default tier, `store: false`.
 - **Not testable here:** Safari on iPhone and OpenAI itself. The trial is the test.
 
-## Blocker (reported to ChatGPT on PR #23)
+## Address: the free `workers.dev` address (Luis's decision, 2026-12-27)
 
-The reviewed Worker config turns off the free `workers.dev` address and names no custom domain, so a
-deploy would have no address. Either:
-- **A. Free:** ChatGPT changes one line (`workers_dev = true`), reviewed, and Cloudflare Access protects
-  the `workers.dev` address.
-- **B. Own domain:** Luis uses a domain he has (or buys, about $10–15 a year) on Cloudflare. No code
-  change.
+The reviewed Worker config turned off the free `workers.dev` address and named no custom domain, so a
+deploy would have had no address. Luis chose **option A**: `https://stockpilot-owner-voice.<subdomain>.workers.dev`,
+behind Cloudflare Access with only him authorized, isolated from production and the beta. ChatGPT has been
+asked on PR #23 to commit the one-line change (`workers_dev = true`, `preview_urls` stays `false`) and the
+matching line in `docs/OWNER_VOICE.md`. Claude checked the change with `wrangler deploy --dry-run`: it
+passes. Claude and Cowork recheck ChatGPT's commit before Luis's go.
 
 ## Steps
 
 | # | Step | Who | Needs |
 | --- | --- | --- | --- |
-| 1 | Choose the address (A or B). For A, ChatGPT commits the one-line change; Claude and Cowork recheck that commit | **Luis**, ChatGPT, Claude, Cowork | Luis's choice |
+| 1 | ~~Choose the address~~ Done: A, `workers.dev`. ChatGPT commits the one-line change; Claude and Cowork recheck that commit | ChatGPT, Claude, Cowork | — |
 | 2 | Choose how the Worker is uploaded. Recommended: Claude uploads it from its cloud session with a Cloudflare API token that Luis creates (permission "Workers Scripts: Edit" on his account only, expiring in 7 days) and enters in the secure form Claude's session shows him. Claude never sees the value. Alternative: Luis runs the commands on his own computer | **Luis** | Credential creation |
 | 3 | **Go for deployment** of the exact commit, with voice **off** (`VOICE_ENABLED=false`, so no paid call is possible) | **Luis** | Deployment approval |
-| 4 | Upload: `npm run build:voice-owner`, then from `worker/`: `npx wrangler deploy -c wrangler.voice-owner.toml --var OWNER_ORIGIN:<address> --var TRIAL_ID:owner-trial-1` (plus `--domain <host>` for B) | Claude | Step 3 |
-| 5 | Cloudflare Access: in the Cloudflare dashboard, Workers & Pages → `stockpilot-owner-voice` → **Access** → **Protect this Worker behind Access** → **All traffic**; policy: Luis's email address only. (For B, a self-hosted Access application on the domain does the same) | Cowork in Luis's browser, with his OK | Step 4 |
-| 6 | Check signed out: the page, `/voice/status` and `/voice/session` all redirect to the Cloudflare Access sign-in. If any doesn't, stop | Claude | Step 5 |
+| 4 | First upload, refusing everything: `npm run build:voice-owner`, then from `worker/`: `npx wrangler deploy -c wrangler.voice-owner.toml` (voice off, `OWNER_ORIGIN` empty, no secrets: the Worker answers 403 to every request, the page included) | Claude | Step 3 |
+| 5 | Cloudflare Access: in the Cloudflare dashboard, Workers & Pages → `stockpilot-owner-voice` → **Access** → **Protect this Worker behind Access** → **All traffic**; a **new** policy allowing only Luis's email address (not the beta's tester policy) | Cowork in Luis's browser, with his OK | Step 4 |
+| 6 | Check signed out: the page, `/voice/status` and `/voice/session` all redirect to the Cloudflare Access sign-in; preview URLs stay off. If any doesn't, stop | Claude | Step 5 |
+| 6a | Second upload, voice still off: the same command plus `--var OWNER_ORIGIN:https://stockpilot-owner-voice.<subdomain>.workers.dev --var TRIAL_ID:owner-trial-1`. Luis opens the page on his iPhone, signs in, sees "Live voice off" and taps **Try a local example** (no audio, no AI, no cost): this proves Safari loads the page before anything is paid | Claude, then **Luis** | Step 6 |
 | 7 | OpenAI, in a **new project** only for this trial: Project settings → Limits → Spend → monthly limit **$5** with **Enforce a hard limit** on; billing with a small prepaid balance (minimum $5) and **auto recharge off**; then create one project API key. If the hard limit isn't available, stop and report | **Luis** (Cowork can guide) | Payment details, account access |
 | 8 | Worker secrets, in Cloudflare: `stockpilot-owner-voice` → Settings → Variables and Secrets → Add → type **Secret**: `OPENAI_API_KEY` = the new key; `VOICE_PASS` = 64 random lowercase hexadecimal characters (on a Mac: `openssl rand -hex 32`). Keep the pass in his password manager to paste on the iPhone | **Luis** (Cowork can guide) | Credentials |
 | 9 | **Go for paid use:** one call, about $0.25 | **Luis** | Spending approval |
-| 10 | Turn voice on: the same deploy command plus `--var VOICE_ENABLED:true`. Signed in, the page then says "Voice available" | Claude; Cowork checks signed in | Step 9 |
+| 10 | Third upload, voice on: the step 6a command plus `--var VOICE_ENABLED:true`. Signed in, the page then says "Voice available" | Claude; Cowork checks signed in | Step 9 |
 | 11 | The call on the iPhone (below) | **Luis** | — |
-| 12 | Afterwards: Claude turns voice off again (deploy with `VOICE_ENABLED=false`). **At least 6 minutes after the call started**, Luis revokes the OpenAI key (the server's cutoff needs it until then) and deletes the Cloudflare API token. Cowork reads the OpenAI usage for the project. Claude records the results | Claude, **Luis**, Cowork | — |
+| 12 | Afterwards: Claude turns voice off again (the step 6a command, without `VOICE_ENABLED`). **At least 6 minutes after the call started**, Luis revokes the OpenAI key (the server's cutoff needs it until then) and deletes the Cloudflare API token. Cowork reads the OpenAI usage for the project. Claude records the results | Claude, **Luis**, Cowork | — |
 
 The trial pass works **once**. If the call fails after it starts (for example no sound), another try
 needs Luis's approval, a new `TRIAL_ID` and a new `VOICE_PASS`.

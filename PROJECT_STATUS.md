@@ -36,7 +36,8 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   off:** Luis made it the priority (2026-12-27) and paused work on the rules-based voice assistant.
   Claude verified it against OpenAI's and Cloudflare's current docs and rehearsed a whole call locally
   (real Worker code, real WebRTC, stand-in for OpenAI): all checks pass. One blocker: the reviewed
-  config has no reachable address without a custom domain (reported to ChatGPT on PR #23). Plan and
+  config has no reachable address without a custom domain; Luis chose the free `workers.dev` address
+  and ChatGPT was asked on PR #23 for the one-line change. Plan and
   Luis's steps: `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`. Nothing deployed, no key or token, nothing spent.
 - **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
@@ -186,8 +187,8 @@ the owner's explicit approval.
 
 ## Decisions needed from the owner
 
-- **Owner voice trial (2026-12-27):** (1) the address: free `workers.dev` (needs ChatGPT's one-line
-  config change) or his own domain; (2) how the Worker is uploaded (recommended: a 7-day Cloudflare
+- **Owner voice trial (2026-12-27):** (1) ~~the address~~ decided: free `workers.dev`, Access for Luis
+  only (ChatGPT asked on PR #23 for the one-line config change); (2) how the Worker is uploaded (recommended: a 7-day Cloudflare
   API token, "Workers Scripts: Edit", entered in Claude's secure form); (3) the go for deployment with
   voice off; later (4) the OpenAI project, $5 hard limit, key and pass, and (5) the go for one paid
   call. Steps in `docs/beta/OWNER_VOICE_TRIAL_PLAN.md`.
