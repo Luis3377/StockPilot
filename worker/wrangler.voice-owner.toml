@@ -2,7 +2,9 @@
 name = "stockpilot-owner-voice"
 main = "src/voiceOwner.ts"
 compatibility_date = "2026-10-01"
-workers_dev = false
+# Only trial address. Require Worker-level Access (All traffic, Luis only)
+# before setting OWNER_ORIGIN or adding secrets. Keep preview URLs off.
+workers_dev = true
 preview_urls = false
 
 [assets]

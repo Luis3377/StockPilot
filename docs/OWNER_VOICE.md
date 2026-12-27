@@ -3,7 +3,8 @@
 Development branch `codex/owner-live-voice` including `codex/voice-followups` at `f2c84b9`.
 This is a separate prototype using StockPilot's calculations and inventory actions.
 The regular app, private beta, scanner and Claude owner experiment keep their own entry points.
-The checked-in Worker has no public route, no owner origin and voice disabled.
+The trial uses one `workers.dev` address. With the checked-in empty owner origin
+the Worker refuses every request, including the page. Voice defaults to off.
 
 ## Independent checks with zero provider calls
 
@@ -86,11 +87,20 @@ this step. Any change needs fresh review and retest.
 
 ## Owner decisions still required
 
-1. Before any upload, get approval for the exact commit and a dedicated HTTPS
-   address protected by a Luis-only Cloudflare Access policy. Keep all alternative
-   addresses disabled. Use only `worker/wrangler.voice-owner.toml` for this Worker.
-   Do not reuse the scanner configuration. Verify unauthenticated requests are
-   blocked on the page and both voice routes before adding credentials.
+1. Luis chose the free address `https://stockpilot-owner-voice.<subdomain>.workers.dev`.
+   Get his approval for the exact commit before each upload. Only use
+   `worker/wrangler.voice-owner.toml`. Keep preview URLs disabled.
+   - First upload with voice off, `OWNER_ORIGIN` empty and no secrets. Verify
+     that even the page returns 403. Stop if any content is accessible.
+   - With Luis's approval, enable Worker-level Cloudflare Access using
+     **Protect this Worker behind Access** → **All traffic**. Use a separate
+     Luis-only policy. Never reuse the beta tester policy.
+   - Signed out, verify that the page, `/voice/status` and `/voice/session`
+     all redirect to Access sign-in. Stop if any check fails.
+   - Only then set `OWNER_ORIGIN` to the exact HTTPS origin above with the
+     actual subdomain and no trailing slash. Leave voice off and repeat the
+     signed-out checks. Luis should sign in on Safari and try the local example
+     before adding any secrets. Paid activation requires separate approval.
 2. Confirm model access, billing and acceptable exposure separately with Luis.
    Before a paid trial, verify the dedicated project's monthly limit has **Enforce
    a hard limit** enabled at the owner-approved amount. An alert alone allows
