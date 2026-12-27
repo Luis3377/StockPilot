@@ -13,3 +13,5 @@ export const FEEDBACK_URL: string | null = (() => {
   const raw = (import.meta.env.VITE_FEEDBACK_URL ?? '').trim();
   return /^https:\/\/[^\s]+$/.test(raw) ? raw : null;
 })();
+
+export const ASK_ENABLED = CHANNEL === 'beta' || import.meta.env.MODE === 'askai';

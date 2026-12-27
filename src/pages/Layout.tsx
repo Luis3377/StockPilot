@@ -6,7 +6,7 @@ import { UpdateBanner } from './UpdateBanner';
 import { useBackup } from '../lib/useBackup';
 import { askViewport } from './phoneViewport';
 import { AskOutlet } from './ask/AskOutlet';
-import { CHANNEL } from '../lib/buildInfo';
+import { ASK_ENABLED, CHANNEL } from '../lib/buildInfo';
 import {
   AlertTriangle,
   BarChart3,
@@ -62,7 +62,7 @@ export function useNavItems(): NavItem[] {
     },
   ];
   // Keep lesson targets (including Count Check) directly reachable during a tour.
-  if (CHANNEL === 'beta' && !settings.tutorial.active)
+  if (ASK_ENABLED && !settings.tutorial.active)
     items.push({ to: '/ask', label: 'Ask StockPilot', short: 'Ask', icon: <MessageCircleMore className="size-5" /> });
   if (salesEnabled(settings))
     items.push({
@@ -367,12 +367,12 @@ function MoreTabs({ items }: { items: NavItem[] }) {
 
 export function Layout() {
   const nav = useNavItems();
-  const split = CHANNEL === 'beta' && nav.some(n => n.to === '/ask')
+  const split = ASK_ENABLED && nav.some(n => n.to === '/ask')
     ? nav.findIndex(n => n.to === '/insights') : nav.length;
   const dataset = useAppState((s) => s.dataset);
   const location = useLocation();
 
-  const asking = CHANNEL === 'beta' && location.pathname === '/ask';
+  const asking = ASK_ENABLED && location.pathname === '/ask';
   useEffect(() => {
     // Links to a section (e.g. /settings#backup) scroll themselves; this parent effect runs
     // after the page's own, so it must not jump back to the top.
@@ -441,7 +441,7 @@ export function Layout() {
             <ErrorBoundary area="screen" resetKey={location.pathname} fallback={(error, reset) => <ScreenError error={error} reset={reset} />}>
               <CrashProbe area="screen" />
               <Suspense fallback={<ScreenLoading />}>
-                {import.meta.env.VITE_CHANNEL === 'beta' ? <AskOutlet /> : <Outlet />}
+                {ASK_ENABLED ? <AskOutlet /> : <Outlet />}
               </Suspense>
             </ErrorBoundary>
           </div>
@@ -471,7 +471,7 @@ export function Layout() {
               ) : null}
             </NavLink>
           ))}
-          {CHANNEL === 'beta' && split < nav.length && <MoreTabs items={nav.slice(split)} />}
+          {ASK_ENABLED && split < nav.length && <MoreTabs items={nav.slice(split)} />}
         </div>
       </nav>
     </div>

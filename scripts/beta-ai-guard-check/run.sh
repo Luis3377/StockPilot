@@ -44,6 +44,8 @@ expect_refused "AI address with VITE_CHANNEL=production (SP-016)" env VITE_CHANN
 expect_refused "VITE_CHANNEL=production alone in a beta build" env VITE_CHANNEL=production npx vite build --logLevel error --mode beta
 expect_refused "VITE_CHANNEL=beta with an AI address in production mode" env VITE_CHANNEL=beta VITE_SCAN_API_URL="$FAKE" npx vite build --logLevel error
 expect_refused "test-only hooks in a beta build" env VITE_E2E_HOOKS=1 npx vite build --logLevel error --mode beta
+expect_refused "the AI assistant build labelled beta" env VITE_CHANNEL=beta npx vite build --logLevel error --mode askai
+expect_refused "an AI gateway setting in a beta build" env VITE_AI_GATEWAY=/api/ai npx vite build --logLevel error --mode beta
 
 for f in .env.local .env.beta.local; do
   CREATED+=("$f")

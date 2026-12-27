@@ -13,7 +13,7 @@ export interface ModelInfo {
 
 /**
  * The models the scanner may use. Prices are Anthropic's published rates
- * (https://platform.claude.com/docs/en/about-claude/pricing, checked Nov 2026); they're used
+ * (https://platform.claude.com/docs/en/about-claude/pricing, checked 25 Dec 2026); they're used
  * for the backend's own budget tracking, so update them if the published prices change.
  * They live in code (not in Worker settings) so a typo in the dashboard can't change them,
  * and test/budget.test.ts pins them: changing a price means changing that test too.
@@ -23,6 +23,9 @@ export const MODELS = {
   'claude-haiku-5-5': { label: 'Claude Haiku 5.5', inputMicrosPerToken: 0.1, outputMicrosPerToken: 0.5 },
   'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5', inputMicrosPerToken: 2, outputMicrosPerToken: 10 },
   'claude-opus-5-5': { label: 'Claude Opus 5.5', inputMicrosPerToken: 4, outputMicrosPerToken: 20 },
+  // The current Sonnet and Opus, at the same published prices as 5.5.
+  'claude-sonnet-5-6': { label: 'Claude Sonnet 5.6', inputMicrosPerToken: 2, outputMicrosPerToken: 10 },
+  'claude-opus-5-6': { label: 'Claude Opus 5.6', inputMicrosPerToken: 4, outputMicrosPerToken: 20 },
 } as const satisfies Record<string, ModelInfo>;
 
 export type ScanModel = keyof typeof MODELS;
@@ -74,7 +77,11 @@ export interface Limits {
   dailyPerCode: number;
   dailyGlobal: number;
   perMinutePerCode: number;
+  /** AI requests a minute across every code, or null for no such limit. */
+  perMinuteGlobal: number | null;
   monthlyBudgetMicros: number;
+  /** Most one invite code can spend in a month, or null for no per-code cap (only the shared budget). */
+  monthlyPerCodeMicros: number | null;
 }
 
 export interface Config {
@@ -103,7 +110,9 @@ export interface ConfigEnv {
   DAILY_SCANS_PER_CODE?: string;
   DAILY_SCANS_GLOBAL?: string;
   SCANS_PER_MINUTE_PER_CODE?: string;
+  SCANS_PER_MINUTE_GLOBAL?: string;
   MONTHLY_BUDGET_USD?: string;
+  MONTHLY_BUDGET_PER_CODE_USD?: string;
 }
 
 function positiveInt(raw: string | undefined, fallback: number, max: number): number {
@@ -133,6 +142,21 @@ export function loadConfig(env: ConfigEnv): Config {
   if (!budgetValid) problems.push(`MONTHLY_BUDGET_USD must be a dollar amount from 0 to ${MAX_MONTHLY_BUDGET_USD}`);
   const monthlyBudgetMicros = budgetValid ? Math.round(budgetUsd * 1_000_000) : 0;
 
+  // Optional cap per invite code, so one person can't use up everyone's budget. Unset = none.
+  const perCodeRaw = (env.MONTHLY_BUDGET_PER_CODE_USD ?? '').trim();
+  let monthlyPerCodeMicros: number | null = null;
+  if (perCodeRaw) {
+    const usd = /^\d+(\.\d{1,2})?$/.test(perCodeRaw) ? Number(perCodeRaw) : NaN;
+    if (!Number.isFinite(usd) || usd > MAX_MONTHLY_BUDGET_USD) {
+      problems.push(`MONTHLY_BUDGET_PER_CODE_USD must be a dollar amount from 0 to ${MAX_MONTHLY_BUDGET_USD}`);
+    } else {
+      monthlyPerCodeMicros = Math.round(usd * 1_000_000);
+    }
+  }
+  const perMinuteGlobalRaw = (env.SCANS_PER_MINUTE_GLOBAL ?? '').trim();
+  const perMinuteGlobal = perMinuteGlobalRaw ? positiveInt(perMinuteGlobalRaw, 0, 600) || null : null;
+  if (perMinuteGlobalRaw && perMinuteGlobal === null) problems.push('SCANS_PER_MINUTE_GLOBAL must be a whole number above 0');
+
   if (env.SCANNER_ENABLED?.trim().toLowerCase() === 'false') problems.push('SCANNER_ENABLED is false');
 
   return {
@@ -144,7 +168,9 @@ export function loadConfig(env: ConfigEnv): Config {
       dailyPerCode: positiveInt(env.DAILY_SCANS_PER_CODE, 20, 1000),
       dailyGlobal: positiveInt(env.DAILY_SCANS_GLOBAL, 200, 100_000),
       perMinutePerCode: positiveInt(env.SCANS_PER_MINUTE_PER_CODE, 6, 60),
+      perMinuteGlobal,
       monthlyBudgetMicros,
+      monthlyPerCodeMicros,
     },
     allowedOrigins: (env.ALLOWED_ORIGINS ?? '')
       .split(',')

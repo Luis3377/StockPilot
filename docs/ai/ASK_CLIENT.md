@@ -1,9 +1,9 @@
 # Ask AI client review
 
 Phase B starts from `12e628e`. The protocol reference is
-[Claude Code’s draft v1, revision 3](https://github.com/Luis3377/StockPilot/blob/46d7f23/docs/ai/CONTRACT.md).
+[Claude Code’s draft v1, revision 3](https://github.com/Luis3377/StockPilot/blob/d46d8ef/docs/ai/CONTRACT.md).
 No production or private beta build enables the client. Vite mode `askai` with
-the beta navigation channel is the isolated test build. Its client uses the same-origin
+the standalone Ask route is the isolated test build. Its client uses the same-origin
 gateway and has no key or model configuration. Keep this build off the deployed sites.
 
 ## Free checks
@@ -21,6 +21,19 @@ Playwright builds the separate test app on localhost port 4177 and intercepts it
 API routes. Unit tests inject a fake transport, including a stream split inside
 a UTF-8 character. No provider, Access account or credentials are needed. The
 asset test checks all emitted JS chunks against a positive control in the test build.
+
+## Integrated client and gateway
+
+Run `npx playwright test e2e/ask-gateway.spec.ts` with Node 22.13+ and Chromium.
+Each test serves the built Ask client on an ephemeral loopback port. A local
+Access issuer supplies the test identity. The actual Worker handler runs with
+in-memory SQLite and a loopback Responses endpoint. No external credentials
+are read. The timeout case takes the full 60 seconds. Requests for real data
+are tested by changing only a synthetic request's dataset label.
+
+Use `--mode askai` alone. The server branch correctly rejects combining it
+with the beta channel. The client uses the gateway's argument parser even
+for a malformed tool call and accepts empty state for an incomplete reply.
 
 ## What to review
 

@@ -1,24 +1,8 @@
-import { DatabaseSync } from 'node:sqlite';
+export { memorySql } from './memorySql';
 import type Anthropic from '@anthropic-ai/sdk';
-import { LedgerCore, type SqlLike } from '../src/ledgerCore';
+import { LedgerCore } from '../src/ledgerCore';
 import type { LedgerApi } from '../src/handler';
 import type { MessagesClient } from '../src/claude';
-
-/** node:sqlite stand-in for a Durable Object's SqlStorage (same SQL, same semantics). */
-export function memorySql(): SqlLike {
-  const db = new DatabaseSync(':memory:');
-  return {
-    exec(query, ...bindings) {
-      const stmt = db.prepare(query);
-      if (/^\s*(SELECT|WITH)\b|\bRETURNING\b/i.test(query)) {
-        const rows = stmt.all(...bindings).map((r) => ({ ...(r as Record<string, unknown>) }));
-        return { toArray: () => rows };
-      }
-      stmt.run(...bindings);
-      return { toArray: () => [] };
-    },
-  };
-}
 
 /**
  * Wraps the core like the Durable Object RPC stub: every call is async, but calls run one at
@@ -41,6 +25,8 @@ export function asyncLedger(core: LedgerCore): LedgerApi {
     listCodes: (n) => call(() => core.listCodes(n)),
     revokeCode: (id, n) => call(() => core.revokeCode(id, n)),
     usage: (n, l) => call(() => core.usage(n, l)),
+    pause: (r, n) => call(() => core.pause(r, n)),
+    resume: () => call(() => core.resume()),
   };
 }
 

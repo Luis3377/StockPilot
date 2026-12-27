@@ -32,6 +32,16 @@ describe('beta build guard: a private beta build never turns on paid AI (SP-016)
     expect(betaBuildProblems('beta', { ...BETA, VITE_E2E_HOOKS: '1' })).toEqual(['it would include test-only hooks (VITE_E2E_HOOKS is set)']);
   });
 
+  it('refuses the AI assistant build and any gateway setting in a beta build', () => {
+    expect(betaBuildProblems('askai', { VITE_CHANNEL: 'beta' })).toEqual(['it would turn on paid AI (it is the "askai" build)']);
+    expect(betaBuildProblems('scantest', { VITE_CHANNEL: 'beta' })).toEqual(['it would turn on paid AI (it is the "scantest" build)']);
+    expect(betaBuildProblems('beta', { ...BETA, VITE_AI_GATEWAY: '/api/ai' })).toEqual(['it would turn on paid AI (VITE_AI_GATEWAY is set)']);
+    expect(betaBuildProblems('beta', { ...BETA, VITE_AI_CHAT: '1', VITE_AI_GATEWAY: 'x' })).toEqual(['it would turn on paid AI (VITE_AI_CHAT, VITE_AI_GATEWAY are set)']);
+    expect(betaBuildProblems('beta', { ...BETA, VITE_AI_GATEWAY: ' ' })).toEqual([]); // blank = off
+    // The AI build itself, outside the beta, is the owner's to make.
+    expect(betaBuildProblems('askai', {})).toEqual([]);
+  });
+
   it('leaves other builds alone (the e2e AI build and the production build)', () => {
     expect(betaBuildProblems('scantest', { VITE_SCAN_API_URL: 'http://scan.test', VITE_E2E_HOOKS: '1' })).toEqual([]);
     expect(betaBuildProblems('production', {})).toEqual([]);

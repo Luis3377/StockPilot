@@ -28,7 +28,7 @@ export default defineConfig({
   // --strictPort still stops a run if a port is genuinely taken.
   webServer: [
     {
-      command: `VITE_CHANNEL=beta npx vite build --mode askai --outDir dist-ask-test && npx vite preview --outDir dist-ask-test --port ${ASK_TEST_PORT} --strictPort --bypass-lock`,
+      command: `npx vite build --mode askai --outDir dist-ask-test && npx vite preview --outDir dist-ask-test --port ${ASK_TEST_PORT} --strictPort --bypass-lock`,
       port: ASK_TEST_PORT,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

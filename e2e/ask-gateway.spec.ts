@@ -1,0 +1,228 @@
+import { test as base, expect, type Page } from '@playwright/test';
+import { createServer, type ServerResponse } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { handleGateway } from '../worker/src/gateway/handler';
+import { accessJwt, completed, ENV, functionCall, harness, message, reasoning,
+  sse, usage, type Harness } from '../worker/test/gatewayHelpers';
+import { nav, onboard } from './helpers';
+
+// One origin per test. Only the Access issuer, SQLite storage and upstream are fixtures.
+// The browser uses its real fetch, including cancellation and incremental SSE delivery.
+type Upstream = (input: Record<string, unknown>[], response: ServerResponse) => void;
+const test = base.extend<{ gateway: Harness & { respond: Upstream; requests: string[]; origin: string } }>({
+  gateway: async ({}, use) => {
+    const h = harness({ ...ENV, APP_ORIGIN: '', AI_PERSON_PER_MINUTE: '30' });
+    const jwt = await accessJwt('tester@example.com');
+    const requests: string[] = [];
+    const fixture = Object.assign(h, { requests, origin: '', respond: (() => { throw Error('Unexpected upstream'); }) as Upstream });
+    const errors: unknown[] = [];
+    const server = createServer((req, res) => {
+      const controller = new AbortController();
+      res.on('close', () => { if (!res.writableEnded) controller.abort(); });
+      async function serve() {
+        const path = new URL(req.url!, origin).pathname;
+        if (path === '/v1/responses') {
+          const parts = [];
+          for await (const chunk of req) parts.push(chunk);
+          const body = JSON.parse(Buffer.concat(parts).toString());
+          h.sent.push({ body });
+          fixture.respond(body.input, res);
+          return;
+        }
+        if (!path.startsWith('/api/ai/')) {
+          const file = path === '/' ? '/index.html' : path;
+          const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+          const data = await readFile('dist-ask-test' + file).catch(() => null);
+          res.writeHead(data ? 200 : 404, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+          res.end(data);
+          return;
+        }
+        requests.push(req.method + ' ' + path);
+        const headers = new Headers();
+        for (const key of ['origin', 'content-type', 'sec-fetch-site', 'x-stockpilot-consent', 'x-stockpilot-build']) {
+          const value = req.headers[key];
+          if (typeof value === 'string') headers.set(key, value);
+        }
+        headers.set('Cf-Access-Jwt-Assertion', jwt);
+        const parts = [];
+        for await (const chunk of req) parts.push(chunk);
+        const response = await handleGateway(new Request(origin + path, { headers, method: req.method,
+          body: parts.length ? Buffer.concat(parts).toString() : undefined, signal: controller.signal }), h.deps);
+        res.writeHead(response.status, Object.fromEntries(response.headers));
+        const reader = response.body?.getReader();
+        if (reader) {
+          while (true) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            if (!res.destroyed) res.write(chunk.value);
+          }
+        }
+        res.end();
+      }
+      serve().catch(error => { errors.push(error); res.destroy(); });
+    });
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const addr = server.address();
+    if (!addr || typeof addr === 'string') throw Error('Missing loopback listener');
+    const origin = 'http://127.0.0.1:' + addr.port;
+    h.deps.provider = (body, signal) => fetch(origin + '/v1/responses', { method: 'POST', body, signal, redirect: 'error' });
+    fixture.origin = origin;
+    try { await use(fixture); } finally {
+      server.close();
+      server.closeAllConnections();
+      await h.settle();
+      expect(errors).toEqual([]);
+    }
+  },
+  baseURL: async ({ gateway }, use) => { await use(gateway.origin); },
+  page: async ({ page, baseURL }, use) => {
+    const outside: string[] = [];
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin === baseURL) return route.continue();
+      outside.push(url.origin);
+      return route.abort();
+    });
+    await use(page);
+    expect(outside).toEqual([]);
+  },
+});
+
+const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true });
+const field = (p: Page) => p.getByLabel('Message StockPilot');
+async function enter(p: Page) {
+  await onboard(p, 'Reseller', true);
+  await nav(p, 'Ask StockPilot');
+  await btn(p, 'Use AI').click();
+  await btn(p, 'Agree and use AI').click();
+  await expect(btn(p, 'Use local')).toBeVisible();
+}
+async function send(p: Page, text: string) {
+  await field(p).fill(text);
+  await btn(p, 'Send message').click();
+}
+function stream(res: ServerResponse, events: object[]) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  res.end(events.map(e => sse((e as { type: string }).type, e)).join(''));
+}
+const line = { name: 'Blue lamps', quantity: 2, total_cost: 40, unit_cost: null, category: null,
+  condition: null, source: null, purchase_date: null };
+const purchase = functionCall('propose_purchase', { items: [line, { ...line, name: 'Green lamps' }] }, 'p');
+
+test('signed tool rounds, correction by ID, follow-up and consent withdrawal', async ({ page, gateway: g }) => {
+  await enter(page);
+  expect(g.requests).toEqual(['GET /api/ai/status', 'POST /api/ai/consent']);
+  expect(g.sent).toHaveLength(0);
+  g.respond = (input, res) => {
+    switch (g.sent.length) {
+      case 1: return stream(res, completed([reasoning(), purchase]));
+      case 2: return stream(res, completed([message('Two drafts ready.')]));
+      case 3: {
+        const id = JSON.parse(String(input.find(i => i.call_id === 'p' && i.output)?.output)).drafts[1].draft_id;
+        return stream(res, completed([functionCall('propose_change', { target: { kind: 'draft', id },
+          changes: { ...line, name: null, quantity: null, total_cost: 27, total_price: null, unit_price: null,
+            fees: null, shipping: null, platform: null, sale_date: null } }, 'fix')]));
+      }
+      default: return stream(res, completed([message('Corrected the second draft.', 'second')]));
+    }
+  };
+  await send(page, 'Two blue and two green lamps for 40 per pair');
+  const cards = page.getByTestId('assistant-card');
+  await expect(cards).toHaveCount(2);
+  await send(page, 'Actually the second pair was 27');
+  await expect(cards.last()).toContainText('$27.00');
+  await expect(cards.first()).toContainText('$40.00');
+  expect(g.sent).toHaveLength(4);
+  expect(g.sent[2].body).toMatchObject({ store: false, input: expect.arrayContaining([reasoning(), purchase, message('Two drafts ready.')]) });
+  await btn(page, 'Use local').click();
+  await btn(page, 'Use AI').click();
+  await btn(page, 'Withdraw consent').click();
+  await expect(page.getByText(/Consent withdrawn/)).toBeVisible();
+  expect((await (await g.request('GET', 'status')).json()).consent.given).toBeNull();
+  expect(g.sent).toHaveLength(4);
+});
+
+test('streams partial text, Stop cancels the upstream and drops staged drafts', async ({ page, gateway: g }) => {
+  let closed = false;
+  g.respond = (_, res) => {
+    if (g.sent.length === 1) return stream(res, completed([purchase]));
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.write(sse('response.output_text.delta', { type: 'response.output_text.delta', delta: 'Halfway' }));
+    res.on('close', () => { closed = true; });
+  };
+  await enter(page);
+  await send(page, 'Draft both purchases');
+  await expect(page.getByText('Halfway')).toBeVisible();
+  await btn(page, 'Stop response').click();
+  await expect(field(page)).toHaveValue('Draft both purchases');
+  await expect.poll(() => closed).toBe(true);
+  await expect(page.getByTestId('assistant-card')).toHaveCount(0);
+  await expect.poll(() => g.logs.at(-1)?.outcome).toBe('client_closed');
+});
+
+test('invalid tool arguments come back as errors without creating drafts', async ({ page, gateway: g }) => {
+  g.respond = (_, res) => stream(res, completed(g.sent.length === 1 ? [
+    functionCall('propose_purchase', { items: [] }), functionCall('propose_sale', '{bad', 'bad'),
+    functionCall('find_items', '[]', 'wrong-shape'),
+  ] : [message('Please clarify.')]));
+  await enter(page);
+  await send(page, 'Add them.');
+  await expect(page.getByText('Please clarify.')).toBeVisible();
+  const results = (g.sent[1].body.input as { output: string }[]).slice(-3);
+  expect(results.map(r => JSON.parse(r.output).error)).toEqual(['invalid', 'invalid', 'invalid']);
+  await expect(page.getByTestId('assistant-card')).toHaveCount(0);
+});
+
+for (const reason of ['daily_allowance_used', 'monthly_allowance_used', 'paused', 'real_records_not_allowed', 'bad_signature']) {
+  test('blocks before provider access · ' + reason, async ({ page, gateway: g }) => {
+    await enter(page);
+    if (reason === 'paused') {
+      expect((await g.request('POST', 'admin/pause', { email: 'owner@example.com' })).ok).toBe(true);
+    } else if (reason === 'daily_allowance_used') g.deps.config.limits.personDayMicros = 1;
+    else if (reason === 'monthly_allowance_used') g.deps.config.limits.personMonthMicros = 1;
+    else {
+      if (reason === 'bad_signature') {
+        g.respond = (_, res) => stream(res, completed([message('First answer.')]));
+        await send(page, 'First question');
+        await expect(page.getByText('First answer.')).toBeVisible();
+      }
+      await page.route('**/api/ai/chat', route => {
+        const body = route.request().postDataJSON();
+        if (reason === 'bad_signature') body.items[1].item.content[0].text = 'edited';
+        else body.context.dataset = 'real'; // synthetic demo payload only
+        return route.continue({ postData: JSON.stringify(body) });
+      });
+    }
+    await send(page, 'Check totals');
+    await expect(btn(page, 'Retry AI')).toBeVisible();
+    expect(g.logs.at(-1)?.outcome).toContain(reason);
+    expect(g.sent).toHaveLength(reason === 'bad_signature' ? 1 : 0);
+    await expect(field(page)).toHaveValue('Check totals');
+  });
+}
+
+test('a cut-off reply after a tool round publishes no partial text or cards', async ({ page, gateway: g }) => {
+  g.respond = (_, res) => stream(res, g.sent.length === 1 ? completed([purchase]) : [
+    { type: 'response.output_text.delta', delta: 'Truncated' },
+    { type: 'response.incomplete', response: { output: [], usage: usage(), incomplete_details: { reason: 'max_output_tokens' } } },
+  ]);
+  await enter(page);
+  await send(page, 'Add two');
+  await expect(btn(page, 'Retry AI')).toBeVisible();
+  await expect(page.getByText('Truncated')).toHaveCount(0);
+  await expect(page.getByTestId('assistant-card')).toHaveCount(0);
+  expect(g.logs.at(-1)?.outcome).toContain('incomplete');
+});
+
+test('gateway provider timeout settles the reservation and restores input', async ({ page, gateway: g }) => {
+  test.setTimeout(95_000);
+  g.respond = () => {}; // Leave the loopback request unanswered until the real Worker timer fires.
+  await enter(page);
+  await send(page, 'Still there?');
+  await expect(btn(page, 'Retry AI')).toBeVisible({ timeout: 80_000 });
+  await expect(field(page)).toHaveValue('Still there?');
+  expect(g.logs.at(-1)).toMatchObject({ outcome: 'ai_timeout', costMicros: expect.any(Number) });
+  expect(g.logs.at(-1)?.costMicros).toBe(g.logs.at(-1)?.reservedMicros);
+  expect(g.sent).toHaveLength(1);
+});

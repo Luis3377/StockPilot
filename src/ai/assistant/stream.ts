@@ -1,3 +1,5 @@
+import { parseArguments } from './tools';
+
 // The gateway sends SSE, not the provider's raw stream. Keep opaque reasoning
 // in protocol history only. Never render, parse or persist encrypted content.
 type Call = { type: 'function_call'; call_id: string; name: string; arguments: string };
@@ -50,12 +52,6 @@ function stateItem(i: StateItem): StateItem {
   return i;
 }
 
-// Revision 3 represents invalid JSON as null on the event. ToolSession
-// independently checks the original argument text before dispatch.
-function eventArguments(raw: string): unknown {
-  try { return JSON.parse(raw); } catch { return null; }
-}
-
 // JSON object member order is immaterial, including inside purchase lines.
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -89,7 +85,7 @@ export async function readRound(res: Response, signal: AbortSignal, seen: Set<st
         pending.push({ id: data.call_id, name: data.name, args: data.arguments });
         break;
       case 'state':
-        if (items || !Array.isArray(data.items) || !data.items.length) throw invalid();
+        if (items || !Array.isArray(data.items)) throw invalid();
         items = data.items.map(stateItem);
         break;
       case 'usage':
@@ -98,11 +94,11 @@ export async function readRound(res: Response, signal: AbortSignal, seen: Set<st
         break;
       case 'done': {
         if (data.status === 'incomplete') throw new Error('incomplete');
-        if (!items || !allowance) throw invalid();
+        if (!items?.length || !allowance) throw invalid();
         const calls = items.map(i => i.item).filter((i): i is Call => i.type === 'function_call');
         if (calls.length !== pending.length || data.status !== (calls.length ? 'requires_tool_results' : 'completed')) throw invalid();
         for (const [index, call] of calls.entries()) {
-          const p = pending[index], args = eventArguments(call.arguments);
+          const p = pending[index], args = parseArguments(call.arguments);
           if (p.id !== call.call_id || p.name !== call.name || !sameValue(args, p.args)) throw invalid();
         }
         return { items, calls, allowance, reply };

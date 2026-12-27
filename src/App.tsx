@@ -15,7 +15,7 @@ import { CrashProbe } from './ui/ErrorBoundary';
 // Screens load on first visit (SP-005): the first load carries the app shell, Overview, the shared
 // forms and the Learning Center; each other screen is a small file fetched when it's opened.
 // Gate the import itself so production never emits the Ask chunk or its shared parser.
-const AskPage = import.meta.env.VITE_CHANNEL === 'beta'
+const AskPage = import.meta.env.VITE_CHANNEL === 'beta' || import.meta.env.MODE === 'askai'
   ? lazy(() => import('./pages/ask/AskPage').then(m => ({ default: m.AskPage })))
   : null;
 const InventoryPage = lazy(() => import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage })));
