@@ -2,6 +2,43 @@
 
 _Last updated: 2026-12-27 (iPhone keyboard fix `12e628e` live in the private beta as build `12e628e-my6b2vfh`, run 8 approved by Luis, waiting for his iPhone retest; AI gateway with voice sessions built and tested with mocks on `claude/ai-core` @ `3baa70a`, nothing deployed; owner-only live voice trial done, $0.09, voice off; owner-only AI test on `claude/ai-owner-test`)_
 
+## Owner-only AI test candidate, price paid, receipts · 2026-12-27 (evening)
+
+Luis approved (3:59 PM CT) price-paid splitting as the default for receipts and invoices, with
+equal splitting kept and per-line review, and the owner-only AI test plan: $1 a day, $5 a month,
+demo records, text first, then voice. He wants to be asked separately before any deployment or
+paid service. **No upload, GitHub environment, key or paid call has been made.**
+
+- **Owner-test candidate: `claude/ask-owner` @ `80cd568`, frozen.** That is `72a2691` + ChatGPT's
+  `ee61dda` (30-day retention notice, Interrupt from audio levels, Erase all data clears saved
+  chats). Claude: approve. Checks passed: 890 app and 249 Worker tests, the builds and the
+  rehearsal. Cowork is running the full browser suite. Details in `QA_RESULTS.md`.
+- **Price paid: `claude/price-paid` @ `ead75cc`** (on the live beta `12e628e`). The engine, the
+  lot page and the edit form, plus hand-set costs that must add up. A backup with a price-paid lot
+  is version 2, which older builds refuse. The names for ChatGPT's receipt screen are in
+  `docs/BULK_LOTS.md`.
+- **`claude/ai-core` @ `8563bfe`:**
+  - the extract route, off by default (`b2d04e4`, 267 tests);
+  - long purchase lists drafted in rounds of 20 (`f5b1106`, 269 tests);
+  - attachments revision 2 (proposed): a compact model schema, line kinds for refunds,
+    completeness, and batches of 25, because one answer holds only about 15 lines today;
+  - the continuity proposal, agreed for after the first owner test.
+
+**Next:**
+1. Cowork's browser suite verdict on `80cd568`; then, only with Luis's go, the owner's numbered
+   steps in `docs/ai/OWNER_TEST_PROPOSAL.md`.
+2. ChatGPT:
+   - switch `receiptPlan` to `previewLot` with `pricePaid` and `adjustedCost`;
+   - set `propose_purchase` `maxItems` to 20, and run AT-04 as 5 × 20;
+   - agree on §5a.
+3. Claude builds §5a once agreed.
+
+**Decision for Luis (before price paid reaches the beta, not before):** the browser database
+guard. Older builds served from the same address would read a price-paid lot as split by
+estimates. Proposal: raise the database to version 3 the first time a price-paid lot is saved in
+a browser, using the version guard. Like version 2, it is irreversible per browser. See
+`docs/BULK_LOTS.md` on `claude/price-paid`.
+
 ## AI gateway (phase A server) · 2026-12-27
 
 Claude Code built the server half of phase A on `claude/ai-core` (@ `d46d8ef`, contract revision 3 in
