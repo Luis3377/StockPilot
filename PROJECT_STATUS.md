@@ -27,11 +27,10 @@ Retest steps: [voice retest](docs/beta/VOICE_RETEST.md).
   for the beta (full suite 531 passed, 0 failed; upgrade, version guard, paid-AI guard all pass). Needs
   Cowork's pass on the same commit, then Luis's go and his approval of the run. SP-048 and SP-053 (S4)
   stay open for the real-phone retest.
-- **Owner-only live voice prototype (PR #23, `codex/owner-live-voice`, ChatGPT), not deployed, no key:**
-  Claude's read-only review of `f04f4cc`: not yet for a paid trial. It needs the page's allowed
-  events fixed at startup, a server-side close of the session, and pinned delegated-model cost settings
-  (`QA_RESULTS.md`). Doesn't touch the beta or its paid-AI guard. Any trial needs the owner's approval of
-  the exact commit, his key and his Access policy.
+- **Owner-only live voice prototype (PR #23, `codex/owner-live-voice`), not deployed, paid AI off:**
+  Claude's re-review of `02d9c94` (2026-12-27): all five conditions from `f04f4cc` met; approve for one
+  owner-only trial. Needs Luis's go for that commit, his own Access, OpenAI project, key and hard limit,
+  and admission off afterwards (`docs/OWNER_VOICE.md` on that branch). Nothing set up or spent.
 - **RC4 + voice entry was live in the private beta** (2026-12-26, 20:42 to 22:23 UTC) (`https://stockpilot-beta.pages.dev`, behind
   Cloudflare Access): build **`dc5925d-my4vwefl`**, commit `dc5925d04225b793c0428420c389e349456035ea`
   (`beta` = `codex/voice-entry-beta` = `claude/beta-rc-4` @ `4e327ff` + "Talk to StockPilot", built by

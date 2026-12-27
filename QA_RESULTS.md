@@ -5,6 +5,37 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-27 — Re-review of the owner-only live voice prototype at `02d9c94` (PR #23), read only
+
+Against the five conditions from the `f04f4cc` review. The app code outside `src/ownerVoice` matches
+`f2c84b9`; the only other changes are the owner build script and two TypeScript include lines. No key,
+spending or upload.
+
+| Condition from `f04f4cc` | `02d9c94` |
+| --- | --- |
+| 1. The page may send only three events | Met: `allowed_client_events` = `response.item.create`, `response.create`, `session.close` |
+| 2. The server ends the session | Met: the Worker keeps the session ID, stores it and a Durable Object alarm (due 3 min after the request) before returning the SDP answer, and closes over the sideband. If storing fails, it closes at once and returns nothing |
+| 3. Cost settings | Met: 1,000 output tokens, low reasoning effort, default tier, `store: false`. The reference documents `store` on the session ("forking and recording download", default false). The delegated Responses settings have no `store` field and the Live docs don't say how delegated calls are kept |
+| 4. Cowork's demo issues | Met: a second transaction is refused while a draft is pending; `target` takes a stock SKU or `DRAFT`; a name fix changes only the name |
+| 5. Owner steps documented | Met in `docs/OWNER_VOICE.md` (Luis-only Access, dedicated project with a hard limit, prepaid with no auto-recharge, one trial ID, admission off after) |
+
+| Check | Result |
+| --- | --- |
+| Owner build, 21 owner-voice tests, 861 app tests, Worker typecheck and 93 tests, shutdown trial, 10 voice-lab browser tests | All pass |
+| Beta and standard builds of `02d9c94` | No owner-voice code; beta paid-AI guard passes; workflows and dependencies unchanged; no key in the files |
+| Alarm when the call already ended (local, stubbed: attach refused with 404, closed at once, or answered with an error) | 7 attach attempts over 139–168 s (Cloudflare's alarm retries), then "unconfirmed" saved, session ID deleted, no new session. Finite and free of new sessions |
+| Tool-round cap | Stops before running the 5th round in a row or the 13th in a call, then ends the call. With one tool per round, a sale or correction takes about 2 rounds; a dense 3-minute script uses about 6–9 |
+
+Notes (not blockers): a normal trial (ended by Luis or the page timer) will also record "unconfirmed",
+and production has no way to read that status, so check usage in the OpenAI project instead. Keep the
+key for at least 6 minutes after the call starts, so the alarm and its retries can still close it. One
+call holds one draft (Discard and Review only appear after the call), so the iPhone checklist's
+purchase path and lamp sale can't both run in the single trial: choose one and expect the other to be
+refused.
+
+**Verdict: approve `02d9c94` for one owner-only trial**, with the owner steps in `docs/OWNER_VOICE.md`
+and Luis's go for that exact commit.
+
 ## 2026-12-27 — PR #22 at `f2c84b9` (SP-051, SP-052): review and release checks, read only
 
 `codex/voice-followups` = `4bdb23e` + one commit. `d4a1126` (live) is an ancestor, so `beta` can
