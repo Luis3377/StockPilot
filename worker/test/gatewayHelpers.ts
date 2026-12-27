@@ -49,6 +49,9 @@ function teamKey() {
   return keyPair;
 }
 
+/** The test team's published keys, as Cloudflare serves them at /cdn-cgi/access/certs. */
+export const teamKeysFetch = async () => new Response(JSON.stringify({ keys: [(await teamKey()).jwk] }), { headers: { 'Content-Type': 'application/json' } });
+
 /** A Cloudflare Access token for this email, signed by the test team's key. */
 export async function accessJwt(email: string, over: Record<string, unknown> = {}) {
   const { privateKey } = await teamKey();
@@ -158,11 +161,10 @@ export function harness(env: GatewayEnv = ENV): Harness {
   };
   const live = fakeLive();
   let clock = NOW;
-  const keysFetch = async () => new Response(JSON.stringify({ keys: [(await teamKey()).jwk] }), { headers: { 'Content-Type': 'application/json' } });
   const deps: GatewayDeps = {
     config,
     ledger: asyncGatewayLedger(core),
-    keys: config.access ? new AccessKeys(config.access, keysFetch) : null,
+    keys: config.access ? new AccessKeys(config.access, teamKeysFetch) : null,
     signer: new ItemSigner(config.signingKey || 'unset-signing-key-for-tests-only'),
     provider,
     live,

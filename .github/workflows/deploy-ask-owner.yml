@@ -1,0 +1,190 @@
+# Owner-only AI test (docs/ai/OWNER_TEST_PROPOSAL.md). Uploads the separate Worker
+# stockpilot-ask-owner (worker/wrangler.ask-owner.toml) from the reviewed commit only. It never
+# touches the beta, production, the scanner Worker or stockpilot-owner-voice.
+#
+# Runs only on a push to claude/ask-owner-deploy, and only in Luis3377/StockPilot (never in forks;
+# pull requests never trigger it). The file ask-owner-stage in that push says which settings to upload:
+#   closed  AI off, voice 0 minutes. The first upload: creates the Worker so Access can be turned on.
+#           Every page is refused until the owner adds the Access settings and his address.
+#   chat    AI chat on (paid), voice 0 minutes. Needs the owner's separate go first.
+#   voice   AI chat on and voice 5 minutes a day, 15 a month (paid). Needs his separate go first.
+#   off     AI off again, voice 0 minutes. Pages stay available to the owner.
+# The push's commit message must be exactly
+#   Ask owner stage: <stage>, app <first 7 characters of REVIEWED_COMMIT>
+# It is the run's name, so the owner sees what he approves. Any other code is a reviewed change to
+# REVIEWED_COMMIT below, never anything else.
+#
+# The upload job runs in the GitHub environment "ask-owner", which only the owner approves and which
+# allows only the branch claude/ask-owner-deploy. Its two secrets exist nowhere else, so a run that
+# reached an environment without them (for example one GitHub created by itself) stops:
+#   ASK_OWNER_CLOUDFLARE_API_TOKEN   Workers Scripts: Edit and Account Settings: Read, short expiry
+#   ASK_OWNER_CLOUDFLARE_ACCOUNT_ID
+# The Worker's own secrets are set in its Cloudflare settings, never here (see the proposal). The
+# first upload generates USER_KEY_PEPPER and STATE_SIGNING_KEY; nobody ever sees them.
+name: Owner AI test (separate Worker)
+run-name: ${{ github.event.head_commit.message }}
+
+on:
+  push:
+    branches: [claude/ask-owner-deploy]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ask-owner
+  cancel-in-progress: false
+
+env:
+  # Pinned after review, in the push to claude/ask-owner-deploy. All zeros: never runs.
+  REVIEWED_COMMIT: "0000000000000000000000000000000000000000"
+
+jobs:
+  build:
+    if: github.repository == 'Luis3377/StockPilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      stage: ${{ steps.stage.outputs.stage }}
+    steps:
+      - name: Read the requested stage
+        uses: actions/checkout@v4
+        with:
+          path: request
+      - id: stage
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          stage=$(tr -d '[:space:]' < request/ask-owner-stage)
+          case "$stage" in closed|chat|voice|off) ;; *) echo "Unknown stage '$stage'"; exit 1 ;; esac
+          [[ "$REVIEWED_COMMIT" =~ ^[0-9a-f]{40}$ && "$REVIEWED_COMMIT" != 0000000000000000000000000000000000000000 ]] || { echo "REVIEWED_COMMIT is not pinned to a reviewed commit"; exit 1; }
+          expected="Ask owner stage: $stage, app ${REVIEWED_COMMIT:0:7}"
+          if [ "$COMMIT_MESSAGE" != "$expected" ]; then
+            echo "The commit message must be exactly '$expected' (it is the run's name the owner approves)"; exit 1
+          fi
+          echo "Stage: $stage, app $REVIEWED_COMMIT"
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
+      - name: Check out the reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REVIEWED_COMMIT }}
+          path: app
+      - name: Refuse anything but the reviewed commit
+        working-directory: app
+        run: |
+          test "$(git rev-parse HEAD)" = "$REVIEWED_COMMIT"
+          grep -qx 'name = "stockpilot-ask-owner"' worker/wrangler.ask-owner.toml
+          grep -qx 'AI_ENABLED = "false"' worker/wrangler.ask-owner.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            app/worker/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: app/worker
+      - name: Typecheck and unit tests (app and Worker)
+        working-directory: app
+        run: |
+          npm run typecheck
+          npm test
+          (cd worker && npm run typecheck)
+          npm run test:worker
+      - name: Build the owner's AI app
+        working-directory: app
+        run: npx vite build --mode askai --outDir dist-ask-owner
+      - name: Check the build
+        working-directory: app
+        run: |
+          grep -rqF '/api/ai/' dist-ask-owner/assets || { echo "The build has no AI client"; exit 1; }
+          if grep -rqF '__stockpilotCrash' dist-ask-owner; then echo "The build has test-only hooks"; exit 1; fi
+          # The page's only inline script must be the one the Worker's security policy allows.
+          allowed=$(grep -o "sha256-[A-Za-z0-9+/=]*" worker/src/askOwnerPages.ts | head -1)
+          actual=$(node -e 'const h=require("fs").readFileSync("dist-ask-owner/index.html","utf8");const m=[...h.matchAll(/<script>([\s\S]*?)<\/script>/g)];console.log(m.map(x=>"sha256-"+require("crypto").createHash("sha256").update(x[1]).digest("base64")).join(" "))')
+          [ "$actual" = "$allowed" ] || { echo "index.html's inline script doesn't match the Worker's security policy"; exit 1; }
+      - name: Bundle the Worker (no upload)
+        working-directory: app/worker
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: npx wrangler deploy --dry-run -c wrangler.ask-owner.toml --outdir ../worker-bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-ask-owner
+          path: app/dist-ask-owner
+          retention-days: 7
+
+  upload:
+    needs: build
+    if: github.repository == 'Luis3377/StockPilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: ask-owner
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.ASK_OWNER_CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.ASK_OWNER_CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+      STAGE: ${{ needs.build.outputs.stage }}
+    steps:
+      - name: Refuse an environment without its own secrets
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+            echo "The ask-owner environment has no Cloudflare secrets. If GitHub created it by itself, delete it and set it up as the proposal says."; exit 1; }
+      - name: Check out the reviewed commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REVIEWED_COMMIT }}
+      - run: test "$(git rev-parse HEAD)" = "$REVIEWED_COMMIT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-ask-owner
+          path: dist-ask-owner
+      - run: npm ci
+        working-directory: worker
+      - name: Check the Worker's secrets for this stage (names only)
+        working-directory: worker
+        run: |
+          if list=$(npx wrangler secret list -c wrangler.ask-owner.toml --format json 2>/dev/null); then
+            names=$(node -e 'console.log(JSON.parse(process.argv[1]).map(x=>x.name).sort().join(" "))' "$list")
+            echo "Secrets set: ${names:-none}"
+          else
+            names=""; echo "The Worker doesn't exist yet"
+          fi
+          if [ "$STAGE" = chat ] || [ "$STAGE" = voice ]; then
+            for n in ACCESS_TEAM_DOMAIN ACCESS_AUD AI_OWNERS OPENAI_API_KEY USER_KEY_PEPPER STATE_SIGNING_KEY; do
+              [[ " $names " == *" $n "* ]] || { echo "Stage $STAGE needs the secret $n first (see the proposal); nothing uploaded"; exit 1; }
+            done
+          fi
+      - name: Upload the Worker with the stage's settings
+        working-directory: worker
+        run: |
+          case "$STAGE" in
+            closed|off) vars=() ;;
+            chat) vars=(--var AI_ENABLED:true) ;;
+            voice) vars=(--var AI_ENABLED:true --var AI_VOICE_DAY_MINUTES:5 --var AI_VOICE_MONTH_MINUTES:15) ;;
+            *) echo "Unknown stage"; exit 1 ;;
+          esac
+          case "$STAGE" in
+            closed|off) echo "Stage $STAGE: AI off, voice 0 minutes, app $REVIEWED_COMMIT" ;;
+            chat) echo "Stage chat: AI chat ON (paid), voice 0 minutes, app $REVIEWED_COMMIT" ;;
+            voice) echo "Stage voice: AI chat ON and voice ON, 5 minutes a day and 15 a month (paid), app $REVIEWED_COMMIT" ;;
+          esac
+          npx wrangler deploy -c wrangler.ask-owner.toml "${vars[@]}"
+      - name: Generate the two server keys if the Worker has none yet (values never shown)
+        working-directory: worker
+        run: |
+          list=$(npx wrangler secret list -c wrangler.ask-owner.toml --format json)
+          names=$(node -e 'console.log(JSON.parse(process.argv[1]).map(x=>x.name).join(" "))' "$list")
+          for n in USER_KEY_PEPPER STATE_SIGNING_KEY; do
+            # Never replaced once set: a new USER_KEY_PEPPER would detach the usage already recorded.
+            if [[ " $names " == *" $n "* ]]; then echo "$n already set"; continue; fi
+            openssl rand -hex 32 | npx wrangler secret put "$n" -c wrangler.ask-owner.toml
+          done

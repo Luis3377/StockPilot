@@ -114,7 +114,8 @@ export class GatewayLedger extends DurableObject<Env> {
 // Per Worker instance: the Access key cache and the signer survive between requests.
 let cached: { env: Env; config: GatewayConfig; keys: AccessKeys | null; signer: ItemSigner } | null = null;
 
-function setup(env: Env) {
+/** The configuration and Access key cache for this Worker instance (also used by askOwner.ts for its pages). */
+export function gatewaySetup(env: Env) {
   if (cached?.env !== env) {
     const config = loadGatewayConfig(env);
     cached = { env, config, keys: config.access ? new AccessKeys(config.access) : null, signer: new ItemSigner(config.signingKey || crypto.randomUUID()) };
@@ -125,7 +126,7 @@ function setup(env: Env) {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     if (!new URL(request.url).pathname.startsWith('/api/ai/')) return new Response('Not found', { status: 404 });
-    const { config, keys, signer } = setup(env);
+    const { config, keys, signer } = gatewaySetup(env);
     return handleGateway(request, {
       config,
       ledger: env.GATEWAY_LEDGER.get(env.GATEWAY_LEDGER.idFromName('global')) as unknown as GatewayLedgerApi,
