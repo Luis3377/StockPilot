@@ -37,7 +37,7 @@ concurrency:
 
 env:
   # Pinned after review, in the push to claude/ask-owner-deploy. All zeros: never runs.
-  REVIEWED_COMMIT: "0000000000000000000000000000000000000000"
+  REVIEWED_COMMIT: "80cd5688ef7f7f7b1b04681f85e271eecdae16ff"
 
 jobs:
   build:
