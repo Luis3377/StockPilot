@@ -73,3 +73,9 @@ body:has(.ask) .toast-region {
   .ask-compose textarea { min-width: 0; padding-inline: .5rem; }
   .ask-icon { width: 2.5rem; height: 2.5rem; }
 }
+
+/* Reclaim the tabs while the phone keyboard covers the bottom of the screen.
+   The mic disclosure stays readable, including when switching to dictation. */
+@media (max-width: 1023px) {
+  [data-ask-keyboard] > nav { display: none; }
+}

@@ -6,6 +6,10 @@
 editable dictation, local questions and reviewed drafts, CSV import and item photos.
 The paid AI guard remains in force. No service, deployment or access change.
 
+The follow-up to `5aa2428` addresses SP-055 through SP-057. Retest the keyboard,
+drafts across tabs and chat resets. The browser suite also checks for Ask and
+conversation code in the regular build.
+
 Next, Claude Code and Cowork independently check this commit using
 [the Ask retest](docs/beta/ASK_RETEST.md). Luis checks Safari and the Home Screen app,
 including VoiceOver. Keep the current beta if review is incomplete. Any deployment

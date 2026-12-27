@@ -4,6 +4,7 @@ import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
 import { ScreenError, ScreenLoading } from './ErrorScreens';
 import { UpdateBanner } from './UpdateBanner';
 import { useBackup } from '../lib/useBackup';
+import { AskOutlet } from './ask/AskOutlet';
 import { CHANNEL } from '../lib/buildInfo';
 import {
   AlertTriangle,
@@ -365,7 +366,8 @@ function MoreTabs({ items }: { items: NavItem[] }) {
 
 export function Layout() {
   const nav = useNavItems();
-  const split = nav.some(n => n.to === '/ask') ? nav.findIndex(n => n.to === '/insights') : nav.length;
+  const split = CHANNEL === 'beta' && nav.some(n => n.to === '/ask')
+    ? nav.findIndex(n => n.to === '/insights') : nav.length;
   const shell = useRef<HTMLDivElement>(null);
   const dataset = useAppState((s) => s.dataset);
   const location = useLocation();
@@ -378,11 +380,15 @@ export function Layout() {
     if (!asking || !viewport || !el) return;
     const resize = () => {
       el.style.height = viewport.scale === 1 ? viewport.height + 'px' : '';
+      // Safari leaves the layout viewport tall when its software keyboard opens.
+      // Don't hide navigation merely because a hardware keyboard gave the field focus.
+      el.toggleAttribute('data-ask-keyboard', viewport.scale === 1 && window.innerHeight - viewport.height > 100);
     };
     resize();
     viewport.addEventListener('resize', resize);
     return () => {
       viewport.removeEventListener('resize', resize);
+      el.removeAttribute('data-ask-keyboard');
       el.style.height = '';
     };
   }, [asking]);
@@ -455,7 +461,7 @@ export function Layout() {
             <ErrorBoundary area="screen" resetKey={location.pathname} fallback={(error, reset) => <ScreenError error={error} reset={reset} />}>
               <CrashProbe area="screen" />
               <Suspense fallback={<ScreenLoading />}>
-                <Outlet />
+                {import.meta.env.VITE_CHANNEL === 'beta' ? <AskOutlet /> : <Outlet />}
               </Suspense>
             </ErrorBoundary>
           </div>
@@ -485,7 +491,7 @@ export function Layout() {
               ) : null}
             </NavLink>
           ))}
-          {split < nav.length && <MoreTabs items={nav.slice(split)} />}
+          {CHANNEL === 'beta' && split < nav.length && <MoreTabs items={nav.slice(split)} />}
         </div>
       </nav>
     </div>

@@ -7,7 +7,9 @@ contact details, credentials and financial records out of public reports.
 ## Scope
 
 Ask uses the existing local rules and conversation parser. It holds at most 30 exchanges
-in memory while the screen is open. Leaving Ask or changing mode or dataset resets it.
+in memory, including while you visit other tabs. Leaving Ask stops dictation.
+Reloading the app, switching or replacing the dataset, changing mode or currency,
+or starting a new chat clears the conversation, unsaved draft and unsent text.
 The microphone fills editable text. A browser or keyboard provider may process speech.
 No paid AI calls, live AI button, invoice parsing, PDF upload or automatic inventory changes.
 The separate owner trial and existing Talk to StockPilot entry point are unchanged.
@@ -37,12 +39,20 @@ The separate owner trial and existing Talk to StockPilot entry point are unchang
    and microphone must clear. Do not add the demo item to personal records.
 7. Confirm no assistant service requests while typing, submitting, reviewing and importing.
    Check the existing backup and recovery steps on disposable test data.
+8. Create a $40 purchase draft and type “actually 36 total” without sending. Visit
+   Inventory and Settings, then return. Check both the draft and the unsent message.
+   Send the correction and verify $36. Check inventory is unchanged. Reload to clear.
+   Repeat with a mode or currency change while away, even if you switch back.
+9. Ask two questions, then tap the message field. Check that the newest answer stays
+   in view. Dismiss the keyboard and check that the tabs return. With a duplicate
+   item picker focused, resize or rotate and verify that the picker stays in place.
 
 ## Physical iPhone
 
 Repeat in Safari and the Home Screen app separately. Use a keyboard, then VoiceOver
 with the speaker on. Scroll a long conversation, open a picker and rotate the phone.
 Check that the reply, draft, controls and review action are reachable with the keyboard open.
+Check that the speech privacy note remains readable.
 Confirm the microphone stays off until tapped. Test permission denial, keyboard fallback,
 editing dictated text, cancellation, app switching and leaving Ask. A late result must
 never overwrite an edit or send a message. Confirm replies are announced once.

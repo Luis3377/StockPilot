@@ -64,6 +64,9 @@ problem with a workaround · **S4** minor polish.
 | SP-051 | Pausing voice or resizing hid the focused item picker | S3 | Voice / Layout | Code changed, retest pending |
 | SP-052 | “Two total” in a stock count prompt changed the price | S3 | Voice / Drafts | Code changed, retest pending |
 | SP-054 | A profit question after Find returned the last item's quantity and cost | S2 | Conversation | Fixed on the Ask branch, independent review pending |
+| SP-055 | Opening the phone keyboard hid the latest reply | S3 | Ask | Fixed on the Ask branch, device retest pending |
+| SP-056 | Switching tabs discarded the Ask draft and chat | S3 | Ask | Fixed on the Ask branch, independent review pending |
+| SP-057 | Production shipped unreachable Ask and conversation code | S3 | Build | Fixed on the Ask branch, independent review pending |
 
 ## Details
 
@@ -655,3 +658,24 @@ a stock reply instead of the profit calculation. The Ask branch limits reference
 whole words and routes financial questions to the existing assistant. Regression tests
 in `src/domain/conversation.test.ts` and `e2e/ask.spec.ts` cover this sequence, including
 a $6 sale profit checked against Overview.
+
+### SP-055 — Keyboard hid the newest answer
+
+On `5aa2428`, ask twice, focus the message box and shrink the phone viewport from
+664 to 420 pixels. The log only scrolled on a new turn. It now reveals the reply
+when the log shrinks with the message box focused. The resize tests in
+`e2e/ask.spec.ts` also check 360 pixels, tab visibility and the SP-051 picker.
+
+### SP-056 — Lost draft after a tab switch
+
+Leaving Ask unmounted its conversation state. The beta layout now holds one chat
+in memory while the page still owns microphone cleanup. Tests in `e2e/ask.spec.ts`
+cover returning from Inventory and Settings, correcting a draft, leaving during
+dictation and clearing the chat on reload, mode, currency or dataset changes.
+
+### SP-057 — Beta code in production
+
+The route was hidden but the import remained. The voice dialog also imported the
+shared parser. Both imports now depend on the build channel. The production check
+in `e2e/ask.spec.ts` scans emitted scripts and styles, checks for stray chunks and
+confirms the same markers are present in the beta.

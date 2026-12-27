@@ -1,5 +1,4 @@
 import { lazy, useEffect } from 'react';
-import { CHANNEL } from './lib/buildInfo';
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAppState } from './data/store';
@@ -15,7 +14,10 @@ import { CrashProbe } from './ui/ErrorBoundary';
 
 // Screens load on first visit (SP-005): the first load carries the app shell, Overview, the shared
 // forms and the Learning Center; each other screen is a small file fetched when it's opened.
-const AskPage = lazy(() => import('./pages/ask/AskPage').then(m => ({ default: m.AskPage })));
+// Gate the import itself so production never emits the Ask chunk or its shared parser.
+const AskPage = import.meta.env.VITE_CHANNEL === 'beta'
+  ? lazy(() => import('./pages/ask/AskPage').then(m => ({ default: m.AskPage })))
+  : null;
 const InventoryPage = lazy(() => import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage })));
 const ItemDetailPage = lazy(() => import('./pages/ItemDetailPage').then((m) => ({ default: m.ItemDetailPage })));
 const LotsPage = lazy(() => import('./pages/LotsPage').then((m) => ({ default: m.LotsPage })));
@@ -137,7 +139,7 @@ export function App() {
                 <Routes>
                   <Route element={<Layout />}>
                     <Route index element={<OverviewPage />} />
-                    {CHANNEL === 'beta' && <Route path="ask" element={<AskPage />} />}
+                    {AskPage && <Route path="ask" element={<AskPage />} />}
                     <Route path="inventory" element={<InventoryPage />} />
                     <Route path="inventory/lots" element={<LotsPage />} />
                     <Route path="inventory/lots/performance" element={<HistoryPage />} />

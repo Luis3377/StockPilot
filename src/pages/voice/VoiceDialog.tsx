@@ -14,13 +14,6 @@ import { parseVoice, type VoiceResult } from '../../domain/voice';
 import { ConversationDialog } from './ConversationDialog';
 import { useDictation } from './useDictation';
 
-export function VoiceButton() {
-  const dialogs = useDialogs();
-  const practicing = useAppState(s => s.dataset === 'practice');
-  if (practicing) return null;
-  return <Button variant="soft" icon={<Mic className="size-4" aria-hidden />} onClick={dialogs.voice}>Talk to StockPilot</Button>;
-}
-
 export function VoiceDialog({ onClose }: { onClose: () => void }) {
   const dialogs = useDialogs();
   const data = useAppState(s => s.data);

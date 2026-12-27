@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAppState } from '../../data/store';
 import { ItemFormDialog } from './ItemFormDialog';
 import { SaleFormDialog, type SalePrefill } from './SaleFormDialog';
@@ -10,9 +10,12 @@ import { LotFormDialog, type BidLotPrefill } from './LotFormDialog';
 import { LotEditDialog } from './LotEditDialog';
 import { CrashProbe, ErrorBoundary } from '../../ui/ErrorBoundary';
 import { FormError } from '../ErrorScreens';
-import { VoiceDialog } from '../voice/VoiceDialog';
 import type { ItemDraft } from '../../domain/voice';
-import { CHANNEL } from '../../lib/buildInfo';
+
+// Keep the entire conversation module graph (including CSS) behind the beta boundary.
+const VoiceDialog = import.meta.env.VITE_CHANNEL === 'beta'
+  ? lazy(() => import('../voice/VoiceDialog').then(m => ({ default: m.VoiceDialog })))
+  : null;
 
 interface DialogApi {
   voice(): void;
@@ -97,7 +100,11 @@ export function DialogHub({ children }: { children: ReactNode }) {
       {/* A form that fails to render is replaced by a message; closing it (or opening another) tries again. */}
       <ErrorBoundary area="form" resetKey={open} fallback={(error) => <FormError error={error} onClose={close} />}>
       {open && <CrashProbe area="dialog" />}
-      {CHANNEL === 'beta' && open?.kind === 'voice' && <VoiceDialog onClose={close} />}
+      {VoiceDialog && open?.kind === 'voice' && (
+        <Suspense fallback={<p role="status">Opening voice…</p>}>
+          <VoiceDialog onClose={close} />
+        </Suspense>
+      )}
       <ItemFormDialog
         draft={open?.kind === 'item' ? open.draft : undefined}
         open={open?.kind === 'item'}

@@ -1,5 +1,4 @@
-import { CHANNEL } from '../../lib/buildInfo';
-import { VoiceButton } from '../voice/VoiceDialog';
+import { VoiceButton } from '../voice/VoiceButton';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Boxes, ClipboardCheck, DollarSign, Gem, Package, PackagePlus, Receipt, ShoppingBag, TrendingUp, Wallet } from 'lucide-react';
 import { categoryLabel, inventoryTotals, isLowStock, mostCommon, nameKey, projectUnsold, salesByItem, salesInRange, splitDiscrepancies, totalSales } from '../../domain/calc';
@@ -40,8 +39,8 @@ export function OverviewPage() {
         title={greeting()}
         description={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
         actions={
-          (CHANNEL === 'beta' || data.items.length > 0) && <>
-            {CHANNEL === 'beta' && <VoiceButton />}
+          (import.meta.env.VITE_CHANNEL === 'beta' || data.items.length > 0) && <>
+            {import.meta.env.VITE_CHANNEL === 'beta' && <VoiceButton />}
             {data.items.length > 0 && (
               <>
                 <Button variant={canSell ? 'secondary' : 'primary'} icon={<PackagePlus className="size-4" />} onClick={dialogs.addItem}>

@@ -11,21 +11,21 @@ import { useConfirm } from '../../ui/Confirm';
 import { Dialog } from '../../ui/Dialog';
 import { SelectField } from '../../ui/Fields';
 import { useDialogs } from '../dialogs/DialogHub';
+import { useAskChat } from './AskOutlet';
 import { useDictation } from '../voice/useDictation';
 import './ask.css';
 
 export function AskPage() {
   const dataset = useAppState(s => s.dataset);
   const settings = useAppState(s => s.settings);
+  const { scope } = useAskChat();
   // A pending draft, a speech callback or an old answer must never follow a change of records.
   if (dataset === 'practice' || settings.tutorial.active) {
     return <div className="p-5"><h1 className="text-xl font-semibold">Ask StockPilot</h1>
       <p>Finish or pause your lesson to open Ask.</p></div>;
   }
-  return <Chat key={[dataset, settings.mode, settings.currency, salesEnabled(settings)].join(':')} />;
+  return <Chat key={scope} />;
 }
-
-type Turn = { id: number; text: string; reply: string };
 
 function Chat() {
   const data = useAppState(s => s.data);
@@ -35,15 +35,12 @@ function Chat() {
   const { money } = useMoney();
   const dialogs = useDialogs();
   const confirm = useConfirm();
-  const [session, setSession] = useState<Session>(welcome);
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [words, setWords] = useState('');
+  const { session = welcome, turns, words, update } = useAskChat();
   const [attachments, setAttachments] = useState(false);
   const [photoItem, setPhotoItem] = useState('');
-  const seq = useRef(0);
   const log = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const mic = useDictation(value => setWords(current => [current.trimEnd(), value].filter(Boolean).join(' ')));
+  const mic = useDictation(value => update({ words: [words.trimEnd(), value].filter(Boolean).join(' ') }));
   const draft = session.draft;
   const selected = data.items.find(i => i.id === session.itemId);
   const busy = !!words.trim() || mic.listening;
@@ -54,22 +51,37 @@ function Chat() {
     : session.choices;
   const tooLong = words.trim().length > 400;
 
-  // Scroll only the conversation. Typing, resizing and opening a selector must not move it.
+  // Scroll the log, never the document. A phone keyboard can shrink this area
+  // several times. Do not pull someone away from the SKU selector or a review.
   useLayoutEffect(() => {
     const area = log.current;
-    const last = area?.querySelector<HTMLElement>('[role="log"] > :last-child');
-    if (area && last) {
-      // Keep the latest answer in view even when its review card needs scrolling.
-      const answer = last.lastElementChild as HTMLElement;
-      area.scrollTop = Math.max(last.offsetTop, Math.min(answer.offsetTop, last.offsetTop + last.offsetHeight - area.clientHeight));
-    } else if (area) area.scrollTop = 0;
+    if (!area) return;
+    const last = area.querySelector<HTMLElement>('[role="log"] > :last-child');
+    if (!last) {
+      area.scrollTop = 0;
+      return;
+    }
+    const answer = last.querySelector<HTMLElement>('[data-reply]')!;
+    const reveal = () => {
+      const top = area.getBoundingClientRect().top;
+      const start = last.getBoundingClientRect().top - top;
+      const reply = answer.getBoundingClientRect();
+      area.scrollTop += Math.max(start, Math.min(reply.top - top, reply.bottom - top - area.clientHeight));
+    };
+    reveal();
+    let height = area.clientHeight;
+    const observer = new ResizeObserver(() => {
+      const next = area.clientHeight;
+      if (next < height && document.activeElement === field.current) reveal();
+      height = next;
+    });
+    observer.observe(area);
+    return () => observer.disconnect();
   }, [turns]);
 
   function record(text: string, next: Session) {
-    const turn = { id: seq.current++, text, reply: next.reply };
-    setTurns(previous => [...previous, turn].slice(-30));
-    setSession(next);
-    setWords('');
+    const turn = { id: (turns.at(-1)?.id ?? 0) + 1, text, reply: next.reply };
+    update({ session: next, turns: [...turns, turn].slice(-30), words: '' });
   }
 
   function send(text: string) {
@@ -85,9 +97,7 @@ function Chat() {
       title: 'Start a new chat?', message: 'Discard the unsaved draft and clear this conversation?',
       confirmLabel: 'Discard', cancelLabel: 'Keep editing',
     })) return;
-    setSession(welcome);
-    setWords('');
-    setTurns([]);
+    update({ session: welcome, words: '', turns: [] });
     field.current?.focus();
   }
 
@@ -101,7 +111,7 @@ function Chat() {
     });
     else return;
     // Transfer the draft once. The existing form owns both explicit save and discard.
-    setSession(welcome);
+    update({ session: welcome });
   }
 
   const starters = [
@@ -132,7 +142,7 @@ function Chat() {
           <div className="grid gap-2">
             {starters.map(({ icon: Icon, label, prompt }) =>
               <button key={label} type="button" disabled={busy} onClick={() => {
-                setWords(prompt);
+                update({ words: prompt });
                 field.current?.focus();
               }} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left text-sm font-medium hover:bg-surface-2 disabled:opacity-50">
                 <Icon className="size-5 shrink-0 text-accent-text" aria-hidden />{label}
@@ -149,7 +159,7 @@ function Chat() {
               <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-accent-text">
                 <AudioLines className="size-4" aria-hidden /> StockPilot
               </span>
-              <p className="whitespace-pre-line text-[15px]">{t.reply}</p>
+              <p data-reply className="whitespace-pre-line text-[15px]">{t.reply}</p>
             </div>
           </div>)}
         </div>
@@ -194,10 +204,10 @@ function Chat() {
               hasDraft ? 'Reply to finish your draft or start over to discard.' : 'Try “I bought 2 lamps for 40 total” or “Find lamps”.')}
         </p>
         <form className="ask-compose" onSubmit={e => { e.preventDefault(); send(words); }}>
-          <textarea ref={field} value={words} rows={1} aria-label="Message StockPilot" placeholder="Ask StockPilot anything…"
+          <textarea ref={field} value={words} rows={1} aria-label="Message StockPilot" placeholder="Ask about your stock or add a purchase"
             onChange={e => {
               mic.stop();
-              setWords(e.target.value);
+              update({ words: e.target.value });
             }} onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();

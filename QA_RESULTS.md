@@ -5,6 +5,27 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Ask review fixes, SP-055 through SP-057
+
+Reproduced all three on `5aa2428`. After two questions the latest answer had
+zero visible area at 420 px, switching tabs dropped the draft and the regular
+build contained the Ask chunk and parser. The follow-up uses Node 24, Playwright
+1.63 and local Chromium 158 on desktop and the iPhone 13 touch profile.
+
+- Typecheck, 841 unit tests, regular and beta builds and all 10 beta AI guard
+  checks passed. The Ask, voice, conversation, navigation, layout, beta tools and
+  data suites passed 128 checks. Six phone-only checks skipped on desktop and
+  passed on mobile.
+- Rechecked the reply at 420 and 360 px, a focused SKU picker and a simulated
+  Safari keyboard resize. The speech notice remains on screen.
+- Checked Inventory and Settings round trips, editing a retained draft, stopping
+  dictation, reload, mode and currency changes, and a demo reset across two tabs.
+- Scanned regular build scripts and styles for the Ask route, conversation and
+  dictation strings, and beta styles. Checked those markers against the beta assets.
+
+Speech was simulated. Physical Safari, Home Screen and VoiceOver checks are pending
+in the [Ask retest](docs/beta/ASK_RETEST.md). No deployment or paid calls.
+
 ## 2026-12-26 — Ask StockPilot beta candidate
 
 Branch `codex/ask-stockpilot`, based on `f2c84b9`. Local runs used Node 24, Playwright

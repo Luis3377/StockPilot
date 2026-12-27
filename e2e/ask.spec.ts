@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { BETA_PORT } from '../playwright.config';
@@ -18,6 +19,26 @@ async function send(page: Page, message: string) {
   await button(page, 'Send message').click();
   await expect(words(page)).toHaveValue('');
 }
+
+test('SP-057 production ships neither the Ask chunk nor shared conversation code', () => {
+  // Inspect every emitted JS chunk, including unreachable dynamic imports. Check the
+  // same markers on the beta build so a copy change cannot silently weaken the test.
+  function assets(folder: string) {
+    const files = readdirSync(folder).filter(name => /\.(js|css)$/.test(name));
+    const contents = files.map(file => readFileSync(folder + '/' + file, 'utf8'));
+    return { files, contains: (marker: string) => contents.some(text => text.includes(marker)) };
+  }
+  const regular = assets('dist/assets');
+  const beta = assets('dist-beta-test/assets');
+  for (const marker of [
+    '/ask', 'Start over with a new chat', '.ask-orb', 'I kept the draft unchanged',
+    'Talk to StockPilot', '.sp-voice-orb', 'Listening stopped when you left the app',
+  ]) {
+    expect(beta.contains(marker), 'Missing beta control for ' + marker).toBe(true);
+    expect(regular.contains(marker), 'Production contains ' + marker).toBe(false);
+  }
+  expect(regular.files.filter(name => /^(AskPage|VoiceDialog)-/.test(name))).toEqual([]);
+});
 
 test('Ask is excluded from regular navigation and routes', async ({ page }) => {
   await onboard(page);
@@ -151,6 +172,9 @@ test.describe('private beta Ask', () => {
     await expect(page.locator('body')).toHaveAttribute('data-listening', 'yes');
     await nav(page, 'Overview');
     await expect(page.locator('body')).toHaveAttribute('data-listening', 'no');
+    await nav(page, 'Ask StockPilot');
+    await expect(words(page)).toHaveValue('Find lamp');
+    await expect(page.locator('body')).toHaveAttribute('data-listening', 'no');
   });
 
   test('collector fallback, no sale, demo isolation and remaining navigation', async ({ page }) => {
@@ -170,6 +194,121 @@ test.describe('private beta Ask', () => {
     for (const dest of ['Smart Insights', 'Count Check', 'Settings']) {
       await nav(page, dest);
       await expect(page.getByRole('heading', { level: 1, name: dest === 'Smart Insights' ? 'StockPilot Insights' : dest })).toBeVisible();
+    }
+  });
+
+  test('SP-055 keyboard shrink reveals the newest answer only while composing', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await open(page);
+    await send(page, 'How much profit did I make this month?');
+    await send(page, 'How many items do I have?');
+    const reply = chat(page).getByRole('log').locator(':scope > div').last().locator('p').last();
+    await words(page).focus();
+    for (const height of [420, 360]) {
+      await page.setViewportSize({ width: 390, height });
+      await expect(words(page)).toBeFocused();
+      await expect(reply).toBeInViewport({ ratio: 0.99 });
+      await expect(button(page, 'Send message')).toBeInViewport({ ratio: 0.99 });
+    }
+    await words(page).blur();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+    await expect(page.locator('#speech-privacy')).toBeVisible();
+  });
+
+  test('SP-055 software keyboard hides phone tabs until the visual viewport recovers', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await open(page);
+    await send(page, 'How many items do I have?');
+    await words(page).focus();
+    const tabs = page.getByRole('navigation', { name: 'Main' });
+    await expect(tabs).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(window.visualViewport!, 'height', { value: 360, configurable: true });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    await expect(tabs).toBeHidden();
+    await expect(button(page, 'Send message')).toBeInViewport();
+    await expect(page.locator('#speech-privacy')).toBeVisible();
+    await page.evaluate(() => {
+      Reflect.deleteProperty(window.visualViewport!, 'height');
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    });
+    await expect(tabs).toBeVisible();
+  });
+
+  test('SP-055 resizing leaves a focused inventory picker alone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 540 });
+    await open(page);
+    await send(page, 'I sold two lamps for 60 total');
+    const picker = chat(page).getByLabel('Confirm inventory item');
+    await picker.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await picker.focus();
+    const area = chat(page).getByRole('region', { name: 'Chat and drafts' });
+    const before = await area.evaluate(el => el.scrollTop);
+    expect(before).toBeGreaterThan(0);
+    await page.setViewportSize({ width: 390, height: 490 });
+    await expect(picker).toBeFocused();
+    await expect(picker).toBeInViewport({ ratio: 0.99 });
+    await expect(area).toHaveJSProperty('scrollTop', before);
+  });
+
+  test('SP-056 keeps messages, draft and unsent text across tabs, but never across reload', async ({ page }) => {
+    await open(page);
+    await send(page, 'I bought two lamps for 40 total');
+    await words(page).fill('actually 36 total');
+    for (const tab of ['Inventory', 'Settings']) {
+      await nav(page, tab);
+      await expect(chat(page)).toHaveCount(0);
+      await nav(page, 'Ask StockPilot');
+      await expect(page.getByTestId('ask-draft')).toContainText('$40.00');
+      await expect(words(page)).toHaveValue('actually 36 total');
+      await expect(button(page, 'Review item')).toBeDisabled();
+    }
+    await button(page, 'Send message').click();
+    await expect(page.getByTestId('ask-draft')).toContainText('$36.00');
+    await expect(chat(page).getByRole('log').locator(':scope > div')).toHaveCount(2);
+    await page.reload();
+    await expect(chat(page).getByRole('log')).toBeEmpty();
+    await expect(page.getByTestId('ask-draft')).toHaveCount(0);
+  });
+
+  test('SP-056 mode and currency changes while away clear Ask even after switching back', async ({ page }) => {
+    await open(page);
+    for (const change of ['mode', 'currency']) {
+      await send(page, 'I bought two lamps for 40 total');
+      await words(page).fill('unsent correction');
+      await nav(page, 'Settings');
+      if (change === 'mode') {
+        for (const mode of ['Collector', 'Reseller']) {
+          await page.getByTestId('mode-switcher').filter({ visible: true }).click();
+          await page.getByRole('menuitemradio', { name: new RegExp('^' + mode) }).click();
+        }
+      } else {
+        for (const currency of ['EUR', 'USD']) await page.getByLabel('Currency', { exact: true }).selectOption(currency);
+      }
+      await nav(page, 'Ask StockPilot');
+      await expect(chat(page).getByRole('log')).toBeEmpty();
+      await expect(words(page)).toHaveValue('');
+      await expect(page.getByTestId('ask-draft')).toHaveCount(0);
+    }
+  });
+
+  test('SP-056 demo reset clears drafts here and in another open tab', async ({ page, context }) => {
+    await open(page, 'Reseller', true);
+    await send(page, 'I bought two lamps for 40 total');
+    const other = await context.newPage();
+    await other.goto(page.url());
+    await expect(chat(other).getByRole('log')).toBeEmpty();
+    await send(other, 'I bought three hats for 18 total');
+    await expect(other.getByTestId('ask-draft')).toBeVisible();
+    await nav(page, 'Settings');
+    await page.getByRole('button', { name: 'Reset demo data' }).click();
+    await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Reset demo' }).click();
+    await expect(page.getByText('Demo data reset.')).toBeVisible();
+    await nav(page, 'Ask StockPilot');
+    for (const tab of [page, other]) {
+      await expect(chat(tab).getByRole('log')).toBeEmpty();
+      await expect(tab.getByTestId('ask-draft')).toHaveCount(0);
     }
   });
 

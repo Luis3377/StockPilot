@@ -19,8 +19,7 @@ import { cn } from '../ui/cn';
 import { useDialogs } from './dialogs/DialogHub';
 import { useToast } from '../ui/Toast';
 import { DeviceNotice } from './DeviceNotice';
-import { CHANNEL } from '../lib/buildInfo';
-import { VoiceButton } from './voice/VoiceDialog';
+import { VoiceButton } from './voice/VoiceButton';
 import { scannerEnabled } from '../ai/config';
 import { plural, pluralWord } from '../domain/format';
 import { TERMS } from '../domain/terms';
@@ -132,7 +131,7 @@ export function InventoryPage() {
                 <Button variant="primary" icon={<PackagePlus className="size-4" />} onClick={dialogs.addItem}>
                   Add your first item
                 </Button>
-                {CHANNEL === 'beta' && <VoiceButton />}
+                {import.meta.env.VITE_CHANNEL === 'beta' && <VoiceButton />}
                 {scannerEnabled && (
                   <Button icon={<Sparkles className="size-4" />} onClick={dialogs.scanItem}>
                     Scan with AI
@@ -164,7 +163,7 @@ export function InventoryPage() {
         description={`${plural(data.items.length, 'item')} · ${plural(data.items.reduce((n, i) => n + i.quantity, 0), 'unit')} on hand`}
         actions={
           <>
-            {CHANNEL === 'beta' && <VoiceButton />}
+            {import.meta.env.VITE_CHANNEL === 'beta' && <VoiceButton />}
             <Button icon={<FileUp className="size-4" />} onClick={dialogs.importCsv} className="hidden sm:inline-flex" disabled={practicing} title={practicing ? PRACTICE_DATA_LOCK : undefined}>
               Import
             </Button>

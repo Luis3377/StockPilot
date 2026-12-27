@@ -27,6 +27,8 @@ export interface AppState {
   settings: Settings;
   data: AppData;
   dataset: DatasetId;
+  /** In-memory only. Replacing all records invalidates drafts even if the dataset name stays the same. */
+  datasetRevision: number;
   storageKind: 'indexeddb' | 'memory';
   persistGranted: boolean | null;
   saveError: string | null;
@@ -41,6 +43,7 @@ export interface AppState {
 interface TabMessage {
   from: string;
   kind: 'data' | 'settings' | 'hello' | 'here';
+  replaced?: DatasetId;
   build?: string;
   builtAt?: string;
 }
@@ -72,6 +75,7 @@ export class AppStore {
     settings: defaultSettings(),
     data: emptyData(),
     dataset: 'real',
+    datasetRevision: 0,
     storageKind: 'indexeddb',
     persistGranted: null,
     saveError: null,
@@ -158,7 +162,9 @@ export class AppStore {
       const settings = sanitizeSettings(await this.adapter.getSettings());
       const dataset = datasetFor(settings);
       const data = await this.loadDataset(dataset);
-      this.set({ settings, dataset, data });
+      this.set({ settings, dataset, data,
+        datasetRevision: this.state.datasetRevision + (msg.replaced === dataset ? 1 : 0),
+      });
     };
     this.post('hello');
   }
@@ -172,8 +178,8 @@ export class AppStore {
     if (this.state.otherVersion !== otherVersion && this.state.otherVersion !== 'older') this.set({ otherVersion });
   }
 
-  private post(kind: TabMessage['kind']) {
-    this.channel?.postMessage({ from: TAB_ID, kind, build: BUILD_ID, builtAt: BUILT_AT } satisfies TabMessage);
+  private post(kind: TabMessage['kind'], replaced?: DatasetId) {
+    this.channel?.postMessage({ from: TAB_ID, kind, replaced, build: BUILD_ID, builtAt: BUILT_AT } satisfies TabMessage);
   }
 
   private notifyOtherTabs(kind: 'data' | 'settings') {
@@ -328,8 +334,9 @@ export class AppStore {
     await this.storage.clearDataset('demo');
     if (this.state.dataset === 'demo') {
       const data = await this.loadDataset('demo');
-      this.set({ data });
+      this.set({ data, datasetRevision: this.state.datasetRevision + 1 });
     }
+    this.post('data', 'demo');
   }
 
   /** Permanently erases the real dataset and its photos. */
@@ -337,8 +344,8 @@ export class AppStore {
     this.assertCanManageData();
     await this.flush();
     await this.storage.clearDataset('real');
-    if (this.state.dataset === 'real') this.set({ data: startLedger(emptyData()) });
-    this.notifyOtherTabs('data');
+    if (this.state.dataset === 'real') this.set({ data: startLedger(emptyData()), datasetRevision: this.state.datasetRevision + 1 });
+    this.post('data', 'real');
   }
 
   /**
@@ -362,7 +369,7 @@ export class AppStore {
     const oldPhotoIds = (await this.storage.listPhotos(dataset)).map((p) => p.id);
     await this.storage.putPhotos(photos);
     await this.storage.putData(dataset, data);
-    this.set({ data });
+    this.set({ data, datasetRevision: this.state.datasetRevision + 1 });
     await this.storage.deletePhotos(oldPhotoIds).catch(() => undefined);
     const problems = await this.checkStored(dataset, data, photos.length);
     if (restoreSettings) {
@@ -382,7 +389,7 @@ export class AppStore {
         },
       });
     }
-    this.notifyOtherTabs('data');
+    this.post('data', dataset);
     return { verified: problems.length === 0, problems };
   }
 

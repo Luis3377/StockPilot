@@ -10,6 +10,9 @@ All notable user-visible changes to StockPilot. Format follows
   Review still opens the usual item and sale forms. The plus menu opens photo or CSV tools.
 - On phones, find Insights, Count and Settings under More outside guided lessons.
 - Asking about overall profit after an item lookup now uses the financial answer.
+- Ask keeps the newest reply visible when the phone keyboard opens. Switching tabs
+  stops dictation and keeps the draft, chat and unsent text in memory until reload
+  or a change in records, mode or currency.
 
 ## [Unreleased] — Voice review fixes
 
