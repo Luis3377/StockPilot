@@ -5,6 +5,26 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-26 — Ask StockPilot beta candidate
+
+Branch `codex/ask-stockpilot`, based on `f2c84b9`. Local runs used Node 24, Playwright
+1.63 and a local Chromium 158 executable with desktop and touch phone profiles.
+The regular Playwright browser download was unavailable here. Speech was simulated.
+
+- First Ask pass reproduced SP-054 on both profiles. After “Find lamps”, a monthly
+  profit question returned the last item's quantity. The fix is covered by both
+  a unit test and an end-to-end comparison of the $6 profit against Overview.
+- Typecheck, 841 unit tests and the beta build passed. All 10 beta AI guard checks passed.
+- During development, the Ask, assistant, beta tools, conversation, layout, navigation
+  and voice suites passed 112 tests. Six phone-only checks skipped on desktop.
+- After the draft photo handoff, compact composer and follow-up refinements, the final
+  Ask, conversation and layout rerun passed 54 checks with four phone-only cases
+  skipped on desktop. All 14 Ask checks passed across the two profiles.
+- The built tab was also checked visually in dark mode at 390 and 320 CSS pixels.
+
+Physical Safari, Home Screen, microphone and VoiceOver checks remain open. See the
+[Ask retest](docs/beta/ASK_RETEST.md). No release or paid calls in this work.
+
 ## 2026-12-26 — PR #22 review fixes
 
 The new unit cases reproduced SP-052 on `4bdb23e`. The previous local phone build

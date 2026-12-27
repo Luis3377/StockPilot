@@ -1,0 +1,75 @@
+.ask {
+  display: grid;
+  grid-template-rows: auto minmax(6rem, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  max-width: 44rem;
+  height: 100%;
+  margin-inline: auto;
+  padding: .75rem 1rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+}
+.ask-scroll {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .25rem;
+  margin: 0 -.25rem;
+}
+.ask-orb {
+  display: inline-grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  color: white;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 30% 15%, #96dcff, #2869d7 47%, #072f75 90%);
+  box-shadow: inset 0 1px 3px #ffffff80, 0 0 0 5px var(--canvas), 0 0 0 6px #3974bd70, 0 6px 32px #2765d232;
+}
+.ask-compose {
+  border-radius: 1.5rem;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  padding: .55rem .625rem;
+  box-shadow: var(--shadow);
+}
+.ask-compose:focus-within { border-color: var(--accent); }
+.ask-compose textarea {
+  display: block;
+  width: 100%;
+  min-height: 2.25rem;
+  max-height: 5rem;
+  field-sizing: content;
+  resize: none;
+  padding: .3rem;
+  font-size: 1rem;
+}
+.ask-icon {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+}
+.ask-icon:disabled { opacity: .5; }
+.ask-icon:enabled:hover { box-shadow: 0 0 0 2px var(--accent-text); }
+@media (min-width: 1024px) {
+  .ask { padding-block: 1.5rem; }
+}
+
+/* The usual bottom toast position covers the message controls. */
+body:has(.ask) .toast-region {
+  top: calc(.75rem + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+/* Keep the current reply and composer reachable above short phone keyboards. */
+@container (max-height: 26rem) {
+  .ask { padding-block: .375rem; gap: .375rem; }
+  .ask-compose { display: flex; align-items: center; padding: .25rem; }
+  .ask-compose textarea { min-width: 0; padding-inline: .5rem; }
+  .ask-icon { width: 2.5rem; height: 2.5rem; }
+}

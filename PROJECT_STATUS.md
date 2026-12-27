@@ -1,5 +1,18 @@
 # Project status
 
+## Ask StockPilot · review candidate · Dec 26, 2026
+
+`codex/ask-stockpilot` starts at `f2c84b9`. This branch adds the beta-only Ask screen,
+editable dictation, local questions and reviewed drafts, CSV import and item photos.
+The paid AI guard remains in force. No service, deployment or access change.
+
+Next, Claude Code and Cowork independently check this commit using
+[the Ask retest](docs/beta/ASK_RETEST.md). Luis checks Safari and the Home Screen app,
+including VoiceOver. Keep the current beta if review is incomplete. Any deployment
+or expanded access requires a separate decision by Luis.
+
+### Earlier branch notes
+
 _Updated 2026-12-26. Voice entry is on the beta branch at `dc5925d`. The conversation changes below are in development._
 
 ## Voice follow-ups · 2026-12-26

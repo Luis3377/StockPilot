@@ -4,6 +4,13 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — Ask StockPilot · private beta
+
+- Ask combines local inventory questions, editable dictation and purchase or sale drafts.
+  Review still opens the usual item and sale forms. The plus menu opens photo or CSV tools.
+- On phones, find Insights, Count and Settings under More outside guided lessons.
+- Asking about overall profit after an item lookup now uses the financial answer.
+
 ## [Unreleased] — Voice review fixes
 
 - The inventory picker stays in place when listening stops or the dialog resizes.

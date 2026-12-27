@@ -63,6 +63,7 @@ problem with a workaround · **S4** minor polish.
 | SP-050 | Missing quantities, ambiguous replies, label and playback messaging | S4 | Voice | Code changed, retest pending |
 | SP-051 | Pausing voice or resizing hid the focused item picker | S3 | Voice / Layout | Code changed, retest pending |
 | SP-052 | “Two total” in a stock count prompt changed the price | S3 | Voice / Drafts | Code changed, retest pending |
+| SP-054 | A profit question after Find returned the last item's quantity and cost | S2 | Conversation | Fixed on the Ask branch, independent review pending |
 
 ## Details
 
@@ -645,3 +646,12 @@ With six lamps, enter ten sold for $100 total and answer “two total”. The pr
 parser used to change the total to $2. The count prompt now requires an explicit
 choice and retains the price basis. The stock warning includes the current total.
 See the SP-052 cases in `conversation.test.ts` and `conversation.spec.ts`.
+
+### SP-054 — Profit after an item lookup
+
+Ask “Find lamps” for one matching item, then “How much profit did I make this month?”
+The item follow-up expression matched the letters “it” in “profit”. This selected
+a stock reply instead of the profit calculation. The Ask branch limits references to
+whole words and routes financial questions to the existing assistant. Regression tests
+in `src/domain/conversation.test.ts` and `e2e/ask.spec.ts` cover this sequence, including
+a $6 sale profit checked against Overview.

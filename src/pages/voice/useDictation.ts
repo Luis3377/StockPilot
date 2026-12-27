@@ -87,5 +87,12 @@ export function useDictation(onText: (value: string) => void) {
     }
   }
 
-  return { supported: Boolean(Engine), listening, error, toggle };
+  // Blur, typing and a new chat may coincide. Stopping must never start a new session.
+  function stop() {
+    cancel();
+    setListening(false);
+    setError('');
+  }
+
+  return { supported: Boolean(Engine), listening, error, toggle, stop };
 }

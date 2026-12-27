@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { CrashProbe, ErrorBoundary } from '../ui/ErrorBoundary';
 import { ScreenError, ScreenLoading } from './ErrorScreens';
@@ -12,6 +12,8 @@ import {
   Check,
   ChevronDown,
   ClipboardCheck,
+  Ellipsis,
+  MessageCircleMore,
   FlaskConical,
   GraduationCap,
   LayoutDashboard,
@@ -57,6 +59,9 @@ export function useNavItems(): NavItem[] {
       icon: <Boxes className="size-5" />,
     },
   ];
+  // Keep lesson targets (including Count Check) directly reachable during a tour.
+  if (CHANNEL === 'beta' && !settings.tutorial.active)
+    items.push({ to: '/ask', label: 'Ask StockPilot', short: 'Ask', icon: <MessageCircleMore className="size-5" /> });
   if (salesEnabled(settings))
     items.push({
       to: '/sales',
@@ -326,10 +331,61 @@ function SaveErrorBar({ message }: { message: string }) {
   );
 }
 
+function MoreTabs({ items }: { items: NavItem[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location]);
+  useClickOutside(box, open, useCallback(() => setOpen(false), []));
+  const active = items.some(n => location.pathname.startsWith(n.to));
+  const badge = items.find(n => n.badge)?.badge;
+
+  return (
+    <div className="relative flex min-w-0 flex-1" ref={box}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+      onKeyDown={e => { if (e.key === 'Escape') button.current?.focus(); }}>
+      <button ref={button} type="button" aria-expanded={open} onClick={() => setOpen(v => !v)}
+        className={cn('relative flex w-full flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10.5px] font-medium',
+          active || open ? 'text-accent-text' : 'text-muted')}>
+        <Ellipsis className="size-5" aria-hidden /> More
+        {badge && <span className="absolute top-1 left-1/2 ml-2 size-2 rounded-full bg-warn"><span className="sr-only"> {badge} alerts</span></span>}
+      </button>
+      {open && <div className="absolute right-2 bottom-full mb-2 w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-pop">
+        {items.map(n => <NavLink key={n.to} to={n.to} onClick={() => setOpen(false)}
+          className={({ isActive }) => cn('flex items-center gap-3 rounded-xl p-3 text-sm font-medium hover:bg-surface-2',
+            isActive ? 'bg-accent-soft text-accent-text' : 'text-ink')}>
+          {n.icon}{n.short}
+          {n.badge && <span className="ml-auto text-xs">{n.badge} {pluralWord(n.badge, 'alert')}</span>}
+        </NavLink>)}
+      </div>}
+    </div>
+  );
+}
+
 export function Layout() {
   const nav = useNavItems();
+  const split = nav.some(n => n.to === '/ask') ? nav.findIndex(n => n.to === '/insights') : nav.length;
+  const shell = useRef<HTMLDivElement>(null);
   const dataset = useAppState((s) => s.dataset);
   const location = useLocation();
+
+  const asking = CHANNEL === 'beta' && location.pathname === '/ask';
+  // On mobile Safari the keyboard can shrink the visual viewport without changing dvh.
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const el = shell.current;
+    if (!asking || !viewport || !el) return;
+    const resize = () => {
+      el.style.height = viewport.scale === 1 ? viewport.height + 'px' : '';
+    };
+    resize();
+    viewport.addEventListener('resize', resize);
+    return () => {
+      viewport.removeEventListener('resize', resize);
+      el.style.height = '';
+    };
+  }, [asking]);
 
   useEffect(() => {
     // Links to a section (e.g. /settings#backup) scroll themselves; this parent effect runs
@@ -338,9 +394,9 @@ export function Layout() {
   }, [location.pathname, location.hash]);
 
   return (
-    <div className="min-h-dvh">
+    <div ref={shell} className={asking ? 'flex h-dvh min-h-[22rem] flex-col' : 'min-h-dvh'}>
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-surface px-3 py-5 lg:flex print:hidden" aria-label="Sidebar">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto border-r border-line bg-surface px-3 py-5 lg:flex print:hidden" aria-label="Sidebar">
         <div className="px-2">
           <Logo />
         </div>
@@ -376,8 +432,8 @@ export function Layout() {
         </div>
       </aside>
 
-      <div className="lg:pl-64 print:pl-0">
-        <div className="sticky top-0 z-20 print:hidden">
+      <div className={cn('lg:pl-64 print:pl-0', asking && 'flex min-h-0 flex-1 flex-col')}>
+        <div className="sticky top-0 z-20 shrink-0 print:hidden">
           <div className="pt-safe bg-canvas lg:hidden" />
           {dataset === 'demo' && <DemoBanner />}
           {dataset === 'practice' && <PracticeBanner />}
@@ -392,8 +448,8 @@ export function Layout() {
             </div>
           </header>
         </div>
-        <main className="min-w-0 px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pt-8 lg:pb-12 print:p-0">
-          <div className="mx-auto max-w-6xl">
+        <main className={asking ? 'min-h-0 flex-1' : 'min-w-0 px-4 pt-5 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-10 lg:pt-8 lg:pb-12 print:p-0'}>
+          <div className={cn('mx-auto max-w-6xl', asking && 'h-full [container-type:size]')}>
             {location.pathname === '/' && <ResumeTour />}
             {/* A screen that fails to render shows an error in its place; the menus keep working. */}
             <ErrorBoundary area="screen" resetKey={location.pathname} fallback={(error, reset) => <ScreenError error={error} reset={reset} />}>
@@ -407,9 +463,10 @@ export function Layout() {
       </div>
 
       {/* Mobile bottom tabs */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur lg:hidden print:hidden" aria-label="Main">
+      <nav className={cn('pb-safe z-30 border-t border-line bg-surface/95 backdrop-blur lg:hidden print:hidden',
+        asking ? 'shrink-0' : 'fixed inset-x-0 bottom-0')} aria-label="Main">
         <div className="mx-auto flex max-w-xl">
-          {nav.map((n) => (
+          {nav.slice(0, split).map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
@@ -428,6 +485,7 @@ export function Layout() {
               ) : null}
             </NavLink>
           ))}
+          {split < nav.length && <MoreTabs items={nav.slice(split)} />}
         </div>
       </nav>
     </div>

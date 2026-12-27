@@ -1,0 +1,255 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUp, AudioLines, ChartNoAxesColumn, ChevronRight, FileUp, ImagePlus, Mic, PackagePlus, Plus, Receipt, Square, SquarePen } from 'lucide-react';
+import { useAppState } from '../../data/store';
+import { chooseItem, respond, reviewable, welcome, type Session } from '../../domain/conversation';
+import { formatDate } from '../../domain/dates';
+import { followUpsFor } from '../../insights/assistant';
+import { useMoney } from '../../lib/hooks';
+import { salesEnabled } from '../../lib/modes';
+import { Button } from '../../ui/Button';
+import { useConfirm } from '../../ui/Confirm';
+import { Dialog } from '../../ui/Dialog';
+import { SelectField } from '../../ui/Fields';
+import { useDialogs } from '../dialogs/DialogHub';
+import { useDictation } from '../voice/useDictation';
+import './ask.css';
+
+export function AskPage() {
+  const dataset = useAppState(s => s.dataset);
+  const settings = useAppState(s => s.settings);
+  // A pending draft, a speech callback or an old answer must never follow a change of records.
+  if (dataset === 'practice' || settings.tutorial.active) {
+    return <div className="p-5"><h1 className="text-xl font-semibold">Ask StockPilot</h1>
+      <p>Finish or pause your lesson to open Ask.</p></div>;
+  }
+  return <Chat key={[dataset, settings.mode, settings.currency, salesEnabled(settings)].join(':')} />;
+}
+
+type Turn = { id: number; text: string; reply: string };
+
+function Chat() {
+  const data = useAppState(s => s.data);
+  const settings = useAppState(s => s.settings);
+  const ctx = { data, settings };
+  const selling = salesEnabled(settings);
+  const { money } = useMoney();
+  const dialogs = useDialogs();
+  const confirm = useConfirm();
+  const [session, setSession] = useState<Session>(welcome);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [words, setWords] = useState('');
+  const [attachments, setAttachments] = useState(false);
+  const [photoItem, setPhotoItem] = useState('');
+  const seq = useRef(0);
+  const log = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const mic = useDictation(value => setWords(current => [current.trimEnd(), value].filter(Boolean).join(' ')));
+  const draft = session.draft;
+  const selected = data.items.find(i => i.id === session.itemId);
+  const busy = !!words.trim() || mic.listening;
+  const canReview = !busy && reviewable(session, ctx);
+  const hasDraft = !!(draft || session.pending || session.clarification);
+  const choices = session.question && session.choices?.length
+    ? followUpsFor(session.choices, settings, 2)
+    : session.choices;
+  const tooLong = words.trim().length > 400;
+
+  // Scroll only the conversation. Typing, resizing and opening a selector must not move it.
+  useLayoutEffect(() => {
+    const area = log.current;
+    const last = area?.querySelector<HTMLElement>('[role="log"] > :last-child');
+    if (area && last) {
+      // Keep the latest answer in view even when its review card needs scrolling.
+      const answer = last.lastElementChild as HTMLElement;
+      area.scrollTop = Math.max(last.offsetTop, Math.min(answer.offsetTop, last.offsetTop + last.offsetHeight - area.clientHeight));
+    } else if (area) area.scrollTop = 0;
+  }, [turns]);
+
+  function record(text: string, next: Session) {
+    const turn = { id: seq.current++, text, reply: next.reply };
+    setTurns(previous => [...previous, turn].slice(-30));
+    setSession(next);
+    setWords('');
+  }
+
+  function send(text: string) {
+    const value = text.trim();
+    if (!value || value.length > 400 || mic.listening) return;
+    // respond routes inventory questions to the same local answerQuestion used by Insights.
+    record(value, respond(session, value, ctx));
+  }
+
+  async function reset() {
+    mic.stop();
+    if ((hasDraft || words.trim()) && !await confirm({
+      title: 'Start a new chat?', message: 'Discard the unsaved draft and clear this conversation?',
+      confirmLabel: 'Discard', cancelLabel: 'Keep editing',
+    })) return;
+    setSession(welcome);
+    setWords('');
+    setTurns([]);
+    field.current?.focus();
+  }
+
+  function review() {
+    if (!draft || !canReview) return;
+    if (draft.kind === 'purchase') dialogs.reviewPurchase(draft.item);
+    else if (selected) dialogs.recordSale(selected.id, {
+      quantity: draft.quantity, total: draft.total, saleDate: draft.saleDate,
+      fees: draft.fees, shipping: draft.shipping, otherExpenses: draft.otherExpenses,
+      platform: draft.platform, voice: true,
+    });
+    else return;
+    // Transfer the draft once. The existing form owns both explicit save and discard.
+    setSession(welcome);
+  }
+
+  const starters = [
+    { icon: PackagePlus, label: 'Add a purchase', prompt: 'I bought ' },
+    ...(selling ? [{ icon: Receipt, label: 'Record a sale', prompt: 'I sold ' }] : []),
+    { icon: ChartNoAxesColumn, label: selling ? 'Check my profit this month' : 'Check my collection value',
+      prompt: selling ? 'How much profit did I make this month?' : 'What’s my inventory worth?' },
+  ];
+  return (
+    <section className="ask" aria-label="Ask StockPilot" data-testid="ask">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-semibold tracking-tight">Ask StockPilot</h1>
+          <p className="text-xs text-ink-2">Local answers · This version doesn’t use AI.</p>
+        </div>
+        <button className="ask-icon" type="button" aria-label="Start over with a new chat" title="Start over" onClick={reset}>
+          <SquarePen aria-hidden className="size-5" />
+        </button>
+      </div>
+
+      <div className="ask-scroll" tabIndex={0} role="region" aria-label="Chat and drafts" ref={log}>
+        {!turns.length && <div className="flex min-h-full flex-col gap-4">
+          <div className="my-auto py-4 text-center">
+            <span className="ask-orb" aria-hidden><AudioLines className="size-8" /></span>
+            <p className="mt-4 text-2xl font-semibold tracking-tight">Hey there,</p>
+            <p className="mt-1 text-ink-2">What are we working on?</p>
+          </div>
+          <div className="grid gap-2">
+            {starters.map(({ icon: Icon, label, prompt }) =>
+              <button key={label} type="button" disabled={busy} onClick={() => {
+                setWords(prompt);
+                field.current?.focus();
+              }} className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-left text-sm font-medium hover:bg-surface-2 disabled:opacity-50">
+                <Icon className="size-5 shrink-0 text-accent-text" aria-hidden />{label}
+                <ChevronRight className="ml-auto size-4 shrink-0 text-muted" aria-hidden />
+              </button>)}
+          </div>
+        </div>}
+        <div role="log" aria-label="Messages" aria-live="polite" aria-relevant="additions" className="space-y-5">
+          {turns.map(t => <div key={t.id} className="space-y-3">
+            <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-accent-soft px-4 py-3 text-sm">
+              <span className="sr-only">You said </span>{t.text}
+            </p>
+            <div>
+              <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-accent-text">
+                <AudioLines className="size-4" aria-hidden /> StockPilot
+              </span>
+              <p className="whitespace-pre-line text-[15px]">{t.reply}</p>
+            </div>
+          </div>)}
+        </div>
+
+        {draft && <div className="mt-3 space-y-2 rounded-2xl border border-line bg-surface p-3 text-sm" data-testid="ask-draft">
+          <div className="flex items-center justify-between gap-2">
+            <strong>{draft.kind === 'sale' ? 'Sale' : 'Inventory'} draft</strong>
+            <span className="rounded-md bg-warn-soft px-2 py-1 text-xs font-medium text-warn-text">Unsaved</span>
+          </div>
+          <p>{draft.kind === 'purchase' ? draft.item.quantity + ' × ' + draft.item.name : draft.quantity + ' × ' + (selected?.name ?? draft.name)}</p>
+          {draft.kind === 'purchase' ?
+            <p className="text-ink-2">{[formatDate(draft.item.purchaseDate), draft.item.condition, draft.item.source].filter(Boolean).join(' · ')}</p> :
+            <>
+              <p className="text-ink-2">{[formatDate(draft.saleDate), draft.platform].filter(Boolean).join(' · ')}</p>
+              <p>Fees {money(draft.fees ?? 0)} · Shipping {money(draft.shipping ?? 0)} · Other {money(draft.otherExpenses ?? 0)}</p>
+              <SelectField label="Confirm inventory item" value={selected?.id ?? ''} disabled={busy || !!session.clarification}
+                error={selected && selected.quantity < draft.quantity ? 'Only ' + selected.quantity + ' available.' : undefined}
+                onChange={id => {
+                  const item = data.items.find(i => i.id === id);
+                  if (item) record('Use ' + item.sku, chooseItem(session, id, ctx));
+                }}>
+                <option value="" disabled>Choose an item…</option>
+                {data.items.filter(i => i.quantity > 0).map(i => <option key={i.id} value={i.id}>{i.name} · {i.sku} · {i.quantity} left</option>)}
+              </SelectField>
+            </>}
+          <p className="flex justify-between gap-2 border-t border-line pt-2 font-semibold">
+            {draft.kind === 'sale' ? 'Sale total' : 'Total cost'} <span>{money(draft.total)}</span>
+          </p>
+          <Button className="w-full" variant="primary" disabled={!canReview} onClick={review}>
+            {draft.kind === 'sale' ? 'Review sale' : 'Review item'}
+          </Button>
+        </div>}
+        {!busy && !!choices?.length && <div className="mt-3 flex flex-wrap gap-2">
+          {choices.map((choice, i) => <Button key={i} size="sm" wrap onClick={() => send(choice)}>{choice}</Button>)}
+        </div>}
+      </div>
+
+      <div>
+        <p role="status" className="mb-2 text-xs text-ink-2">
+          {mic.listening ? 'Listening… Stop to cancel dictation.' : tooLong ? 'Shorten your message to 400 characters before sending.' :
+            mic.error || (draft ? 'Scroll to review your draft or start over to discard.' :
+              hasDraft ? 'Reply to finish your draft or start over to discard.' : 'Try “I bought 2 lamps for 40 total” or “Find lamps”.')}
+        </p>
+        <form className="ask-compose" onSubmit={e => { e.preventDefault(); send(words); }}>
+          <textarea ref={field} value={words} rows={1} aria-label="Message StockPilot" placeholder="Ask StockPilot anything…"
+            onChange={e => {
+              mic.stop();
+              setWords(e.target.value);
+            }} onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                send(words);
+              }
+            }} />
+          <div className="flex items-center gap-1">
+            <button type="button" className="ask-icon mr-auto bg-surface-3" aria-label="Add photos or import CSV"
+              aria-haspopup="dialog" onClick={() => {
+                mic.stop();
+                setPhotoItem('');
+                setAttachments(true);
+              }}>
+              <Plus className="size-5" aria-hidden />
+            </button>
+            {mic.supported && <button type="button" className="ask-icon" aria-label={mic.listening ? 'Cancel dictation' : 'Dictate a message'}
+              aria-describedby="speech-privacy" onClick={mic.toggle} onBlur={() => { if (mic.listening) mic.stop(); }}>
+              {mic.listening ? <Square className="size-5 fill-current text-bad-text" aria-hidden /> : <Mic className="size-5" aria-hidden />}
+            </button>}
+            <button type="submit" className="ask-icon bg-accent text-accent-ink" aria-label="Send message" disabled={!words.trim() || mic.listening || tooLong}>
+              <ArrowUp className="size-6" aria-hidden />
+            </button>
+          </div>
+        </form>
+        <p id="speech-privacy" className="mt-2 text-center text-xs text-ink-2">
+          {mic.supported ? 'Your browser or keyboard may send speech to its provider.' : 'Type or use your keyboard mic. Your keyboard may send speech to its provider.'}
+        </p>
+      </div>
+
+      {attachments && <Dialog open onClose={() => setAttachments(false)} title="Add to inventory" size="sm" confirmDiscard={false}>
+        {hasDraft ? <div className="space-y-4">
+          <p className="text-sm text-ink-2">Finish or discard your current draft before importing other items.</p>
+          {draft?.kind === 'purchase' && canReview && <Button className="w-full" icon={<ImagePlus className="size-4" />}
+            onClick={() => { setAttachments(false); review(); }}>Review item and add photos</Button>}
+          <Button className="w-full" onClick={() => setAttachments(false)}>Back to draft</Button>
+        </div> : <div className="space-y-4">
+          <p className="text-sm text-ink-2">Choose a file in the next form. Photos stay with the item. You review changes before saving.</p>
+          <Button className="w-full" icon={<FileUp className="size-4" />} onClick={() => {
+            setAttachments(false);
+            dialogs.importCsv();
+          }}>Import inventory CSV</Button>
+          <SelectField label="Item for photos" value={photoItem} onChange={setPhotoItem}>
+            <option value="">New item</option>
+            {data.items.map(i => <option key={i.id} value={i.id}>{i.name} · {i.sku}</option>)}
+          </SelectField>
+          <Button className="w-full" icon={<ImagePlus className="size-4" />} onClick={() => {
+            setAttachments(false);
+            if (photoItem) dialogs.editItem(photoItem);
+            else dialogs.addItem();
+          }}>Add photos to item</Button>
+        </div>}
+      </Dialog>}
+    </section>
+  );
+}

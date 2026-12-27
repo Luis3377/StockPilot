@@ -85,7 +85,7 @@ export function Onboarding() {
                 <p className="font-semibold">Thanks for testing the StockPilot private beta.</p>
                 <p className="mt-1 text-ink-2">
                   This beta site keeps its own records, separate from the main StockPilot site, and they stay in this browser like any StockPilot data.{' '}
-                  {feedbackHelp(FEEDBACK_URL)}
+                  {feedbackHelp(FEEDBACK_URL)} On phones, find Settings under More.
                 </p>
               </div>
             )}

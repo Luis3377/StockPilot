@@ -401,7 +401,11 @@ export function respond(s: Session, input: string, ctx: Context): Session {
     }
     return { ...s, reply: s.pending.kind === 'basis' ? 'Please say “each” or “total”, or repeat the amount with one of those words.' : 'Try “45 total” or “15 each”.' };
   }
-  if (lookup && /^(how many|where|how much).*(them|it|those|left|have|paid|cost|stored)/i.test(text)) {
+  // Keep a lookup for short references. "it" in "profit" and "have" in
+  // "how many items do I have?" must not override a new inventory question.
+  if (lookup && (/^how many do I have$/i.test(text) ||
+      (/^(how many|where|how much)\b.*\b(them|it|those|they|left|paid|cost|stored)\b/i.test(text)
+        && !/\b(profit|sales|revenue|inventory|collection)\b/i.test(text)))) {
     return { ...s, reply: lookup.name + ' has ' + lookup.quantity + ' on hand at ' + formatMoney(lookup.unitCost, ctx.settings.currency) +
       ' each.' + (lookup.location ? ' Location is ' + lookup.location + '.' : '') };
   }

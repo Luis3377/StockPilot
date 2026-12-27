@@ -148,6 +148,7 @@ const WIDTHS = [320, 340, 360, 375, 390, 430];
 const SCREENS = [
   '',
   'inventory',
+  'ask',
   'inventory/lots',
   'inventory/bids',
   'count',

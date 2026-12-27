@@ -27,11 +27,16 @@ export async function dismissWelcome(page: Page) {
 /** Clicks a main navigation entry (sidebar on desktop, bottom tabs on phones). */
 export async function nav(page: Page, label: string) {
   const short: Record<string, string> = {
+    'Ask StockPilot': 'Ask',
     'Sales & Profit': 'Sales',
     'Smart Insights': 'Insights',
     'Count Check': 'Count',
   };
   const name = isMobile(page) ? (short[label] ?? label) : label;
+  if (isMobile(page) && ['Settings', 'Insights', 'Count'].includes(name)) {
+    const more = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /^More/ });
+    if (await more.isVisible() && await more.getAttribute('aria-expanded') !== 'true') await more.click();
+  }
   // Links may carry an alert-count badge ("Smart Insights 4 alerts").
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: new RegExp(`^${escaped}( \\d+ alerts?)?$`) }).click();

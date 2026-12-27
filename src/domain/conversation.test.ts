@@ -46,6 +46,13 @@ describe('voice conversations', () => {
   it('can answer a short follow-up to an inventory lookup', () => {
     expect(chat('find Xbox', 'where are they stored?').reply).toContain('Bin 3');
   });
+  it('routes new financial and inventory questions after finding an item', () => {
+    for (const q of ['How much profit did I make this month?', 'How much profit have I made?', 'How many items do I have?']) {
+      expect(chat('Find Xbox', q)).toEqual(chat(q));
+    }
+    expect(chat('Find Xbox', 'How many do I have?').reply).toContain('5 on hand');
+    expect(chat('Find Xbox', 'How much did it cost?').reply).toContain('$20.00');
+  });
   it('never double counts costs or ignores an extra fee in a price edit', () => {
     const s = chat('Sold an Xbox controller for 40 with 4 fees', 'add 3 fees');
     expect(s.draft).toMatchObject({ fees: 4 });
