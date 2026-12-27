@@ -7,6 +7,9 @@
 
 export type BuildEnv = Record<string, string | undefined>;
 
+/** Builds that switch paid AI on: never a beta. */
+export const AI_MODES = ['askai', 'scanpreview', 'scantest', 'aiowner', 'ai-owner'];
+
 export function isBetaBuild(mode: string, env: BuildEnv): boolean {
   return mode === 'beta' || env.VITE_CHANNEL === 'beta';
 }
@@ -18,6 +21,16 @@ export function betaBuildProblems(mode: string, env: BuildEnv): string[] {
   // Both paid AI features (the scanner and "explain with AI") call the address in VITE_SCAN_API_URL.
   if ((env.VITE_SCAN_API_URL ?? '').trim()) {
     problems.push('it would turn on paid AI (VITE_SCAN_API_URL is set)');
+  }
+  // The AI assistant build (Ask StockPilot with AI, `--mode askai`) and the AI scanner builds
+  // call paid AI through the gateway or the scanner Worker.
+  if (AI_MODES.includes(mode)) {
+    problems.push(`it would turn on paid AI (it is the "${mode}" build)`);
+  }
+  // Any gateway setting (VITE_AI_*) is for an AI build, never the beta.
+  const aiSettings = Object.keys(env).filter((k) => k.startsWith('VITE_AI_') && (env[k] ?? '').trim()).sort();
+  if (aiSettings.length) {
+    problems.push(`it would turn on paid AI (${aiSettings.join(', ')} ${aiSettings.length === 1 ? 'is' : 'are'} set)`);
   }
   // Otherwise a beta-mode build could be relabelled as production, losing the Beta label and checks.
   if (mode === 'beta' && env.VITE_CHANNEL !== 'beta') {

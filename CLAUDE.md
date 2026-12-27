@@ -86,7 +86,7 @@ npx playwright test e2e/tutorial.spec.ts --project=mobile --trace off   # one fi
 scripts/upgrade-check/run.sh   # data saved by the live version must open unchanged here (~1 min)
 npm run build:beta        # private beta build (Beta label, feedback link; refuses the AI scanner)
 scripts/version-guard-check/run.sh   # old release vs this build, two tabs (version guard)
-scripts/beta-ai-guard-check/run.sh   # every beta build refuses paid AI (10 real builds, ~1 min)
+scripts/beta-ai-guard-check/run.sh   # every beta build refuses paid AI (12 real builds, ~1 min)
 ```
 
 - Playwright 1.63 and Chromium are preinstalled in cloud sessions (`/opt/pw-browsers`). Don't run
