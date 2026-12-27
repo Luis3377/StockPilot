@@ -150,4 +150,48 @@ describe('gateway ledger', () => {
     ]);
     expect(JSON.stringify(report)).not.toContain(A.userKey);
   });
+
+  // ChatGPT's server review at ca24fa0 (docs/ai/ASK_CLIENT.md), case 1: confirmed and fixed.
+  it('charges every reserved voice second when the duration is missing, and none only when it is 0', () => {
+    const core = new GatewayLedgerCore(memorySql());
+    const missing = begin(core, A, 10_000, { feature: 'voice', seconds: 15 }) as { reservationId: string };
+    expect(core.finish({ reservationId: missing.reservationId, actualMicros: 4_000, now: NOW })).toEqual({ chargedMicros: 4_000, overrunMicros: 0, chargedSeconds: 15 });
+    const unused = begin(core, A, 10_000, { feature: 'voice', seconds: 15 }) as { reservationId: string };
+    expect(core.finish({ reservationId: unused.reservationId, actualMicros: 0, usedSeconds: 0, now: NOW }).chargedSeconds).toBe(0);
+    const unknown = begin(core, A, 10_000, { feature: 'voice', seconds: 15 }) as { reservationId: string };
+    expect(core.finish({ reservationId: unknown.reservationId, actualMicros: 1, usedSeconds: Number.NaN, now: NOW }).chargedSeconds).toBe(15);
+    expect(core.allowance(A.userKey, limits, NOW).voiceSeconds.day.used).toBe(30);
+  });
+
+  // Case 2: confirmed and fixed. An extension after midnight UTC is held in the new day and month.
+  it('a voice call extended past midnight UTC on Dec 31 counts the extension in the new day and month', () => {
+    const core = new GatewayLedgerCore(memorySql());
+    const before = Date.UTC(2026, 11, 31, 23, 59, 45);
+    const after = Date.UTC(2027, 0, 1, 0, 0, 1);
+    const v = core.begin({ ...A, reservationId: 'nye', feature: 'voice', estimateMicros: 3_000, seconds: 15, limits, now: before }) as { reservationId: string };
+    expect(core.extendVoice({ reservationId: v.reservationId, seconds: 15, estimateMicros: 3_000, limits, now: after })).toMatchObject({ ok: true, reservedMicros: 6_000, reservedSeconds: 30 });
+    // While the call runs, each day holds its own block.
+    expect(core.allowance(A.userKey, limits, before).voiceSeconds.day.used).toBe(15);
+    expect(core.allowance(A.userKey, limits, after).voiceSeconds).toEqual({ day: { used: 15, limit: 600 }, month: { used: 15, limit: 3600 } });
+    expect(core.allowance(A.userKey, limits, after).day.usedMicros).toBe(3_000);
+    // 22 seconds and 5,000 micros used: the first block fills first, the rest lands on Jan 1.
+    core.finish({ reservationId: v.reservationId, actualMicros: 5_000, usedSeconds: 22, now: after + 20_000 });
+    expect(core.allowance(A.userKey, limits, before).voiceSeconds.day.used).toBe(15);
+    expect(core.allowance(A.userKey, limits, before).day.usedMicros).toBe(3_000);
+    const jan1 = core.allowance(A.userKey, limits, after);
+    expect(jan1.voiceSeconds).toEqual({ day: { used: 7, limit: 600 }, month: { used: 7, limit: 3600 } });
+    expect(jan1.day.usedMicros).toBe(2_000);
+    expect(jan1.month.usedMicros).toBe(2_000);
+    expect(core.report(limits, after).total.spentMicros).toBe(2_000);
+  });
+
+  it('a new day’s extension is checked against the new day’s allowance', () => {
+    const core = new GatewayLedgerCore(memorySql());
+    const lateDec30 = Date.UTC(2026, 11, 30, 23, 50);
+    const v = core.begin({ ...A, reservationId: 'late', feature: 'voice', estimateMicros: 1, seconds: 590, limits, now: lateDec30 }) as { reservationId: string };
+    // On Dec 30 there are only 10 seconds left, but on Dec 31 the full 600 are free.
+    expect(core.extendVoice({ reservationId: v.reservationId, seconds: 120, estimateMicros: 1, limits, now: lateDec30 + 60_000 })).toEqual({ ok: false, error: 'voice_allowance_used' });
+    expect(core.extendVoice({ reservationId: v.reservationId, seconds: 120, estimateMicros: 1, limits, now: Date.UTC(2026, 11, 31, 0, 0, 5) }).ok).toBe(true);
+  });
 });
+

@@ -75,7 +75,11 @@ export class GatewayLedgerCore {
       `CREATE TABLE IF NOT EXISTS gw_minute (user_key TEXT NOT NULL, minute INTEGER NOT NULL, requests INTEGER NOT NULL,
          PRIMARY KEY (user_key, minute))`,
       `CREATE TABLE IF NOT EXISTS gw_reservations (id TEXT PRIMARY KEY, user_key TEXT NOT NULL, feature TEXT NOT NULL,
-         day TEXT NOT NULL, month TEXT NOT NULL, micros INTEGER NOT NULL, seconds INTEGER NOT NULL, created_at INTEGER NOT NULL)`,
+         created_at INTEGER NOT NULL)`,
+      // A reservation is held in the day and month it was made; a voice call extended past
+      // midnight UTC holds its later blocks in the new day (and month).
+      `CREATE TABLE IF NOT EXISTS gw_parts (reservation_id TEXT NOT NULL, seq INTEGER NOT NULL, day TEXT NOT NULL,
+         month TEXT NOT NULL, micros INTEGER NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (reservation_id, seq))`,
       `CREATE TABLE IF NOT EXISTS gw_usage (day TEXT NOT NULL, user_key TEXT NOT NULL, feature TEXT NOT NULL,
          requests INTEGER NOT NULL, charged INTEGER NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (day, user_key, feature))`,
       `CREATE TABLE IF NOT EXISTS gw_overruns (month TEXT PRIMARY KEY, count INTEGER NOT NULL, excess INTEGER NOT NULL)`,
@@ -197,66 +201,90 @@ export class GatewayLedgerCore {
     );
     this.addMoney([day, month], userKey, 0, reserve);
     if (seconds > 0) this.addVoice([day, month], userKey, 0, seconds);
-    this.sql.exec(
-      'INSERT INTO gw_reservations (id, user_key, feature, day, month, micros, seconds, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      args.reservationId, userKey, args.feature, day, month, reserve, seconds, now,
-    );
+    this.sql.exec('INSERT INTO gw_reservations (id, user_key, feature, created_at) VALUES (?, ?, ?, ?)', args.reservationId, userKey, args.feature, now);
+    this.sql.exec('INSERT INTO gw_parts (reservation_id, seq, day, month, micros, seconds) VALUES (?, 0, ?, ?, ?, ?)', args.reservationId, day, month, reserve, seconds);
     return { ok: true, reservationId: args.reservationId, reservedMicros: reserve, reservedSeconds: seconds };
   }
 
   /**
    * Replaces a reservation with what the call really cost. A cost the provider didn't report
-   * (NaN) is charged at the full reservation, so a lost answer never undercharges. A cost above
-   * the reservation is charged in full and recorded as an overrun for the owner's report.
+   * (NaN) is charged at the full reservation, so a lost answer never undercharges; likewise a
+   * voice duration that is missing or unknown is charged as every reserved second (pass 0 only
+   * for a call confirmed unused). A cost above the reservation is charged in full and recorded
+   * as an overrun for the owner's report. Across parts, cost and seconds fill the earlier parts
+   * first, and anything beyond the reservation lands in the latest part.
    */
   finish(args: { reservationId: string; actualMicros: number; usedSeconds?: number; now: number }): FinishResult {
-    const r = this.rows<{ user_key: string; feature: string; day: string; month: string; micros: number; seconds: number }>(
-      'SELECT user_key, feature, day, month, micros, seconds FROM gw_reservations WHERE id = ?', args.reservationId,
-    )[0];
+    const r = this.rows<{ user_key: string; feature: string }>('SELECT user_key, feature FROM gw_reservations WHERE id = ?', args.reservationId)[0];
     if (!r) return { chargedMicros: 0, overrunMicros: 0, chargedSeconds: 0 };
-    const charged = Number.isFinite(args.actualMicros) ? Math.max(0, Math.ceil(args.actualMicros)) : r.micros;
-    const used = args.usedSeconds === undefined ? 0 : Number.isFinite(args.usedSeconds) ? Math.max(0, Math.ceil(args.usedSeconds)) : r.seconds;
-    this.addMoney([r.day, r.month], r.user_key, charged, -r.micros);
-    if (r.seconds > 0 || used > 0) this.addVoice([r.day, r.month], r.user_key, used, -r.seconds);
-    const day = r.day.slice(2);
-    this.sql.exec(
-      `INSERT INTO gw_usage (day, user_key, feature, requests, charged, seconds) VALUES (?, ?, ?, 1, ?, ?)
-       ON CONFLICT (day, user_key, feature) DO UPDATE SET requests = requests + 1, charged = charged + ?, seconds = seconds + ?`,
-      day, r.user_key, r.feature, charged, used, charged, used,
+    const parts = this.rows<{ day: string; month: string; micros: number; seconds: number }>(
+      'SELECT day, month, micros, seconds FROM gw_parts WHERE reservation_id = ? ORDER BY seq', args.reservationId,
     );
-    const overrun = Math.max(0, charged - r.micros);
+    const reservedMicros = parts.reduce((sum, p) => sum + p.micros, 0);
+    const reservedSeconds = parts.reduce((sum, p) => sum + p.seconds, 0);
+    const charged = Number.isFinite(args.actualMicros) ? Math.max(0, Math.ceil(args.actualMicros)) : reservedMicros;
+    const used = args.usedSeconds !== undefined && Number.isFinite(args.usedSeconds) ? Math.max(0, Math.ceil(args.usedSeconds)) : reservedSeconds;
+    let moneyLeft = charged;
+    let secondsLeft = used;
+    parts.forEach((p, i) => {
+      const last = i === parts.length - 1;
+      const m = last ? moneyLeft : Math.min(p.micros, moneyLeft);
+      const sec = last ? secondsLeft : Math.min(p.seconds, secondsLeft);
+      moneyLeft -= m;
+      secondsLeft -= sec;
+      this.addMoney([p.day, p.month], r.user_key, m, -p.micros);
+      if (p.seconds > 0 || sec > 0) this.addVoice([p.day, p.month], r.user_key, sec, -p.seconds);
+      this.sql.exec(
+        `INSERT INTO gw_usage (day, user_key, feature, requests, charged, seconds) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (day, user_key, feature) DO UPDATE SET requests = requests + ?, charged = charged + ?, seconds = seconds + ?`,
+        p.day.slice(2), r.user_key, r.feature, i === 0 ? 1 : 0, m, sec, i === 0 ? 1 : 0, m, sec,
+      );
+    });
+    const overrun = Math.max(0, charged - reservedMicros);
     if (overrun > 0) {
       this.sql.exec(
         `INSERT INTO gw_overruns (month, count, excess) VALUES (?, 1, ?)
          ON CONFLICT (month) DO UPDATE SET count = count + 1, excess = excess + ?`,
-        r.month.slice(2), overrun, overrun,
+        parts[parts.length - 1].month.slice(2), overrun, overrun,
       );
     }
+    this.sql.exec('DELETE FROM gw_parts WHERE reservation_id = ?', args.reservationId);
     this.sql.exec('DELETE FROM gw_reservations WHERE id = ?', args.reservationId);
     return { chargedMicros: charged, overrunMicros: overrun, chargedSeconds: used };
   }
 
-  /** Extends a running voice reservation by more seconds (and their cost), if allowances allow. */
+  /**
+   * Extends a running voice reservation by more seconds (and their cost), if allowances allow.
+   * The extension is checked against, and held in, the day and month it is made in.
+   */
   extendVoice(args: { reservationId: string; seconds: number; estimateMicros: number; limits: GatewayLimits; now: number }): BeginResult {
     const { limits, now } = args;
     if (this.pauseState().paused) return { ok: false, error: 'paused' };
-    const r = this.rows<{ user_key: string; day: string; month: string }>('SELECT user_key, day, month FROM gw_reservations WHERE id = ?', args.reservationId)[0];
+    const r = this.rows<{ user_key: string }>('SELECT user_key FROM gw_reservations WHERE id = ?', args.reservationId)[0];
     if (!r) return { ok: false, error: 'budget_exhausted' };
     const extra = Math.max(0, Math.ceil(args.estimateMicros));
     const seconds = Math.max(0, Math.ceil(args.seconds));
+    const day = dayPeriod(now);
+    const month = monthPeriod(now);
     const fits = (m: { spent: number; reserved: number }, limit: number) => m.spent + m.reserved + extra <= limit;
-    if (!fits(this.money(r.month, TOTAL), limits.totalMonthMicros) || !fits(this.money(r.day, TOTAL), limits.totalDayMicros)) return { ok: false, error: 'budget_exhausted' };
-    if (!fits(this.money(r.month, r.user_key), limits.personMonthMicros)) return { ok: false, error: 'monthly_allowance_used' };
-    if (!fits(this.money(r.day, r.user_key), limits.personDayMicros)) return { ok: false, error: 'daily_allowance_used' };
-    const vm = this.voice(r.month, r.user_key);
-    const vd = this.voice(r.day, r.user_key);
+    if (!fits(this.money(month, TOTAL), limits.totalMonthMicros) || !fits(this.money(day, TOTAL), limits.totalDayMicros)) return { ok: false, error: 'budget_exhausted' };
+    if (!fits(this.money(month, r.user_key), limits.personMonthMicros)) return { ok: false, error: 'monthly_allowance_used' };
+    if (!fits(this.money(day, r.user_key), limits.personDayMicros)) return { ok: false, error: 'daily_allowance_used' };
+    const vm = this.voice(month, r.user_key);
+    const vd = this.voice(day, r.user_key);
     if (vm.used + vm.reserved + seconds > limits.voiceMonthSeconds || vd.used + vd.reserved + seconds > limits.voiceDaySeconds) return { ok: false, error: 'voice_allowance_used' };
-    this.addMoney([r.day, r.month], r.user_key, 0, extra);
-    this.addVoice([r.day, r.month], r.user_key, 0, seconds);
+    this.addMoney([day, month], r.user_key, 0, extra);
+    this.addVoice([day, month], r.user_key, 0, seconds);
+    const last = this.rows<{ seq: number; day: string }>('SELECT seq, day FROM gw_parts WHERE reservation_id = ? ORDER BY seq DESC LIMIT 1', args.reservationId)[0];
+    if (last.day === day) {
+      this.sql.exec('UPDATE gw_parts SET micros = micros + ?, seconds = seconds + ? WHERE reservation_id = ? AND seq = ?', extra, seconds, args.reservationId, last.seq);
+    } else {
+      this.sql.exec('INSERT INTO gw_parts (reservation_id, seq, day, month, micros, seconds) VALUES (?, ?, ?, ?, ?, ?)', args.reservationId, last.seq + 1, day, month, extra, seconds);
+    }
     // Extending also restarts the reservation's clock, so a long call isn't charged as abandoned.
-    this.sql.exec('UPDATE gw_reservations SET micros = micros + ?, seconds = seconds + ?, created_at = ? WHERE id = ?', extra, seconds, now, args.reservationId);
-    const updated = this.rows<{ micros: number; seconds: number }>('SELECT micros, seconds FROM gw_reservations WHERE id = ?', args.reservationId)[0];
-    return { ok: true, reservationId: args.reservationId, reservedMicros: updated.micros, reservedSeconds: updated.seconds };
+    this.sql.exec('UPDATE gw_reservations SET created_at = ? WHERE id = ?', now, args.reservationId);
+    const total = this.rows<{ micros: number; seconds: number }>('SELECT SUM(micros) AS micros, SUM(seconds) AS seconds FROM gw_parts WHERE reservation_id = ?', args.reservationId)[0];
+    return { ok: true, reservationId: args.reservationId, reservedMicros: total.micros, reservedSeconds: total.seconds };
   }
 
   setConsent(userKey: string, label: string, version: string, now: number) {
