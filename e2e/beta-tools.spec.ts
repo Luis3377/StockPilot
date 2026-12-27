@@ -152,6 +152,10 @@ test.describe('beta build', () => {
     await expect(page.getByTestId('beta-badge').filter({ visible: true })).toHaveText('Beta');
     await nav(page, 'Settings');
     await expect(page.getByTestId('app-version')).toContainText('Private beta');
+    await expect(page.getByText(
+      'No AI model is used for insights, and your records never leave this device. ' +
+      'Ask StockPilot uses local rules too. If you dictate, your browser or keyboard may send what you say to its provider.',
+    )).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Feedback & problems' })).toBeVisible();
     const link = page.getByTestId('feedback-link');
     await expect(link).toHaveAttribute('href', BETA_FEEDBACK_URL);

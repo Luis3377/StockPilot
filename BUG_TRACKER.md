@@ -67,6 +67,8 @@ problem with a workaround · **S4** minor polish.
 | SP-055 | Opening the phone keyboard hid the latest reply | S3 | Ask | Fixed on the Ask branch, device retest pending |
 | SP-056 | Switching tabs discarded the Ask draft and chat | S3 | Ask | Fixed on the Ask branch, independent review pending |
 | SP-057 | Production shipped unreachable Ask and conversation code | S3 | Build | Fixed on the Ask branch, independent review pending |
+| SP-058 | Beta Settings omitted the on-device records assurance alongside dictation | S4 | Settings | Fixed on the Ask branch, independent review pending |
+| SP-059 | A valid quantity after a stock change gets a misleading prompt | S4 | Ask | Open, deferred |
 
 ## Details
 
@@ -679,3 +681,18 @@ The route was hidden but the import remained. The voice dialog also imported the
 shared parser. Both imports now depend on the build channel. The production check
 in `e2e/ask.spec.ts` scans emitted scripts and styles, checks for stray chunks and
 confirms the same markers are present in the beta.
+
+### SP-058 — Records and dictation in beta Settings
+
+The beta About StockPilot paragraph omitted the assurance that records stay on
+the device. It now distinguishes local records and rules from speech that a
+browser or keyboard may send to its provider. The beta Settings check in
+`e2e/beta-tools.spec.ts` verifies the wording.
+
+### SP-059 — Quantity correction after stock changes
+
+With two units in stock, draft a sale of two in Ask. Sell one from Inventory,
+then return to Ask. The draft correctly shows “Only 1 available” and disables
+review. Replying “1” gives “Please say a positive whole quantity.” Ask should
+prompt for a new quantity and accept 1. The invalid sale cannot be saved.
+Deferred for a later change.

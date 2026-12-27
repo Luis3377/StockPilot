@@ -420,7 +420,7 @@ export function SettingsPage() {
             </p>
             <p>
               <strong className="text-ink">Smart Insights are rule-based.</strong> They are calculated from your recorded data using fixed, explainable rules. No AI model is used for insights{CHANNEL === 'beta'
-                ? '. Ask StockPilot uses local rules too. If you dictate, your browser or keyboard may send speech to its provider'
+                ? ', and your records never leave this device. Ask StockPilot uses local rules too. If you dictate, your browser or keyboard may send what you say to its provider'
                 : ', and your records never leave this device'}{scannerEnabled ? ' (except a photo you choose to analyze with the AI scanner, or the question and figures of an answer you choose to have AI explain, as described above)' : ''}.
             </p>
             <p>StockPilot doesn’t have accounts or cloud sync yet. Before a public launch, secure accounts, private per-user cloud storage and automatic backups will be added.</p>
