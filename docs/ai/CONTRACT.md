@@ -450,3 +450,7 @@ paused. Tested with fakes and against the real handler (`scripts/ai-admin/admin.
 `contractVersion` goes up on any change that breaks the other side. Additions (a new optional
 field, a new event the browser may ignore) don't bump it. Propose changes in a commit to this file
 on `claude/ai-core`, and both sides review.
+
+Attachments (photos, receipts, invoices, PDFs, CSV and XLSX) are drafted separately, in
+`docs/ai/ATTACHMENTS.md` (revision 1, for review; nothing built). `features.attachments` stays false
+until they are.
