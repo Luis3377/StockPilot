@@ -19,11 +19,13 @@ export interface GatewayLimits {
   totalMonthMicros: number;
   voiceDaySeconds: number;
   voiceMonthSeconds: number;
+  /** Documents and item photos read a day, per person (ATTACHMENTS.md §3). */
+  documentsPerDay: number;
 }
 
 export type Feature = 'chat' | 'voice' | 'attachment';
 
-export type BeginError = 'paused' | 'rate_limited' | 'budget_exhausted' | 'daily_allowance_used' | 'monthly_allowance_used' | 'voice_allowance_used';
+export type BeginError = 'paused' | 'rate_limited' | 'budget_exhausted' | 'daily_allowance_used' | 'monthly_allowance_used' | 'voice_allowance_used' | 'document_allowance_used';
 
 export type BeginResult =
   | { ok: true; reservationId: string; reservedMicros: number; reservedSeconds: number }
@@ -39,6 +41,7 @@ export interface Allowance {
   day: { usedMicros: number; limitMicros: number; resetsAt: string };
   month: { usedMicros: number; limitMicros: number; resetsAt: string };
   voiceSeconds: { day: { used: number; limit: number }; month: { used: number; limit: number } };
+  documents: { day: { used: number; limit: number } };
 }
 
 export interface PauseState {
@@ -229,6 +232,9 @@ export class GatewayLedgerCore {
     if (!fits(this.money(day, TOTAL), limits.totalDayMicros)) return { ok: false, error: 'budget_exhausted', retryAfterSeconds: secondsUntil(nextUtcDay(now), now) };
     if (!fits(this.money(month, userKey), limits.personMonthMicros)) return { ok: false, error: 'monthly_allowance_used', retryAfterSeconds: secondsUntil(nextUtcMonth(now), now) };
     if (!fits(this.money(day, userKey), limits.personDayMicros)) return { ok: false, error: 'daily_allowance_used', retryAfterSeconds: secondsUntil(nextUtcDay(now), now) };
+    if (args.feature === 'attachment' && this.documentsToday(userKey, now) >= limits.documentsPerDay) {
+      return { ok: false, error: 'document_allowance_used', retryAfterSeconds: secondsUntil(nextUtcDay(now), now) };
+    }
     if (seconds > 0) {
       const vm = this.voice(month, userKey);
       const vd = this.voice(day, userKey);
@@ -481,7 +487,15 @@ export class GatewayLedgerCore {
       day: { usedMicros: day.spent + day.reserved, limitMicros: limits.personDayMicros, resetsAt: new Date(nextUtcDay(now)).toISOString() },
       month: { usedMicros: month.spent + month.reserved, limitMicros: limits.personMonthMicros, resetsAt: new Date(nextUtcMonth(now)).toISOString() },
       voiceSeconds: { day: { used: vd.used + vd.reserved, limit: limits.voiceDaySeconds }, month: { used: vm.used + vm.reserved, limit: limits.voiceMonthSeconds } },
+      documents: { day: { used: this.documentsToday(userKey, now), limit: limits.documentsPerDay } },
     };
+  }
+
+  /** Documents read today (UTC), settled or still in progress. */
+  private documentsToday(userKey: string, now: number): number {
+    const settled = this.rows<{ n: number | null }>("SELECT SUM(requests) AS n FROM gw_usage WHERE day = ? AND user_key = ? AND feature = 'attachment'", dayPeriod(now).slice(2), userKey)[0]?.n ?? 0;
+    const open = this.rows<{ n: number }>("SELECT COUNT(*) AS n FROM gw_reservations WHERE user_key = ? AND feature = 'attachment'", userKey)[0]?.n ?? 0;
+    return settled + open;
   }
 
   /** True when the total budget for today or this month has no room left at all. */

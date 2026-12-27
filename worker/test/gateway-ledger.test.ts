@@ -4,7 +4,7 @@ import { memorySql } from './helpers';
 
 const limits: GatewayLimits = {
   personDayMicros: 500_000, personMonthMicros: 3_000_000, personTurnsPerMinute: 10, personRequestsPerMinute: 40,
-  totalDayMicros: 5_000_000, totalMonthMicros: 25_000_000, voiceDaySeconds: 600, voiceMonthSeconds: 3600,
+  totalDayMicros: 5_000_000, totalMonthMicros: 25_000_000, voiceDaySeconds: 600, voiceMonthSeconds: 3600, documentsPerDay: 3,
 };
 const NOW = Date.UTC(2026, 11, 27, 12, 0, 0);
 const A = { userKey: 'a'.repeat(64), label: 'a…@e…' };

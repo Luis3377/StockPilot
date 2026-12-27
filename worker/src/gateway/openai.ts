@@ -14,16 +14,17 @@ import type { ChatContext, Entry } from './request';
 export const RESPONSES_URL = 'https://api.openai.com/v1/responses';
 
 /** Sends the request body to the provider. Injected, so no test can reach a real AI service. */
-export type Provider = (body: string, signal: AbortSignal) => Promise<Response>;
+/** `accept` is 'application/json' for a request sent with `stream: false` (attachments). */
+export type Provider = (body: string, signal: AbortSignal, accept?: 'text/event-stream' | 'application/json') => Promise<Response>;
 
 export function openAiProvider(apiKey: string): Provider {
-  return (body, signal) =>
+  return (body, signal, accept = 'text/event-stream') =>
     fetch(RESPONSES_URL, {
       method: 'POST',
       body,
       signal,
       redirect: 'manual',
-      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      headers: { Authorization: 'Bearer ' + apiKey, 'Content-Type': 'application/json', Accept: accept },
     });
 }
 
