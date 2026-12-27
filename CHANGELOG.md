@@ -4,6 +4,18 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — Split by price paid (`claude/price-paid`)
+
+- Lots can split their cost by what each line cost on a receipt or invoice: tax, shipping and a
+  discount on the whole document are shared in proportion, to the cent ($10 + $30 with $4 tax
+  cost $11 and $33). A line without a price is never guessed; an equal split is offered.
+- Before saving, a line's cost can be set by hand as long as the lines add up to the total. The
+  lot page and its history say which lines were set by hand and what the split gave them.
+- Editing such a lot shows each line's price paid; correcting one re-splits only the cost still
+  in stock, and the history records the change.
+- A backup holding such a lot is version 2, so older versions refuse it instead of loading it as
+  split by estimates. Every other backup is unchanged.
+
 ## [Unreleased] — Ask StockPilot · private beta
 
 - Ask and Talk follow the visible screen when the phone keyboard moves. Ask

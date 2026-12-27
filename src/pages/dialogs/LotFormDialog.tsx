@@ -647,15 +647,18 @@ export function LotFormDialog({ open, onClose, fromBid = null }: { open: boolean
   );
 }
 
-function MethodChoice({ value, onChange }: { value: LotAllocationMethod; onChange: (m: LotAllocationMethod) => void }) {
-  const values = ['relative_value', 'equal'] as const;
+const SPLIT_CHOICES: readonly LotAllocationMethod[] = ['relative_value', 'equal'];
+
+/** `values`: the splits offered (by price paid only where every line has a price). */
+function MethodChoice({ value, onChange, values = SPLIT_CHOICES }: { value: LotAllocationMethod; onChange: (m: LotAllocationMethod) => void; values?: readonly LotAllocationMethod[] }) {
   const radio = useRadioGroup(values, value, onChange);
   const hints: Record<LotAllocationMethod, string> = {
     relative_value: 'Recommended. Uses your resale estimates.',
     equal: 'For when items are similar, or you can’t estimate them.',
+    price_paid: 'Follows what each line cost on the receipt. Tax and shipping are shared the same way.',
   };
   return (
-    <div role="radiogroup" aria-label="How to split the cost" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+    <div role="radiogroup" aria-label="How to split the cost" className={cn('grid grid-cols-1 gap-2', values.length > 2 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
       {values.map((m) => (
         <button
           key={m}

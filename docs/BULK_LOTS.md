@@ -53,6 +53,47 @@ When those units sell, cost of goods sold is *the cost leaving inventory*: inven
 - **One item estimated at $0 while others aren't:** it carries none of the cost, and the review says so under that item so it isn't a silent mistake.
 - Negative amounts, missing names or prices, quantities that aren't whole numbers ≥ 1, and invalid dates are rejected with a message next to the field.
 
+## Splitting by price paid (receipts and invoices)
+
+_Approved by the owner on 2026-12-27. Built in the engine (`src/domain/lots.ts`) on
+`claude/price-paid`. No form creates one yet: the receipt and invoice reader will, and a lot that
+has prices can be edited and re-split by them today._
+
+When a receipt or invoice prints what each line cost, the cost follows those prices:
+
+```
+line's price paid    = its printed line total, after any discount printed for that line
+                       (or quantity × unit price when no line total is printed)
+allocated line cost  = total allocable cost × (line's price paid ÷ total of the prices paid)
+```
+
+The total allocable cost is the same as for any lot (purchase price + additional costs), so
+**tax, shipping and a discount on the whole document are shared out in proportion to the
+prices**, by the same largest-remainder split in whole cents. A **$10 lamp and a $30 jacket with
+$4 tax cost $11 and $33.** With a $10 discount on a $100 receipt, enter $90 as the purchase price:
+every line carries its share of the discount.
+
+- The price paid is stored as its own field on the line (`pricePaid`). It is never an estimate,
+  and never fills the resale estimate.
+- **A line without a price is never guessed.** The split is refused, naming the line, and
+  **Equally per unit** is offered (or enter the price). Equal splitting stays for bulk buys where
+  individual prices are unknown.
+- **A line with a price of $0** (a free item) gets $0.00 of the cost, and shows it. If every price
+  is $0 there is nothing to split by, and an equal split is offered.
+- **Refund and credit lines stay out.** A negative price is refused: *"A refund or credit isn’t
+  something you bought. Leave that line out."*
+- `pricePaidForLine()` turns a receipt line into its price paid: the printed total wins over
+  quantity × unit price ("3 for $35"), a discount printed separately for that line comes off,
+  and a discount larger than the line's price is refused.
+
+### Setting a line's cost by hand
+
+Before saving, the person can change any line's cost (by any split method). The lines must still
+add up to the total, to the cent, or saving is refused: *"The line costs add up to 45.00, but the
+lot cost 44.00. Take 1.00 off, so they match."* A changed line keeps what the split gave it
+(`adjustedFrom`), the lot page shows *"Set by hand · the split gave $11.00"*, and the lot's
+history records each line set by hand. A cost set to what the split already gave isn't marked.
+
 ## Reconciliation examples
 
 **1. The basic case.** $90 purchase + $7.50 freight + $2.50 buyer's premium = **$100.00**.
@@ -106,6 +147,7 @@ If cost changed **outside** the lot (an item's cost edited directly, or a lot it
 - **Completed sales never change.** Each sale keeps the cost recorded when it was made, so past profit stays as reported.
 - A change to the **total** (price or additional costs) is shared across the units **still in stock**, in proportion to their estimated value (or quantity, for an equal split).
 - A change to **estimates or the split method** re-splits the cost **still in stock** across the unsold items. Items already sold keep their cost.
+- **Split by price paid:** the edit form also shows each line's **price paid**. Correcting a price re-splits the cost still in stock by the price per unit bought × the units on hand; a change to the total is shared the same way; a new resale estimate doesn't move the split. A re-split replaces costs set by hand (the history keeps them). The price change is recorded in the history (`previousPricePaid` → `newPricePaid`).
 - Anything that moves a cost opens **Confirm cost change**, with every unsold item's cost per item and inventory cost before and after, the cost that stays locked in completed sales, and an optional reason. Nothing is saved until **Confirm and update costs**.
 - Refused: lowering the total by more than the cost still in unsold items, and any cost change once everything has sold or been written off. Either would mean rewriting completed sales. Name, date, source and notes can always be edited.
 - Changing the lot's date also updates the items that still had the old date.
@@ -118,8 +160,30 @@ There is **no migration and no schema bump**. The change is additive:
 - `AppData.lots` is a new list of lots. Data saved before this feature, and backups made by earlier versions, have no `lots` and load with an empty list.
 - Each lot line records the inventory item it created (`itemId`), its name at the time (so the lot stays readable if the item is deleted), quantity, estimate (`estimateSource: 'user'`) and allocated cost. The lot keeps its purchase price, additional costs, method and history.
 - Lot items are ordinary `Item` records: their `unitCost` is their share. Nothing in `Item` or `Sale` changed shape.
-- The backup format is unchanged (`version: 1`) and includes lots. A backup with lots restored into an **older** StockPilot version keeps every item, cost, sale and profit figure, but that version ignores the lot grouping and history. Restoring the same file into this version brings the lots back.
+- The backup format is unchanged (`version: 1`) and includes lots, **except** a backup that holds a lot split by price paid, a line's price paid or a cost set by hand: that one is written as `version: 2` (see below). A backup with lots restored into an **older** StockPilot version keeps every item, cost, sale and profit figure, but that version ignores the lot grouping and history. Restoring the same file into this version brings the lots back.
 - Restoring checks lots like everything else: a malformed lot (e.g. a quantity of 0) is rejected with a clear message, and unreadable history entries are skipped.
+
+### Older builds and lots split by price paid
+
+Every build before price paid loads an unknown split method as *by estimated resale value*, and
+drops fields it doesn't know. Restoring a price-paid lot there would change its meaning without a
+word, and its next save would lose the prices. Two guards:
+
+1. **Backups (built).** `backupVersionFor()` writes version 2 only when the data holds a lot
+   split by price paid (now or in its history), a line's price paid or a cost set by hand. Every
+   older build checks the version (production `281d57b` and the beta `12e628e`: `version > 1` is
+   refused) and says *"This backup was made by a newer version of StockPilot. Update the app and
+   try again."* Every other backup stays version 1, readable by every build, and gains no fields.
+   This build reads both.
+2. **The browser database (proposed, not built: needs the owner).** IndexedDB holds the records
+   for every build served from the same address, and an older build there would misread them the
+   same way. The version guard ([VERSION_GUARD.md](VERSION_GUARD.md)) already handles a database
+   version 3: older tabs let go and say *"StockPilot was updated in another tab"*, and older builds
+   refuse to open it. Proposal: raise the database to version 3 **the first time a price-paid lot
+   is saved** in a browser (not on load), so browsers that never use it stay at version 2 and can
+   still open older builds. Like version 2, it is irreversible per browser. Not needed for the
+   owner-only AI test, which runs at its own address with no older build. Needed before price paid
+   reaches the beta.
 
 ## Designed for future market prices
 

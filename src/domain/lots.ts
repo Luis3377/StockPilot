@@ -4,9 +4,18 @@
 //   total allocable cost = purchase price + additional acquisition costs (freight, buyer's premium…)
 //   a line's estimated value = estimated resale value per unit × quantity
 //   allocated line cost = total allocable cost × (line's estimated value ÷ total estimated value)
-// or, splitting equally, every unit gets the same share. The split is done in whole cents with
-// the largest-remainder method, so the lines always add up to the total exactly and the same
-// inputs always give the same result.
+// or, splitting equally, every unit gets the same share, or, by price paid (receipts and
+// invoices), each line's share follows what it cost on the document:
+//   a line's price paid = its printed line total after any discount on that line,
+//                         or quantity × unit price when no total is printed
+//   allocated line cost = total allocable cost × (line's price paid ÷ total of the prices paid)
+// so tax, shipping and a discount on the whole document are shared out in proportion to the
+// prices (a $10 lamp and a $30 jacket with $4 tax cost $11 and $33). A line with no price is
+// never guessed: the split is refused, and the cost can be split equally instead.
+// The split is done in whole cents with the largest-remainder method, so the lines always add up
+// to the total exactly and the same inputs always give the same result. Before saving, the person
+// can set any line's cost by hand, as long as the lines still add up to the total; the line keeps
+// what the split gave it, and the lot's history says it was set by hand.
 //
 // Each line becomes an ordinary inventory item whose cost per item is its share ÷ quantity.
 // Sales and losses then take cost out of inventory with costLeaving, so every cent of a lot
@@ -18,7 +27,7 @@
 import type { AppData, Item, Lot, LotAllocationMethod, LotChange, LotExtraCost, LotLine, LotLineChange } from './types';
 import { DomainError, FieldErrors, isDomainError } from './errors';
 import { newId } from './ids';
-import { exactPerUnit, fromCents, toCents } from './money';
+import { exactPerUnit, fromCents, multiplyMoney, toCents } from './money';
 import { itemCostValue, totalSales, type SalesTotals } from './calc';
 import {
   addItem,
@@ -40,7 +49,25 @@ export const LOT_LIMITS = { lines: 200, quantityPerLine: 100_000, extraCosts: 10
 export const METHOD_LABELS: Record<LotAllocationMethod, string> = {
   relative_value: 'By estimated resale value',
   equal: 'Equally per unit',
+  price_paid: 'By price paid',
 };
+
+const REFUND = 'A refund or credit isn’t something you bought. Leave that line out.';
+
+/**
+ * What a receipt or invoice line cost, for splitting by price paid: its printed line total, or
+ * quantity × unit price when no total is printed, less `lineDiscount` (a discount printed for
+ * that line and not already taken off its total). Null when neither is known: never guessed.
+ */
+export function pricePaidForLine(line: { quantity: number; unitPrice: number | null; lineTotal: number | null; lineDiscount?: number | null }): number | null {
+  const base = line.lineTotal !== null ? toCents(line.lineTotal) : line.unitPrice !== null ? toCents(multiplyMoney(line.unitPrice, line.quantity)) : null;
+  if (base === null) return null;
+  if (base < 0) throw new DomainError(REFUND);
+  const discount = toCents(line.lineDiscount ?? 0);
+  if (discount < 0) throw new DomainError('A discount can’t be negative.');
+  if (discount > base) throw new DomainError('The discount on that line is more than its price.');
+  return fromCents(base - discount);
+}
 
 // ---------------------------------------------------------------------------
 // Splitting cents
@@ -82,6 +109,10 @@ export function splitCents(totalCents: number, weights: readonly (number | bigin
 export interface AllocationLine {
   quantity: number;
   estimatedUnitValue: number | null;
+  /** What the line cost on the document (for 'price_paid'). */
+  pricePaid?: number | null;
+  /** A cost the person set by hand for the line, in place of its share of the split. */
+  adjustedCost?: number | null;
 }
 
 export interface LineAllocation {
@@ -89,8 +120,14 @@ export interface LineAllocation {
   estimatedUnitValue: number | null;
   /** Estimate × quantity, or null without an estimate. */
   estimatedLineValue: number | null;
-  /** This line's share of the total (0–1). */
+  /** What the line cost on the document, or null. */
+  pricePaid: number | null;
+  /** This line's share of the total by the split (0–1). */
   share: number;
+  /** What the split gives the line. Equal to allocatedCost unless the person set it by hand. */
+  splitCost: number;
+  /** True when the person set this line's cost by hand to something other than splitCost. */
+  adjusted: boolean;
   allocatedCost: number;
   /** allocatedCost ÷ quantity; can have more than 2 decimals (see unitCentSplit). */
   unitCost: number;
@@ -106,23 +143,62 @@ export interface Allocation {
   estimatedTotal: number;
   linesWithoutEstimate: number;
   linesWithZeroEstimate: number;
+  /**
+   * Σ prices paid, over lines with one. Splitting by price paid, `total` minus this is what tax,
+   * shipping and discounts on the whole document share out (negative for a discount).
+   */
+  pricedTotal: number;
+  linesWithoutPrice: number;
+  linesWithZeroPrice: number;
+  /** How many lines the person set by hand. */
+  adjustedLines: number;
 }
 
 const lineKey = (i: number, field: string) => `line.${i}.${field}`;
 
 function lineWeights(method: LotAllocationMethod, lines: AllocationLine[]): bigint[] {
-  return lines.map((l) => (method === 'equal' ? BigInt(l.quantity) : BigInt(toCents(l.estimatedUnitValue ?? 0)) * BigInt(l.quantity)));
+  return lines.map((l) =>
+    method === 'equal'
+      ? BigInt(l.quantity)
+      : method === 'price_paid'
+        ? BigInt(toCents(l.pricePaid ?? 0))
+        : BigInt(toCents(l.estimatedUnitValue ?? 0)) * BigInt(l.quantity),
+  );
 }
 
-/** Throws a DomainError (with per-line fields) when the lines can't be split this way. */
-function checkSplittable(method: LotAllocationMethod, lines: AllocationLine[], v: FieldErrors, keyOf: (i: number) => string = (i) => lineKey(i, 'estimate')) {
-  if (method !== 'relative_value') return;
-  lines.forEach((l, i) => {
-    if (l.estimatedUnitValue === null) v.add(keyOf(i), 'Enter an estimated resale value, or split the cost equally.');
-  });
-  if (lines.every((l) => l.estimatedUnitValue !== null) && lines.every((l) => toCents(l.estimatedUnitValue!) === 0)) {
-    v.add('method', 'Every estimate is 0, so there’s nothing to split by. Enter estimates or split the cost equally.');
+type LineKeyOf = (i: number, field: 'estimate' | 'price') => string;
+
+/** Records errors (with per-line fields) when the lines can't be split this way. */
+function checkSplittable(method: LotAllocationMethod, lines: AllocationLine[], v: FieldErrors, keyOf: LineKeyOf = lineKey) {
+  if (method === 'relative_value') {
+    lines.forEach((l, i) => {
+      if (l.estimatedUnitValue === null) v.add(keyOf(i, 'estimate'), 'Enter an estimated resale value, or split the cost equally.');
+    });
+    if (lines.every((l) => l.estimatedUnitValue !== null) && lines.every((l) => toCents(l.estimatedUnitValue!) === 0)) {
+      v.add('method', 'Every estimate is 0, so there’s nothing to split by. Enter estimates or split the cost equally.');
+    }
+  } else if (method === 'price_paid') {
+    // Never guessed: a line without a price stops this split.
+    const missing = lines.filter((l, i) => {
+      const none = l.pricePaid === null || l.pricePaid === undefined;
+      if (none) v.add(keyOf(i, 'price'), 'Enter what you paid for this line, or split the cost equally.');
+      return none;
+    });
+    if (missing.length) v.add('method', `${missing.length === 1 ? 'A line has' : `${missing.length} lines have`} no price paid. Enter what you paid, or split the cost equally.`);
+    else if (lines.every((l) => toCents(l.pricePaid!) === 0)) {
+      v.add('method', 'Every price paid is 0, so there’s nothing to split by. Enter the prices or split the cost equally.');
+    }
   }
+}
+
+/** The DomainError for hand-set costs that don't add up to the total. */
+function unbalanced(sumCents: number, totalCents: number): DomainError {
+  const diff = fromCents(Math.abs(sumCents - totalCents)).toFixed(2);
+  return new DomainError(
+    `The line costs add up to ${fromCents(sumCents).toFixed(2)}, but the lot cost ${fromCents(totalCents).toFixed(2)}. ` +
+      (sumCents > totalCents ? `Take ${diff} off, so they match.` : `Add ${diff}, so they match.`),
+    'allocation',
+  );
 }
 
 /** Splits `total` across the lines. Throws a DomainError when it can't be done. */
@@ -134,8 +210,14 @@ export function allocate(total: number, method: LotAllocationMethod, lines: Allo
   const totalCents = toCents(total);
   const weights = lineWeights(method, lines);
   const weightSum = weights.reduce((a, b) => a + b, 0n);
-  const cents = splitCents(totalCents, weights);
+  const split = splitCents(totalCents, weights);
+  // A cost set by hand replaces the line's share; then the lines must still add up exactly.
+  const cents = lines.map((l, i) => (l.adjustedCost === null || l.adjustedCost === undefined ? split[i] : toCents(l.adjustedCost)));
+  const adjusted = cents.map((c, i) => c !== split[i]);
+  const sum = cents.reduce((a, b) => a + b, 0);
+  if (sum !== totalCents) throw unbalanced(sum, totalCents);
   const estimated = lines.filter((l) => l.estimatedUnitValue !== null);
+  const priced = lines.filter((l) => l.pricePaid !== null && l.pricePaid !== undefined);
   return {
     method,
     total: fromCents(totalCents),
@@ -143,14 +225,21 @@ export function allocate(total: number, method: LotAllocationMethod, lines: Allo
       quantity: l.quantity,
       estimatedUnitValue: l.estimatedUnitValue,
       estimatedLineValue: l.estimatedUnitValue === null ? null : fromCents(toCents(l.estimatedUnitValue) * l.quantity),
+      pricePaid: l.pricePaid ?? null,
       share: Number((weights[i] * 1_000_000n) / weightSum) / 1_000_000,
+      splitCost: fromCents(split[i]),
+      adjusted: adjusted[i],
       allocatedCost: fromCents(cents[i]),
       unitCost: exactPerUnit(fromCents(cents[i]), l.quantity),
     })),
-    allocatedTotal: fromCents(cents.reduce((a, b) => a + b, 0)),
+    allocatedTotal: fromCents(sum),
     estimatedTotal: fromCents(estimated.reduce((c, l) => c + toCents(l.estimatedUnitValue!) * l.quantity, 0)),
     linesWithoutEstimate: lines.length - estimated.length,
     linesWithZeroEstimate: estimated.filter((l) => toCents(l.estimatedUnitValue!) === 0).length,
+    pricedTotal: fromCents(priced.reduce((c, l) => c + toCents(l.pricePaid!), 0)),
+    linesWithoutPrice: lines.length - priced.length,
+    linesWithZeroPrice: priced.filter((l) => toCents(l.pricePaid!) === 0).length,
+    adjustedLines: adjusted.filter(Boolean).length,
   };
 }
 
@@ -167,6 +256,10 @@ export interface LotLineInput {
   name: string;
   quantity: number | null;
   estimatedUnitValue: number | null;
+  /** What the line cost on the receipt or invoice (see pricePaidForLine). Needed to split by price paid. */
+  pricePaid?: number | null;
+  /** A cost set by hand for the line before saving, in place of its share of the split. */
+  adjustedCost?: number | null;
   category?: string;
   condition?: string;
   location?: string;
@@ -194,6 +287,15 @@ function checkExtraCosts(extraCosts: LotExtraCostInput[], v: FieldErrors): LotEx
     const amount = v.check(() => requireMoney(c.amount, `extra.${i}.amount`, 'Amount'));
     return amount === undefined || label === undefined ? [] : [{ id: newId(), label: label || 'Additional cost', amount }];
   });
+}
+
+/** A line's price paid as typed: never negative (a refund line is left out, not bought). */
+function checkPrice(value: number | null | undefined, field: string, v: FieldErrors): number | null {
+  if (typeof value === 'number' && value < 0) {
+    v.add(field, REFUND);
+    return null;
+  }
+  return v.check(() => optionalMoney(value, field, 'Price paid')) ?? null;
 }
 
 const sumAmounts = (costs: { amount: number }[]) => costs.reduce((c, x) => c + toCents(x.amount), 0);
@@ -236,6 +338,8 @@ function checkLot(input: LotInput, today?: string): CheckedLot {
       name: v.check(() => requireText(l.name, lineKey(i, 'name'), 'Item name')) ?? '',
       quantity: quantity ?? 1,
       estimatedUnitValue: v.check(() => optionalMoney(l.estimatedUnitValue, lineKey(i, 'estimate'), 'Estimated resale value')) ?? null,
+      pricePaid: checkPrice(l.pricePaid, lineKey(i, 'price'), v),
+      adjustedCost: v.check(() => optionalMoney(l.adjustedCost, lineKey(i, 'cost'), 'Cost')) ?? null,
       category: v.check(() => optionalText(l.category, lineKey(i, 'category'), 'Category', 80)) ?? '',
       condition: v.check(() => optionalText(l.condition, lineKey(i, 'condition'), 'Condition', 80)) ?? '',
       location: v.check(() => optionalText(l.location, lineKey(i, 'location'), 'Location', 120)) ?? '',
@@ -304,9 +408,28 @@ export function createLot(data: AppData, input: LotInput, clock?: Clock): { data
       estimatedUnitValue: l.estimatedUnitValue,
       estimateSource: 'user',
       allocatedCost: share.allocatedCost,
+      ...(l.pricePaid !== null ? { pricePaid: l.pricePaid } : {}),
+      ...(share.adjusted ? { adjustedFrom: share.splitCost } : {}),
     };
   });
   const total = checked.allocation.total;
+  // The history keeps what the split gave each line the person set by hand.
+  const setByHand: LotLineChange[] = lines.flatMap((line, i) => {
+    const share = checked.allocation.lines[i];
+    if (!share.adjusted) return [];
+    return [{
+      lineId: line.id,
+      itemId: line.itemId,
+      itemName: line.itemName,
+      unitsAffected: line.quantity,
+      previousUnitCost: exactPerUnit(share.splitCost, line.quantity),
+      newUnitCost: share.unitCost,
+      previousRemainingCost: share.splitCost,
+      newRemainingCost: share.allocatedCost,
+      previousEstimate: line.estimatedUnitValue,
+      newEstimate: line.estimatedUnitValue,
+    }];
+  });
   const lot: Lot = {
     id: newId(),
     name: checked.name,
@@ -329,7 +452,7 @@ export function createLot(data: AppData, input: LotInput, clock?: Clock): { data
         previousMethod: input.method,
         newMethod: input.method,
         lockedCost: 0,
-        lines: [],
+        lines: setByHand,
       },
     ],
     createdAt: iso,
@@ -352,10 +475,12 @@ export interface LotEditInput {
   method: LotAllocationMethod;
   /** Estimated resale value per unit, by line id. Lines not listed keep theirs. */
   estimates: Record<string, number | null>;
+  /** Price paid, by line id (see LotLine.pricePaid). Lines not listed keep theirs. */
+  prices?: Record<string, number | null>;
 }
 
 export interface LotEditPlan {
-  /** Which fields change: name, purchaseDate, source, notes, purchasePrice, extraCosts, method, estimates. */
+  /** Which fields change: name, purchaseDate, source, notes, purchasePrice, extraCosts, method, estimates, prices. */
   changedFields: string[];
   /** True when the change moves any cost (needs confirmation). */
   costChange: boolean;
@@ -383,6 +508,18 @@ const sameExtraCosts = (a: LotExtraCost[], b: LotExtraCost[]) =>
 
 const sameEstimate = (a: number | null, b: number | null) => (a === null ? b === null : b !== null && toCents(a) === toCents(b));
 
+const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? a : gcd(b, a % b));
+
+/**
+ * Weights for re-splitting by price paid across the units still on hand: each line's price per
+ * unit bought × its units on hand. Scaled by a common multiple of the quantities bought, so the
+ * math stays in whole numbers.
+ */
+function onHandPriceWeights(active: { line: LotLine; onHand: number; price: number | null }[]): bigint[] {
+  const scale = active.reduce((m, s) => (m * BigInt(s.line.quantity)) / gcd(m, BigInt(s.line.quantity)), 1n);
+  return active.map((s) => BigInt(toCents(s.price ?? 0)) * BigInt(s.onHand) * (scale / BigInt(s.line.quantity)));
+}
+
 /**
  * Works out what an edit would do, without changing anything. Completed sales are never
  * touched: cost that has already left inventory stays where it is, and any change is applied
@@ -405,6 +542,9 @@ export function planLotEdit(data: AppData, lotId: string, input: LotEditInput, c
       ? (v.check(() => optionalMoney(input.estimates[line.id], lineKey(i, 'estimate'), 'Estimated resale value')) ?? null)
       : line.estimatedUnitValue,
   );
+  const prices = lot.lines.map((line, i) =>
+    input.prices && line.id in input.prices ? checkPrice(input.prices[line.id], lineKey(i, 'price'), v) : (line.pricePaid ?? null),
+  );
   v.throwIfAny();
 
   // Keep extra-cost ids stable when only amounts or labels change.
@@ -420,17 +560,24 @@ export function planLotEdit(data: AppData, lotId: string, input: LotEditInput, c
   if (!sameExtraCosts(extras, lot.extraCosts)) changedFields.push('extraCosts');
   if (input.method !== lot.method) changedFields.push('method');
   if (lot.lines.some((l, i) => !sameEstimate(l.estimatedUnitValue, estimates[i]))) changedFields.push('estimates');
+  if (lot.lines.some((l, i) => !sameEstimate(l.pricePaid ?? null, prices[i]))) changedFields.push('prices');
 
   const state = lot.lines.map((line, i) => {
     const item = data.items.find((x) => x.id === line.itemId) ?? null;
     const onHand = item?.quantity ?? 0;
-    return { line, item, onHand, remaining: item ? toCents(itemCostValue(item)) : 0, estimate: estimates[i] };
+    return { line, item, onHand, remaining: item ? toCents(itemCostValue(item)) : 0, estimate: estimates[i], price: prices[i] };
   });
   const remainingBefore = state.reduce((c, s) => c + s.remaining, 0);
   const lockedCents = toCents(previousTotal) - remainingBefore;
   const deltaCents = toCents(newTotal) - toCents(previousTotal);
   const active = state.filter((s) => s.onHand > 0);
-  const reweighted = input.method !== lot.method || active.some((s) => !sameEstimate(s.line.estimatedUnitValue, s.estimate));
+  // What the split is weighted by: prices when splitting by price paid, otherwise estimates (an
+  // equal split re-splits on a new estimate too, as it always has).
+  const weightsChanged =
+    input.method === 'price_paid'
+      ? active.some((s) => !sameEstimate(s.line.pricePaid ?? null, s.price))
+      : active.some((s) => !sameEstimate(s.line.estimatedUnitValue, s.estimate));
+  const reweighted = input.method !== lot.method || weightsChanged;
   const mode: LotEditPlan['mode'] = active.length === 0 ? 'none' : reweighted ? 'redistribute' : deltaCents !== 0 ? 'delta' : 'none';
 
   if (deltaCents !== 0 && active.length === 0) {
@@ -446,12 +593,12 @@ export function planLotEdit(data: AppData, lotId: string, input: LotEditInput, c
 
   let newRemaining = state.map((s) => s.remaining);
   if (mode !== 'none') {
-    const allocLines = active.map((s) => ({ quantity: s.onHand, estimatedUnitValue: s.estimate }));
-    const keyOf = (j: number) => lineKey(state.indexOf(active[j]), 'estimate');
+    const allocLines = active.map((s) => ({ quantity: s.onHand, estimatedUnitValue: s.estimate, pricePaid: s.price }));
+    const keyOf: LineKeyOf = (j, field) => lineKey(state.indexOf(active[j]), field);
     const check = new FieldErrors();
     checkSplittable(input.method, allocLines, check, keyOf);
     check.throwIfAny();
-    const weights = lineWeights(input.method, allocLines);
+    const weights = input.method === 'price_paid' ? onHandPriceWeights(active) : lineWeights(input.method, allocLines);
     if (mode === 'redistribute') {
       const cents = splitCents(pool, weights);
       active.forEach((s, j) => (newRemaining[state.indexOf(s)] = cents[j]));
@@ -479,6 +626,7 @@ export function planLotEdit(data: AppData, lotId: string, input: LotEditInput, c
       newRemainingCost: fromCents(newRemaining[i]),
       previousEstimate: s.line.estimatedUnitValue,
       newEstimate: s.estimate,
+      ...(s.line.pricePaid != null || s.price !== null ? { previousPricePaid: s.line.pricePaid ?? null, newPricePaid: s.price } : {}),
     };
   });
 
@@ -491,11 +639,19 @@ export function planLotEdit(data: AppData, lotId: string, input: LotEditInput, c
     source: source!,
     notes: notes!,
     method: input.method,
-    lines: lot.lines.map((line, i) => ({
-      ...line,
-      estimatedUnitValue: estimates[i],
-      allocatedCost: fromCents(toCents(line.allocatedCost) + newRemaining[i] - state[i].remaining),
-    })),
+    lines: lot.lines.map((line, i) => {
+      const next: LotLine = {
+        ...line,
+        estimatedUnitValue: estimates[i],
+        allocatedCost: fromCents(toCents(line.allocatedCost) + newRemaining[i] - state[i].remaining),
+      };
+      delete next.pricePaid;
+      delete next.adjustedFrom;
+      if (prices[i] !== null) next.pricePaid = prices[i];
+      // A cost set by hand stays marked until a re-split replaces it (the history keeps it).
+      if (line.adjustedFrom != null && !(mode === 'redistribute' && state[i].onHand > 0)) next.adjustedFrom = line.adjustedFrom;
+      return next;
+    }),
     updatedAt: iso,
   };
   const costChange = deltaCents !== 0 || lines.some((l) => toCents(l.previousRemainingCost) !== toCents(l.newRemainingCost));
@@ -545,7 +701,7 @@ export function applyLotEdit(data: AppData, lotId: string, input: LotEditInput, 
   const entry: LotChange = {
     id: newId(),
     date: iso,
-    kind: plan.costChange || plan.changedFields.some((f) => ['purchasePrice', 'extraCosts', 'method', 'estimates'].includes(f)) ? 'costs' : 'details',
+    kind: plan.costChange || plan.changedFields.some((f) => ['purchasePrice', 'extraCosts', 'method', 'estimates', 'prices'].includes(f)) ? 'costs' : 'details',
     changedFields: plan.changedFields,
     note: reason,
     previousTotal: plan.previousTotal,
@@ -554,7 +710,10 @@ export function applyLotEdit(data: AppData, lotId: string, input: LotEditInput, 
     newMethod: plan.lot.method,
     lockedCost: plan.lockedCost,
     lines: plan.lines.filter(
-      (l) => toCents(l.previousRemainingCost) !== toCents(l.newRemainingCost) || !sameEstimate(l.previousEstimate, l.newEstimate),
+      (l) =>
+        toCents(l.previousRemainingCost) !== toCents(l.newRemainingCost) ||
+        !sameEstimate(l.previousEstimate, l.newEstimate) ||
+        !sameEstimate(l.previousPricePaid ?? null, l.newPricePaid ?? null),
     ),
   };
   const lot: Lot = { ...plan.lot, history: [...previous.history, entry] };

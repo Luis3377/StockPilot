@@ -161,7 +161,12 @@ export interface ValueSnapshot {
 // ---------------------------------------------------------------------------
 
 /** How a lot's cost is split: by each item's estimated resale value, or equally per unit. */
-export type LotAllocationMethod = 'relative_value' | 'equal';
+/**
+ * How a lot's cost is split across its lines: by the person's resale estimates, equally per unit,
+ * or by what each line cost on the receipt or invoice (shared costs such as tax, shipping and a
+ * discount on the whole document then follow those prices).
+ */
+export type LotAllocationMethod = 'relative_value' | 'equal' | 'price_paid';
 
 /**
  * Where an estimated resale value came from. Only the user's own estimate exists today; AI
@@ -192,6 +197,18 @@ export interface LotLine {
    * lines this always adds up to the lot's purchase price + extra costs exactly.
    */
   allocatedCost: number;
+  /**
+   * What this line cost on the receipt or invoice, before costs shared across the document (tax,
+   * shipping, a discount on the whole document): its printed line total after any discount on
+   * that line, or quantity × unit price. A price paid, never an estimate. Used to split lots by
+   * price paid. Missing in older data and when not known.
+   */
+  pricePaid?: number | null;
+  /**
+   * Set when the person changed this line's cost by hand before saving: the cost the split gave
+   * it. Missing when not changed by hand (and cleared when a later edit re-splits the line).
+   */
+  adjustedFrom?: number | null;
 }
 
 export interface LotLineChange {
@@ -206,6 +223,9 @@ export interface LotLineChange {
   newRemainingCost: number;
   previousEstimate: number | null;
   newEstimate: number | null;
+  /** The line's price paid before and after the change. Missing in older data. */
+  previousPricePaid?: number | null;
+  newPricePaid?: number | null;
 }
 
 export interface LotChange {
@@ -222,6 +242,10 @@ export interface LotChange {
   newMethod: LotAllocationMethod;
   /** Cost already in completed sales or written off when the change was made (never changed). */
   lockedCost: number;
+  /**
+   * For 'costs': the lines whose cost changed. For 'created': the lines whose cost the person set
+   * by hand before saving (previous = what the split gave, new = what they set); empty when none.
+   */
   lines: LotLineChange[];
 }
 
