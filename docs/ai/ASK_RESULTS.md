@@ -13,7 +13,14 @@ and text including "the second one", a compact voice bar.
 | Commit | What |
 | --- | --- |
 | `9872895` | `src/ai/assistant/results.ts`: results v1. `stock_list`, `profit_summary` and `pick_from_list`. The session keeps the lists on screen. |
-| next | Instructions (main point, no tables read aloud, screen only with `on_screen`), the call's lookup budget, this document. |
+| `85e4dc4` | Instructions (main point, no tables read aloud, screen only with `on_screen`), the call's lookup budget, this document. |
+
+**Checks on `85e4dc4`:**
+- app 971 and Worker 308 unit tests pass;
+- the Ask, voice, continuity and attachments browser specs pass on desktop and iPhone 13: 187
+  passed, 1 skipped;
+- the owner rehearsal passes every stage, continuity included, on the real Worker bundle with a
+  fake OpenAI.
 
 **Results v1** (`RESULTS_VERSION = 1`). Every local lookup returns, next to what the model is sent, a
 typed `Result` the page draws:
