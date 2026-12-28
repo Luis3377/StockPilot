@@ -4,6 +4,12 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — `claude/ai-next` (not deployed)
+
+- Running low lists out-of-stock items first, then the furthest below their alert level. Asked what
+  to restock first, Ask names them in the same order.
+- Owner AI test: the spending ledger prices prompt-cache writes, and each request's hold covers them.
+
 ## [Unreleased] — Voice review fixes (PR #22, `f2c84b9`; in the private beta since 2026-12-27 as build `f2c84b9-my54tkya`)
 
 - The inventory picker stays in place when listening stops or the dialog resizes.

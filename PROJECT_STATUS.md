@@ -2,6 +2,31 @@
 
 _Last updated: 2026-12-28 (owner-only AI test stage chat uploaded after Luis's approval, voice off; continuity candidate `claude/ai-next` @ `0f7adb9`, not uploaded; before that: stage closed live and verified by Cowork at its own address; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
 
+## Owner test stage voice waiting for Luis; `claude/ai-next` @ `59e783a` · 2026-12-28
+
+- **Stage voice:** Luis approved live voice at 8:28 PM CT, relayed by Cowork. His words: "I approve
+  enabling paid live voice for my account only, using demo inventory, with the proposed 5-minute
+  daily and 15-minute monthly limits within my existing spending limits."
+  - Pushed: `claude/ask-owner-deploy` @ `f3330ef`, with only the stage file changed and the same
+    app `80cd568`.
+  - Run 52210294210: the build passed, and the upload waits for Luis's approval.
+  - Real inventory, tester access and attachments stay off.
+- **Stage chat result (Cowork):** six real questions, all answers matching StockPilot's figures. The
+  ledger's 968 micros agree with OpenAI's $0.00097. Two follow-ups are fixed in `claude/ai-next`:
+  - SP-065: cache writes priced, and holds use that higher rate;
+  - SP-066: restock order, out of stock first.
+
+  QA_RESULTS explains how to settle 968 against Cowork's 895.
+- **`claude/ai-next` @ `59e783a`** is one build for Cowork to test. It contains:
+  - continuity (off);
+  - ChatGPT's attachments preparation `36a1620` (off; consent v3; demo only), which I reviewed and
+    agree with;
+  - the price-paid guard;
+  - SP-063, SP-065 and SP-066;
+  - continuity on only with consent v2 or v3.
+- **Next, after voice passes:** continuity as its own stage (Luis's order), then photos, receipts
+  and invoices (`docs/OWNER_STAGE_ATTACHMENTS.md`). Both need a new reviewed app, its own go and run.
+
 ## Owner test stage chat live; `claude/ai-next` @ `9191b3f`; attachments stage drafted · 2026-12-28
 
 - **Stage chat is live and verified by Cowork:** chat on; voice, attachments and real records off;

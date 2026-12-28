@@ -5,6 +5,45 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-28 — `claude/ai-next` @ `59e783a`: attachments preparation merged, cost and restock fixes (not uploaded)
+
+ChatGPT's `codex/ai-attachments-owner` @ `36a1620` reviewed and merged on `9191b3f` (clean), then
+SP-065, SP-066 and a continuity consent rule. Attachments and continuity both stay off unless their
+switches are set.
+
+| Check | Result |
+| --- | --- |
+| Review of `36a1620` | Agree. The hostname check is gone. Uploads need the server's `features.attachments`, consent `2027-01-v3`, a user scope and valid limits. Status is rechecked before the picker opens and before each upload (no file bytes). Any failure closes the picker. The Worker refuses extraction without v3, and outside demo records even if real records are allowed elsewhere |
+| Continuity on, attachments off, consent `2027-01-v2` | Works: `continuity.spec.ts` against the real Worker, both projects. The Worker now also reports continuity on only with v2 or v3 (`59e783a`) |
+| Typecheck (app, e2e, Worker and its tests) | Pass |
+| Unit: app / Worker | 952 / 307 passed |
+| `continuity`, `ask-gateway`, `attachments`, `insights`, `ask-ai`, `ask-voice`, `ask`, both projects | 193 passed, 1 skipped, 0 failed |
+
+**Stage chat's cost (968 micros on the ledger, $0.00097 on OpenAI's usage page, 895 by Cowork's
+formula):**
+- **What the deployed ledger does:** `80cd568` charges each OpenAI call from that call's own usage
+  report, rounded up to a whole micro: plain input at $0.10 a million, cached at $0.01, output
+  (reasoning included) at $0.50. It has no cache-write term and adds nothing else.
+- **Why rounding doesn't explain the gap:** each tool round is a separate call, so six questions
+  are more than six calls. Still, rounding adds under a micro per call, and 73 micros would take
+  more than 73 calls.
+- **Where the gap must be:** the per-call reports add up to different token figures from the totals
+  behind 895. 811 cached tokens the ledger didn't see would explain it, as would 146 reasoning
+  tokens counted as output.
+- **The cache-write premium:** 2,917 tokens × $0.025 a million is 72.9 micros, the same size as the
+  gap. But the deployed ledger has no such term, so totals alone can't say whether that's chance.
+- **How to settle it:** the Worker's logs (Workers Logs is on) have one line per call with input
+  tokens, output tokens and cost. Each line's implied cached tokens are
+  (input × 0.1 + output × 0.5 − cost) ÷ 0.09, give or take rounding. From the next reviewed app,
+  each line also carries cached, cache-write and reasoning tokens.
+
+## 2026-12-28 — Owner-only AI test, stage voice: run waiting for Luis
+
+Luis's go (8:28 PM CT, relayed by Cowork) covers live voice for him only, demo inventory, 5 minutes a
+day and 15 a month. `claude/ask-owner-deploy` @ `f3330ef` ("Ask owner stage: voice, app 80cd568")
+changes only the stage file. Run 52210294210: build passed; upload waits for Luis's approval in the
+`ask-owner` environment.
+
 ## 2026-12-28 — Continuity candidate `claude/ai-next` @ `0f7adb9` (not uploaded)
 
 ChatGPT's browser side (`codex/ai-continuity` @ `1b98f33`) merged with the gateway's side

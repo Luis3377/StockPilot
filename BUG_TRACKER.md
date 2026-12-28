@@ -66,7 +66,9 @@ problem with a workaround · **S4** minor polish.
 | SP-052 | Voice conversation: answering "How many did you sell?" with "two total" changes the sale price instead | S3 | Voice / Drafts | Live in `d4a1126`. Fixed, live in the beta since 2026-12-27 (`f2c84b9`, run 6); retest pending |
 | SP-053 | Voice conversation on phones: the newest reply slides out of view when the keyboard shrinks the window, and the item picker starts below the fold | S4 | Voice / Layout | Open, live in `f2c84b9` (since 2026-12-27); noted in Claude’s review; not a blocker |
 | SP-062 | Continuity (not deployed): after a call that left a draft but had its spoken reply cut off, the next typed question failed | S2 | AI gateway / Continuity | Fixed in `claude/ai-core` @ `2bfe381`, merged in `claude/ai-next` @ `0f7adb9`; never deployed |
-| SP-063 | Continuity (not deployed): the browser's quote wording differs from the contract in two places, and it accepts control characters the gateway refuses | S3 | AI client / Continuity | Open in `codex/ai-continuity` @ `1b98f33` (ChatGPT's files); tested diff sent; never deployed |
+| SP-065 | Owner AI test: cache writes charged as plain input, and the hold priced input below the cache-write rate | S3 | AI gateway / Cost | Fixed in `claude/ai-next` @ `0b93fac`; live `80cd568` unchanged |
+| SP-066 | Ask: "What should I restock first?" put a low item before an out-of-stock one | S3 | Insights / AI tools | Fixed in `claude/ai-next` @ `b53cf8d`; live `80cd568` unchanged |
+| SP-063 | Continuity (not deployed): the browser's quote wording differs from the contract in two places, and it accepts control characters the gateway refuses | S3 | AI client / Continuity | Fixed in `claude/ai-next` @ `9191b3f` (committed at Cowork's request); never deployed |
 | SP-064 | Restore drill test flaky under load: a restored screen was read before its photos loaded | S4 | Tests | Fixed in `claude/ai-next` @ `0f7adb9` (test only); 24/24 stress runs |
 
 ## Details
@@ -752,9 +754,40 @@ and the sale review browser test cover the fix. See `docs/beta/VOICE_RETEST.md`.
   gateway write "typed in the chat" and "from a saved demo chat". In a call the browser's text is
   what OpenAI receives (the gateway formats chat quotes itself). It also accepts control characters
   in quoted text, which the gateway refuses, so such a quote would fail the next question.
-- **Fix suggestion (sent to ChatGPT, not committed to its files):** the two wordings, the same
-  control-character rule as the gateway, and a test that runs every shared example. With it the
-  browser matches the gateway on all of them; its tests pass.
+- **Fix:** `9191b3f` on `claude/ai-next`, committed there at Cowork's request so ChatGPT didn't fix
+  it separately: the two wordings, the gateway's control-character rule, and a test that runs every
+  shared example (`src/ai/assistant/quote.test.ts`).
+
+### SP-065 — Owner AI test: cache writes charged as plain input
+- **Found:** 2026-12-28 by Cowork, from stage chat's usage: OpenAI reported 2,917 of 31,347 input
+  tokens written to the prompt cache.
+- **What:** OpenAI bills input written to the cache at 1.25 times the input price ($0.125 a million
+  on `gpt-6-luna`, 30-minute writes, the default). The gateway's cost code had no cache-write price:
+  - the ledger charged written tokens as plain input, about 73 micros under for that night;
+  - each hold priced every input token at the plain rate, so a call whose input was all written to
+    the cache could cost more than it held. That would be recorded as an overrun, not refused.
+- **Fix:** `0b93fac`:
+  - the cache-write price for both models;
+  - each input token charged at exactly one rate (cached, written or plain);
+  - chat and attachment holds price input at the highest of those rates;
+  - log lines carry cached, cache-write and reasoning tokens.
+- **Regression tests:** `worker/test/gateway-cost.test.ts`: a hold covers a call whose input is all
+  written to the cache; written tokens are charged at the write price, never twice; a malformed
+  write count is read as the dearest case.
+
+### SP-066 — Ask: restock order put a low item before an out-of-stock one
+- **Found:** 2026-12-28 by Cowork, in stage chat: "What should I restock first?" named Lavender
+  first, then said Cedar & Sage was already out and might be most urgent.
+- **Cause:** the restock tool listed Cedar & Sage first only because its shortfall below the alert
+  level happened to be larger, and nothing told the model to keep that order. It ranked by sales
+  pace instead (Lavender sells fastest).
+- **Fix:** `b53cf8d`:
+  - out-of-stock items come first by rule, then the furthest below the alert level. This also
+    applies to the dashboard's Running low list.
+  - the tool numbers each item's priority and says sales pace is context only, so voice and text
+    give the same order.
+- **Regression tests:** `src/insights/insights.test.ts` (fails without the rule) and
+  `src/ai/assistant/session.test.ts`.
 
 ### SP-064 — Restore drill: a restored screen read before its photos loaded
 - **Found:** 2026-12-28, one flaky run (passed on retry) in the full suite on `claude/ai-next`.
