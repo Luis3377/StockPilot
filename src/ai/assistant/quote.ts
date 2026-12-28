@@ -8,12 +8,15 @@ export type Quote = {
   drafts: DraftRef[];
 };
 
-const from = { voice: 'spoken in a call', text: 'typed in chat', saved_demo: 'saved demo chat' };
+// The contract's wording (§12.2), as the gateway writes it: worker/test/fixtures/quote-vectors.json.
+const from = { voice: 'spoken in a call', text: 'typed in the chat', saved_demo: 'from a saved demo chat' };
 const exact = (value: unknown, keys: string[]): value is Record<string,unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value,k));
+// Newlines and tabs, no other control characters: the gateway refuses those, like typed messages.
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 const plain = (s: unknown, max: number): s is string =>
-  typeof s === 'string' && !!s.trim() && s.length <= max;
+  typeof s === 'string' && !!s.trim() && s.length <= max && !CONTROL.test(s);
 const validPair = (p: unknown): p is Pair =>
   exact(p, ['user','assistant']) && plain(p.user,1000) && plain(p.assistant,1000);
 export const quoteBytes = (q: Quote) => new TextEncoder().encode(JSON.stringify(q)).length;
