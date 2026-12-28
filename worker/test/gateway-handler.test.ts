@@ -306,7 +306,7 @@ describe('logs carry no content', () => {
     expect(h.logs.length).toBeGreaterThanOrEqual(4);
     for (const forbidden of [SECRET, 'tester@example.com', 'sk-test', 'gAAAA', 'Looking for']) expect(logged).not.toContain(forbidden);
     // Only these fields, ever.
-    const allowed = new Set(['requestId', 'route', 'outcome', 'user', 'model', 'rounds', 'toolCalls', 'invalidToolCalls', 'inputTokens', 'outputTokens', 'reservedMicros', 'costMicros']);
+    const allowed = new Set(['requestId', 'route', 'outcome', 'user', 'model', 'rounds', 'toolCalls', 'invalidToolCalls', 'inputTokens', 'cachedTokens', 'cacheWriteTokens', 'outputTokens', 'reasoningTokens', 'reservedMicros', 'costMicros']);
     for (const entry of h.logs) for (const key of Object.keys(entry)) expect(allowed.has(key)).toBe(true);
   });
 });

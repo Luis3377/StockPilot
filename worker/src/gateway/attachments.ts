@@ -9,7 +9,7 @@
 
 import type { AttachmentConfig, GatewayConfig } from './config';
 import { ATTACHMENT_MAX_OUTPUT_TOKENS } from './config';
-import { TOKENS_PER_ITEM, TOKENS_PER_REQUEST, imageTokenBound, utf8Bytes, type Price } from './cost';
+import { TOKENS_PER_ITEM, TOKENS_PER_REQUEST, imageTokenBound, maxInputPrice, utf8Bytes, type Price } from './cost';
 import { contextLine, strictSchema } from './openai';
 import { CURRENCIES, UUID, parseContext, realDate, type ChatContext } from './request';
 
@@ -251,12 +251,15 @@ export function extractBody(config: Pick<GatewayConfig, 'model' | 'effort'>, req
   });
 }
 
-/** The most a request can cost: the text at one token a byte, each image at its bound, and the output cap. */
+/**
+ * The most a request can cost: the text at one token a byte and each image at its bound, all at
+ * the highest input price (a cache write), and the output cap.
+ */
 export function extractReservation(price: Price, limits: Pick<AttachmentConfig, 'patchMultiplier'>, request: ExtractRequest, textBody: string): number {
   const rule = { patchMultiplier: limits.patchMultiplier };
   const images = request.pages.reduce((sum, p) => sum + imageTokenBound(rule, p.width, p.height), 0);
   const input = utf8Bytes(textBody) + TOKENS_PER_REQUEST + TOKENS_PER_ITEM * 2 + images;
-  return Math.ceil(input * price.input + ATTACHMENT_MAX_OUTPUT_TOKENS * price.output);
+  return Math.ceil(input * maxInputPrice(price) + ATTACHMENT_MAX_OUTPUT_TOKENS * price.output);
 }
 
 // ---- The answer ----------------------------------------------------------------------------------

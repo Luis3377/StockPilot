@@ -233,12 +233,13 @@ describe('attachments: what OpenAI receives', () => {
     const heavy = parse([page(jpeg(2048, 2048, 1_900_000))]);
     const reserve = (r: typeof small) => extractReservation(config.price!, config.attachments, r, extractBody(config, r, false));
     expect(reserve(heavy)).toBe(reserve(small));
-    // 64 × 64 patches at 2.5 tokens each, plus framing, at $0.10 per million; the output cap at $0.50 per million.
+    // 64 × 64 patches at 2.5 tokens each, plus framing, at the cache-write price ($0.125 per million);
+    // the output cap at $0.50 per million.
     expect(imageTokenBound(IMAGE_TOKENS['gpt-6-luna'], 2048, 2048)).toBe(10_256);
-    expect(reserve(small)).toBeGreaterThan(10_256 * 0.1 + 4000 * 0.5);
+    expect(reserve(small)).toBeGreaterThan(10_256 * 0.125 + 4000 * 0.5);
     const ten = parse(Array(10).fill(page(jpeg(2048, 2048))));
-    expect(reserve(ten)).toBeLessThan(14_000); // At most $0.014 for a 10-page invoice on luna.
-    expect(PRICES['gpt-6-luna']).toEqual({ input: 0.1, cachedInput: 0.01, output: 0.5 });
+    expect(reserve(ten)).toBeLessThan(17_000); // At most $0.017 for a 10-page invoice on luna.
+    expect(PRICES['gpt-6-luna']).toEqual({ input: 0.1, cachedInput: 0.01, cacheWrite: 0.125, output: 0.5 });
   });
 });
 

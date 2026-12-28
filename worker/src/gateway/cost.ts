@@ -7,14 +7,28 @@
 export interface Price {
   input: number;
   cachedInput: number;
+  /**
+   * Input tokens written to the prompt cache. The gateway never sets a cache lifetime, so OpenAI
+   * writes for the default 30 minutes, at 1.25 times the input price (prompt-caching guide). A
+   * 12-hour write costs 2.5 times; the gateway never asks for one, and one would be an overrun.
+   */
+  cacheWrite: number;
   output: number;
 }
 
-/** OpenAI's prices per million tokens, checked by Cowork on OpenAI's pricing page on 2026-12-27. */
+/**
+ * OpenAI's prices per million tokens: input, cached input and output checked by Cowork on
+ * OpenAI's pricing page on 2026-12-27; the 30-minute cache-write price read there on 2026-12-28.
+ */
 export const PRICES: Readonly<Record<string, Price>> = {
-  'gpt-6-luna': { input: 0.1, cachedInput: 0.01, output: 0.5 },
-  'gpt-6.1-terra': { input: 1, cachedInput: 0.05, output: 5 },
+  'gpt-6-luna': { input: 0.1, cachedInput: 0.01, cacheWrite: 0.125, output: 0.5 },
+  'gpt-6.1-terra': { input: 1, cachedInput: 0.05, cacheWrite: 1.25, output: 5 },
 };
+
+/** The most one input token can cost: written to the cache, it costs more than plain input. */
+export function maxInputPrice(price: Price): number {
+  return Math.max(price.input, price.cachedInput, price.cacheWrite);
+}
 
 /**
  * Tokens the provider may add around each input item and once per request (role markers,
@@ -79,31 +93,58 @@ export function inputTokenBound(body: string, itemCount: number): number {
   return utf8Bytes(body) + TOKENS_PER_ITEM * itemCount + TOKENS_PER_REQUEST;
 }
 
-/** The most a call can cost: every input token at the full (uncached) price, plus the output cap. */
+/**
+ * The most a call can cost: every input token at the highest input price (a cache write), plus
+ * the output cap.
+ */
 export function reservationMicros(price: Price, body: string, itemCount: number, maxOutputTokens: number): number {
-  return Math.ceil(inputTokenBound(body, itemCount) * price.input + maxOutputTokens * price.output);
+  return Math.ceil(inputTokenBound(body, itemCount) * maxInputPrice(price) + maxOutputTokens * price.output);
 }
 
 export interface Usage {
+  /** All input tokens: read from the cache, written to it, or neither. */
   inputTokens: number;
   cachedTokens: number;
+  cacheWriteTokens: number;
+  /** All output tokens, reasoning included. */
   outputTokens: number;
+  /** For the log only: already counted in outputTokens. */
+  reasoningTokens: number;
 }
 
-/** What a call cost, from the provider's usage report. Output includes reasoning tokens. */
-export function costMicros(price: Price, usage: Usage): number {
-  const cached = Math.min(Math.max(0, usage.cachedTokens), Math.max(0, usage.inputTokens));
-  const fresh = Math.max(0, usage.inputTokens) - cached;
-  return Math.ceil(fresh * price.input + cached * price.cachedInput + Math.max(0, usage.outputTokens) * price.output);
+/**
+ * What a call cost, from the provider's usage report. Input tokens are each billed at one rate:
+ * cached, cache write or plain input. Output includes reasoning tokens.
+ */
+export function costMicros(price: Price, usage: Pick<Usage, 'inputTokens' | 'cachedTokens' | 'outputTokens'> & { cacheWriteTokens?: number }): number {
+  const input = Math.max(0, usage.inputTokens);
+  const cached = Math.min(Math.max(0, usage.cachedTokens), input);
+  const written = Math.min(Math.max(0, usage.cacheWriteTokens ?? 0), input - cached);
+  const fresh = input - cached - written;
+  return Math.ceil(fresh * price.input + cached * price.cachedInput + written * price.cacheWrite + Math.max(0, usage.outputTokens) * price.output);
 }
 
-/** Reads the provider's usage object; anything missing or malformed means "unknown" (charge in full). */
+/**
+ * Reads the provider's usage object; anything missing or malformed means "unknown" (charge in full).
+ * A cache-write count that is present but malformed counts every input token as written, the
+ * dearest reading; an absent one (OpenAI sends it "when available") counts none.
+ */
 export function readUsage(raw: unknown): Usage | null {
   if (!raw || typeof raw !== 'object') return null;
-  const u = raw as { input_tokens?: unknown; output_tokens?: unknown; input_tokens_details?: { cached_tokens?: unknown } };
+  const u = raw as {
+    input_tokens?: unknown; output_tokens?: unknown;
+    input_tokens_details?: { cached_tokens?: unknown; cache_write_tokens?: unknown };
+    output_tokens_details?: { reasoning_tokens?: unknown };
+  };
   const whole = (v: unknown) => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null);
   const input = whole(u.input_tokens);
   const output = whole(u.output_tokens);
   if (input === null || output === null) return null;
-  return { inputTokens: input, outputTokens: output, cachedTokens: whole(u.input_tokens_details?.cached_tokens) ?? 0 };
+  return {
+    inputTokens: input,
+    outputTokens: output,
+    cachedTokens: whole(u.input_tokens_details?.cached_tokens) ?? 0,
+    cacheWriteTokens: u.input_tokens_details?.cache_write_tokens === undefined ? 0 : whole(u.input_tokens_details.cache_write_tokens) ?? input,
+    reasoningTokens: whole(u.output_tokens_details?.reasoning_tokens) ?? 0,
+  };
 }

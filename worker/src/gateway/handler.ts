@@ -7,7 +7,7 @@
 import { checkedCall, parseArguments } from '../../../src/ai/assistant/tools';
 import { extractBody, extractReservation, parseExtractRequest, readAnswer } from './attachments';
 import { ATTACHMENT_MAX_BODY_BYTES, ATTACHMENT_TIMEOUT_MS, PROVIDER_TIMEOUT_MS, type GatewayConfig } from './config';
-import { costMicros, readUsage, reservationMicros } from './cost';
+import { costMicros, readUsage, reservationMicros, type Usage } from './cost';
 import { accessToken, verifyAccess, type AccessKeys, type Identity } from './identity';
 import type { Allowance, BeginResult, CallResult, CallRow, CloseOutcome, FinishResult, GatewayLimits, PauseState } from './ledger';
 import type { LiveUpstream } from './voice';
@@ -53,7 +53,10 @@ export interface LogEntry {
   toolCalls?: number;
   invalidToolCalls?: number;
   inputTokens?: number;
+  cachedTokens?: number;
+  cacheWriteTokens?: number;
   outputTokens?: number;
+  reasoningTokens?: number;
   reservedMicros?: number;
   costMicros?: number;
   /** Attachments: how many images, lines read, fields replaced as unreadable and lines past the limit. */
@@ -64,6 +67,11 @@ export interface LogEntry {
   /** Chat: quote entries (contract §12) and their bytes. Never the quoted words, labels or draft IDs. */
   quotes?: number;
   quoteBytes?: number;
+}
+
+/** The usage report's token counts for the log line (no usage report: none). */
+function tokens(u: Usage | null | undefined): Pick<LogEntry, 'inputTokens' | 'cachedTokens' | 'cacheWriteTokens' | 'outputTokens' | 'reasoningTokens'> {
+  return u ? { inputTokens: u.inputTokens, cachedTokens: u.cachedTokens, cacheWriteTokens: u.cacheWriteTokens, outputTokens: u.outputTokens, reasoningTokens: u.reasoningTokens } : {};
 }
 
 export interface GatewayDeps {
@@ -374,7 +382,7 @@ async function chat(request: Request, deps: GatewayDeps, me: Identity, log: (ent
     } finally {
       clearTimeout(timer);
       if (!settled) settled = await settle(null, reserve);
-      log({ outcome, model: config.model, rounds: verified.rounds, toolCalls, invalidToolCalls: invalid, inputTokens: settled.usage?.inputTokens, outputTokens: settled.usage?.outputTokens, reservedMicros: reserve, costMicros: settled.actual, ...quoteLog });
+      log({ outcome, model: config.model, rounds: verified.rounds, toolCalls, invalidToolCalls: invalid, ...tokens(settled.usage), reservedMicros: reserve, costMicros: settled.actual, ...quoteLog });
       await writer.close().catch(() => {});
     }
   })();
@@ -429,7 +437,7 @@ async function extract(request: Request, deps: GatewayDeps, me: Identity, log: (
     return { usage: u, actual };
   };
   const done = (outcome: string, s: { usage: ReturnType<typeof readUsage>; actual: number }, extra: Partial<LogEntry> = {}) =>
-    log({ outcome, model: config.model, pages, inputTokens: s.usage?.inputTokens, outputTokens: s.usage?.outputTokens, reservedMicros: reserve, costMicros: s.actual, ...extra });
+    log({ outcome, model: config.model, pages, ...tokens(s.usage), reservedMicros: reserve, costMicros: s.actual, ...extra });
 
   const upstream = new AbortController();
   const timer = setTimeout(() => upstream.abort('timeout'), ATTACHMENT_TIMEOUT_MS);
