@@ -62,7 +62,12 @@ async function stored(page: Page) {
 }
 
 /** The visible text of each screen that shows records or figures. */
-async function screens(page: Page, b: BackupFile) {
+/**
+ * Each screen's text. With `settled`, a screen is read once it shows that text (or after 10 s): a
+ * restored browser reads its photos from IndexedDB after the first paint, and shows the item's
+ * initial until then, where the original browser still has them in memory.
+ */
+async function screens(page: Page, b: BackupFile, settled?: Record<string, string>) {
   const d = b.data;
   const lot = d.lots[0];
   const payout = d.marketplace.transactions.find((t) => t.payoutId)!.payoutId!;
@@ -87,7 +92,9 @@ async function screens(page: Page, b: BackupFile) {
     await page.goto(`./#${path}`);
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await page.waitForLoadState('networkidle');
-    out[path] = await page.locator('main').innerText();
+    const main = page.locator('main');
+    if (settled) await expect.poll(() => main.innerText(), { timeout: 10_000 }).toBe(settled[path]).catch(() => undefined);
+    out[path] = await main.innerText();
   }
   return out;
 }
@@ -144,7 +151,7 @@ test('a backup with bulk lots, eBay payouts, closed months and photos restores i
   expect(settingsAfter).toEqual(settingsBefore);
 
   // Every figure on every screen that shows records: word for word the same.
-  const shownAfter = await screens(other, backup);
+  const shownAfter = await screens(other, backup, shownBefore);
   for (const path of Object.keys(shownBefore)) expect(shownAfter[path], path).toBe(shownBefore[path]);
 
   // Closed months stay closed: a sale dated in the oldest one is refused.
