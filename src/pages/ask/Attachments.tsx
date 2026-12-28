@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Camera, FileUp, Images } from 'lucide-react';
+import { IMAGE_RETENTION } from '../../ai/assistant/consent';
 import { AttachmentsUnavailable, type Gateway, type Status } from '../../ai/assistant/gateway';
 import type { Allowance } from '../../ai/assistant/stream';
 import { prepare, type Prepared } from '../../ai/attachments/media';
@@ -147,6 +148,7 @@ export function Attachments({ status, gateway, close, unavailable, spent }: Prop
               <figcaption>Page {i+1} of {preview.pages.length}</figcaption>
             </figure>)}</div>
           <p>Location metadata removed. Check for personal details still visible in the picture. StockPilot sends these preview images and demo settings to OpenAI. OpenAI may keep them for up to 30 days to check for misuse.</p>
+          <p>{IMAGE_RETENTION}</p>
           <label className="flex gap-2"><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
             These are made-up samples. Send these previews to OpenAI for this review.</label>
           <div className="flex flex-wrap gap-2">

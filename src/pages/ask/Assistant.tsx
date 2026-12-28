@@ -5,7 +5,7 @@ import { availableSeconds, type VoiceState } from '../../ownerVoice/live';
 import { VoiceScreen } from './VoiceScreen';
 import { QuoteReview, type Review } from './QuoteReview';
 import { makeQuote, type Quote, type Pair } from '../../ai/assistant/quote';
-import { ATTACHMENT_CONSENT } from '../../ai/assistant/consent';
+import { ATTACHMENT_CONSENT, IMAGE_RETENTION } from '../../ai/assistant/consent';
 import { canAttach, hasContinuity, Gateway, type Status } from '../../ai/assistant/gateway';
 import { assumedZero, stale, stockWarnings, type Card } from '../../ai/assistant/drafts';
 import { store, useAppState } from '../../data/store';
@@ -56,6 +56,7 @@ function Consent({ status, busy, agree, withdraw, close }: {
       {coversAttachments && <p>When you confirm a sample, StockPilot sends your photos and documents to OpenAI as preview images, along with your demo settings. Use made-up examples only. CSV imports stay on this device.</p>}
       {(status.features.continuity || coversAttachments) && <p>With your permission, recent typed messages can go into a voice call, and completed voice captions can go with your next typed question. You can also continue a saved demo chat. We show the excerpt and unsaved draft labels and IDs before sharing. Included context can be sent again with later messages in the same chat. You can decline.</p>}
       <p>OpenAI may keep what you share for up to 30 days to check for misuse. A longer period may be required by law.</p>
+      {coversAttachments && <p>{IMAGE_RETENTION}</p>}
       <p>Completed AI text chats are saved in this browser. Anyone using this browser profile can read them. Delete them in Chat history.</p>
       {(status.features.voice || coversAttachments) && <p>Starting a voice call shares audio and demo results with OpenAI. Silent time also uses your allowance. StockPilot keeps captions in memory only.</p>}
       <p>AI may make mistakes. Check every card in the review form before saving. AI use counts against your allowance. You can keep using local answers.</p>
