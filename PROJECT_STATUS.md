@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-28 (owner-only AI test stage closed live and verified by Cowork at its own address, AI off; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `9012067`; live beta still `12e628e`)_
+_Last updated: 2026-12-28 (owner-only AI test stage closed live and verified by Cowork at its own address, AI off; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
 
 ## Owner test stage closed live; guard and continuity built · 2026-12-28
 
@@ -32,7 +32,7 @@ Built today, free branch work, nothing deployed:
    - an equal-split receipt lot made through ChatGPT's review path now makes a version-2 backup,
      and `12e628e` refuses it;
    - browser specs in the merged tree: `attachments`, `lots`, `restore-drill`, `version-guard` and `ask-gateway`, desktop + iPhone 13: 90 passed, no retries (the receipt save in the AI build is the first save that raises the database).
-3. **Continuity between voice and text, server side,** `claude/ai-core` @ `9012067` (contract §12):
+3. **Continuity between voice and text, server side,** `claude/ai-core` @ `dda4b3d` (contract §12):
    - switched off (`AI_CONTINUITY_ENABLED = "false"`);
    - 23 new tests, 292 Worker tests in all;
    - ChatGPT builds `quote.ts` and the browser side against the shared test vectors.

@@ -19,7 +19,7 @@ Built at Cowork's request, on the branch only (`docs/PRICE_PAID_GUARD.md`). Disp
 | Full browser suite, desktop + iPhone 13 | 569 passed, 0 failed, 21 skipped, no retries (19.2 min, on `df0e963`; `9784da9` then changed only how the database is reopened, and the two-tab check passed again on it) |
 | Trial merge into `codex/ai-full` @ `93fd13f` | Clean. 940 unit tests pass. An equal-split receipt lot made through the real review path makes a version-2 backup; `12e628e` refuses it ("newer version") and still opens its own backups. Browser specs: `attachments`, `lots`, `restore-drill`, `version-guard` and `ask-gateway`, desktop + iPhone 13: 90 passed, no retries (the receipt save in the AI build is the first save that raises the database) |
 
-## 2026-12-28 — Continuity server side (`claude/ai-core` @ `9012067`)
+## 2026-12-28 — Continuity server side (`claude/ai-core` @ `dda4b3d`)
 
 Contract §12, switched off. `worker/test/gateway-continuity.test.ts`: 23 tests with a fake OpenAI,
 covering tests 1 to 10 of §12.8 and the 13 shared vectors (`worker/test/fixtures/quote-vectors.json`).
