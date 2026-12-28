@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { loadGatewayConfig } from '../src/gateway/config';
+import { loadGatewayConfig, type GatewayEnv } from '../src/gateway/config';
 import { QUOTE_LIMITS, QUOTE_RULE, VOICE_QUOTE_RULE, formatQuote, quoteBytes, quoteProblem, userScopeFor, type Quote } from '../src/gateway/continuity';
 import { INSTRUCTIONS } from '../src/gateway/openai';
 import { userKeyFor } from '../src/gateway/identity';
@@ -28,7 +28,7 @@ const quote = (over: Partial<Quote> = {}): Quote => ({
   ...over,
 });
 
-async function setup(env = ON): Promise<Harness> {
+async function setup(env: GatewayEnv = ON): Promise<Harness> {
   const h = harness(env);
   expect((await h.request('POST', 'consent', { body: { version: CONSENT } })).status).toBe(200);
   return h;
