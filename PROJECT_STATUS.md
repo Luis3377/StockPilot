@@ -2,6 +2,17 @@
 
 _Last updated: 2026-12-28 (owner-only AI test stage closed live and verified by Cowork at its own address, AI off; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
 
+## Owner test stage chat: run waiting for Luis · 2026-12-28
+
+- Luis's go, 7:40 PM CT, relayed by Cowork: "Yes, I approve enabling paid AI text chat for me only,
+  using demo inventory, within the existing spending limits. Keep the $0.50 daily and $3 monthly
+  personal limits, along with the $1 daily and $5 monthly overall limits." Voice stays off.
+- `claude/ask-owner-deploy` @ `c9c2c10` "Ask owner stage: chat, app 80cd568" (same reviewed app).
+  Run 52204442515: build passed, upload waiting for Luis's approval (environment `ask-owner`).
+- What stage voice needs, for after chat works: `docs/OWNER_STAGE_VOICE.md`.
+- `claude/ai-next` (ChatGPT's continuity browser side `1b98f33` + `claude/ai-core` + `claude/price-paid`)
+  is being reviewed; nothing from it is uploaded.
+
 ## Owner test stage closed live; guard and continuity built · 2026-12-28
 
 **Stage closed is live and verified (Cowork).** Run 52190274806 succeeded on its second try (the
