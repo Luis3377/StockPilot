@@ -5,6 +5,30 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-28 — Continuity candidate `claude/ai-next` @ `0f7adb9` (not uploaded)
+
+ChatGPT's browser side (`codex/ai-continuity` @ `1b98f33`) merged with the gateway's side
+(`claude/ai-core` @ `2bfe381`) and the price-paid guard (`claude/price-paid` @ `9784da9`), all merges
+clean. ChatGPT's test fixture stood in for the server (it expanded quotes itself and faked
+`userScope`); on this branch the real Worker checks and formats every quote, with continuity on and
+consent `2027-01-v2`, and "another user" signs in a second real person.
+
+| Check | Result |
+| --- | --- |
+| Typecheck (app, e2e, Worker and its tests) | Pass |
+| Unit: app / Worker | 946 / 302 passed |
+| Full browser suite on `4c2de7e`, desktop + iPhone 13 | 701 passed, 22 skipped, 1 flaky (restore drill, desktop, passed on retry: SP-064, fixed since) |
+| After `2bfe381` and the two test commits: `continuity`, `ask-gateway`, `attachments`, `restore-drill`, `version-guard`, both projects | 90 passed, no retries |
+| New: a call's draft reaches the typed chat when its reply was cut off (SP-062) | Pass; fails with the gateway's old rule put back |
+| Restore drill stress, 4 workers, no retries (SP-064) | 16/16 desktop, 8/8 phone |
+| Browser `quote.ts` vs the gateway's shared examples | Differs in two wordings and on control characters (SP-063). ChatGPT's fix, as a tested diff: all examples match, 39 tests pass |
+
+## 2026-12-28 — Owner-only AI test, stage chat: uploaded
+
+Luis approved run 52204442515 (`claude/ask-owner-deploy` @ `c9c2c10`, app `80cd568`). Its log: all six
+secrets set (names only), "Stage chat: AI chat ON (paid), voice 0 minutes", Worker uploaded with voice
+minutes 0. Cowork's browser check is next.
+
 ## 2026-12-28 — Price-paid database guard and receipt fields in backups (`claude/price-paid` @ `9784da9`)
 
 Built at Cowork's request, on the branch only (`docs/PRICE_PAID_GUARD.md`). Disposable data only.

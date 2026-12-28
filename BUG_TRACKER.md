@@ -65,6 +65,9 @@ problem with a workaround · **S4** minor polish.
 | SP-051 | Voice conversation on phones: the window jumps back to the transcript and hides the item picker you scrolled to | S3 | Voice / Layout | Fixed, live in the beta since 2026-12-27 (`f2c84b9`, run 6); retest pending |
 | SP-052 | Voice conversation: answering "How many did you sell?" with "two total" changes the sale price instead | S3 | Voice / Drafts | Live in `d4a1126`. Fixed, live in the beta since 2026-12-27 (`f2c84b9`, run 6); retest pending |
 | SP-053 | Voice conversation on phones: the newest reply slides out of view when the keyboard shrinks the window, and the item picker starts below the fold | S4 | Voice / Layout | Open, live in `f2c84b9` (since 2026-12-27); noted in Claude’s review; not a blocker |
+| SP-062 | Continuity (not deployed): after a call that left a draft but had its spoken reply cut off, the next typed question failed | S2 | AI gateway / Continuity | Fixed in `claude/ai-core` @ `2bfe381`, merged in `claude/ai-next` @ `0f7adb9`; never deployed |
+| SP-063 | Continuity (not deployed): the browser's quote wording differs from the contract in two places, and it accepts control characters the gateway refuses | S3 | AI client / Continuity | Open in `codex/ai-continuity` @ `1b98f33` (ChatGPT's files); tested diff sent; never deployed |
+| SP-064 | Restore drill test flaky under load: a restored screen was read before its photos loaded | S4 | Tests | Fixed in `claude/ai-next` @ `0f7adb9` (test only); 24/24 stress runs |
 
 ## Details
 
@@ -727,6 +730,42 @@ and the sale review browser test cover the fix. See `docs/beta/VOICE_RETEST.md`.
   changes ("I changed the total to $2.00. Only 6 available…").
 - For the record (S4): "I bought the boots for 40" gives "I have 1 boots"; the new plural check counts
   "the" as a quantity.
+
+### SP-062 — Continuity: a quote of drafts alone was refused
+- **Found:** 2026-12-28, Claude Code's review of ChatGPT's continuity browser side (`1b98f33`) merged
+  with the gateway's side (`dda4b3d`) on `claude/ai-next`. Never deployed; continuity is off everywhere.
+- **Repro:** in a call, StockPilot makes a draft and its spoken reply is cut off; end the call, type
+  a question, choose Include. The browser sends a quote with the draft and no exchange (nothing
+  completed to quote). The gateway asked for 1 to 6 pairs, so it answered 400 and the question failed.
+- **Root cause:** the gateway's "Built as" rule (mine) was stricter than the contract text, which
+  sets no minimum. A quote of drafts alone is meaningful: it's the only way the chat learns the
+  card's id.
+- **Fix:** `2bfe381`: pairs may be empty when there's a draft; an empty quote is still refused.
+  Shared examples and a request test in `worker/test/gateway-continuity.test.ts`.
+- **Regression test:** `e2e/continuity.spec.ts`, "a call whose spoken reply was cut off still hands its
+  draft to the typed chat" (fails with the old rule put back).
+
+### SP-063 — Continuity: the browser's quote text differs from the contract
+- **Found:** 2026-12-28, same review, by running `src/ai/assistant/quote.ts` against
+  `worker/test/fixtures/quote-vectors.json`.
+- **What:** the browser writes "typed in chat" and "saved demo chat" where the contract and the
+  gateway write "typed in the chat" and "from a saved demo chat". In a call the browser's text is
+  what OpenAI receives (the gateway formats chat quotes itself). It also accepts control characters
+  in quoted text, which the gateway refuses, so such a quote would fail the next question.
+- **Fix suggestion (sent to ChatGPT, not committed to its files):** the two wordings, the same
+  control-character rule as the gateway, and a test that runs every shared example. With it the
+  browser matches the gateway on all of them; its tests pass.
+
+### SP-064 — Restore drill: a restored screen read before its photos loaded
+- **Found:** 2026-12-28, one flaky run (passed on retry) in the full suite on `claude/ai-next`.
+- **Cause:** the restored browser reads photos from IndexedDB after the first paint and shows each
+  item's initial until then; the original browser has them in memory. Under load `/inventory` was
+  read with "B" and "R" in place of two thumbnails. Not lost data: the same test checks each photo's
+  pixels.
+- **Fix:** `0f7adb9`: each restored screen is read once it shows the original's text, or after 10 s,
+  so a real difference still fails with the full diff. 16 desktop and 8 phone runs with 4 workers,
+  no retries: all passed. The same test is on the beta line; carry the fix there with the next
+  beta candidate.
 
 ### SP-053 — Voice conversation on phones: two small visibility gaps
 - **Found:** 2026-12-27, Claude Code's review of PR #22 at `f2c84b9`, iPhone 13 profile, beta build.

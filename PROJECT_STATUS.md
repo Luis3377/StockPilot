@@ -1,17 +1,23 @@
 # Project status
 
-_Last updated: 2026-12-28 (owner-only AI test stage closed live and verified by Cowork at its own address, AI off; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
+_Last updated: 2026-12-28 (owner-only AI test stage chat uploaded after Luis's approval, voice off; continuity candidate `claude/ai-next` @ `0f7adb9`, not uploaded; before that: stage closed live and verified by Cowork at its own address; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
 
-## Owner test stage chat: run waiting for Luis · 2026-12-28
+## Owner test stage chat: uploaded; continuity candidate `claude/ai-next` · 2026-12-28
 
 - Luis's go, 7:40 PM CT, relayed by Cowork: "Yes, I approve enabling paid AI text chat for me only,
   using demo inventory, within the existing spending limits. Keep the $0.50 daily and $3 monthly
   personal limits, along with the $1 daily and $5 monthly overall limits." Voice stays off.
 - `claude/ask-owner-deploy` @ `c9c2c10` "Ask owner stage: chat, app 80cd568" (same reviewed app).
-  Run 52204442515: build passed, upload waiting for Luis's approval (environment `ask-owner`).
+  Run 52204442515: Luis approved it and it succeeded (all six secrets present, voice 0 minutes).
+  Cowork checks it in the browser.
 - What stage voice needs, for after chat works: `docs/OWNER_STAGE_VOICE.md`.
-- `claude/ai-next` (ChatGPT's continuity browser side `1b98f33` + `claude/ai-core` + `claude/price-paid`)
-  is being reviewed; nothing from it is uploaded.
+- **Continuity candidate `claude/ai-next` @ `0f7adb9`**: ChatGPT's browser side `1b98f33` +
+  `claude/ai-core` @ `2bfe381` + `claude/price-paid` @ `9784da9`, with the real Worker checking quotes
+  in the browser tests. Unit 946 + 302, full browser suite 701 passed (one flake, SP-064, fixed). The
+  review found SP-062 (the gateway refused a quote of drafts alone; fixed in `2bfe381`) and SP-063
+  (the browser's quote wording and control characters; ChatGPT's files, tested diff sent). Nothing
+  from it is uploaded; a later owner stage needs its own review, consent version and go
+  (`docs/OWNER_STAGE_VOICE.md`).
 
 ## Owner test stage closed live; guard and continuity built · 2026-12-28
 
