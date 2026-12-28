@@ -409,7 +409,7 @@ async function extract(request: Request, deps: GatewayDeps, me: Identity, log: (
   }
   const req = parsed.request;
   const pages = req.pages.length;
-  if (req.context.dataset === 'real' && !config.allowRealRecords) {
+  if (req.context.dataset !== 'demo') {
     log({ outcome: 'real_records_not_allowed', pages });
     return failure('real_records_not_allowed');
   }

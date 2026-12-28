@@ -2,6 +2,7 @@
 // it is switched on, has a key, a priced model, Cloudflare Access settings, both server secrets
 // and every limit, each within range. The reasons are listed for the owner, never shown to people.
 
+import { ATTACHMENT_CONSENT } from '../../../src/ai/assistant/consent';
 import { MAX_MONTHLY_BUDGET_USD } from '../config';
 import { IMAGE_TOKENS, PRICES, VOICE_PRICES, type Price } from './cost';
 import { emailList, type AccessConfig } from './identity';
@@ -192,6 +193,7 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
   if (maxCall === null || maxCall < 1 || maxCall > 15) voiceProblems.push('AI_VOICE_MAX_CALL_MINUTES must be 1 to 15');
   const attachmentProblems: string[] = [];
   if (text(env.AI_ATTACHMENTS_ENABLED) !== 'true') attachmentProblems.push('AI_ATTACHMENTS_ENABLED is not "true"');
+  else if (consentVersion !== ATTACHMENT_CONSENT) attachmentProblems.push('CONSENT_VERSION must be ' + ATTACHMENT_CONSENT + ' for attachments');
   const imageRule = Object.hasOwn(IMAGE_TOKENS, model) ? IMAGE_TOKENS[model] : null;
   if (!imageRule) attachmentProblems.push('AI_MODEL has no image-token rule in cost.ts');
   const maxPages = whole(env.AI_ATTACHMENT_MAX_PAGES, 10);

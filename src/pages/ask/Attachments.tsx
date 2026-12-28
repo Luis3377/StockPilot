@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Camera, FileUp, Images } from 'lucide-react';
-import type { Gateway, Status } from '../../ai/assistant/gateway';
+import { AttachmentsUnavailable, type Gateway, type Status } from '../../ai/assistant/gateway';
 import type { Allowance } from '../../ai/assistant/stream';
 import { prepare, type Prepared } from '../../ai/attachments/media';
 import type { Draft, Purpose } from '../../ai/attachments/review';
@@ -12,12 +12,13 @@ import { Dialog } from '../../ui/Dialog';
 import { ImportDialog } from '../dialogs/ImportDialog';
 import { DocumentReview } from './DocumentReview';
 
-type Props = { status: Status; gateway: Gateway; close: () => void; spent: (allowance: Allowance) => void };
+type Props = { status: Status; gateway: Gateway; close: () => void; unavailable: () => void; spent: (allowance: Allowance) => void };
 const pictures = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
 const message = (e: unknown) => e instanceof Error && /^(This |Choose |Attachment |Select |JPEG |Could not |Images |Incomplete |Unreadable |Allowance |Document too )/.test(e.message) ?
   e.message : 'Could not read the sample. Check the file and try again.';
 
-export function Attachments({ status, gateway, close, spent }: Props) {
+export function Attachments({ status, gateway, close, unavailable, spent }: Props) {
+  const [ready, setReady] = useState(false);
   const [preview, setPreview] = useState<Prepared>();
   const [purpose, setPurpose] = useState<Purpose>('purchase_document');
   const [progress, setProgress] = useState('');
@@ -28,7 +29,19 @@ export function Attachments({ status, gateway, close, spent }: Props) {
   const [queue, setQueue] = useState<File[]>([]);
   const operation = useRef<AbortController | null>(null);
   const camera = useRef<HTMLInputElement>(null), photos = useRef<HTMLInputElement>(null), file = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => () => { operation.current?.abort(); }, []);
+  // Recheck on each opening before mounting any file inputs.
+  useLayoutEffect(() => {
+    const op = new AbortController();
+    gateway.confirmAttachments(status, store.getState().dataset, op.signal).then(() => {
+      if (!op.signal.aborted) setReady(true);
+    }).catch(() => {
+      if (!op.signal.aborted) unavailable();
+    });
+    return () => {
+      op.abort();
+      operation.current?.abort();
+    };
+  }, []);
 
   function stop() {
     operation.current?.abort();
@@ -80,7 +93,7 @@ export function Attachments({ status, gateway, close, spent }: Props) {
     const op = operation.current = new AbortController();
     const timeout = window.setTimeout(() => op.abort('timeout'), 95000);
     const { data, settings, dataset } = store.getState();
-    setProgress('Reading sample with the mock service…');
+    setProgress('Reading sample…');
     setError('');
     try {
       const result = await gateway.extract(preview, purpose, calcContext(data, settings, todayISO()), dataset, status, op.signal);
@@ -89,6 +102,7 @@ export function Attachments({ status, gateway, close, spent }: Props) {
       setDraft(result.draft);
     } catch (e) {
       if (op.signal.reason === 'timeout') setError('Reading timed out. No retry was made.');
+      else if (!op.signal.aborted && e instanceof AttachmentsUnavailable) unavailable();
       else if (!op.signal.aborted) setError(message(e));
     } finally {
       clearTimeout(timeout);
@@ -100,6 +114,9 @@ export function Attachments({ status, gateway, close, spent }: Props) {
     e.target.value = '';
     void choose(files, separate);
   }
+  if (!ready) return <Dialog open title="Add to Ask" onClose={close} size="sm" confirmDiscard={false}>
+    <p role="status">Checking upload availability…</p>
+  </Dialog>;
   if (csv) return <ImportDialog open initial={csv} onClose={next} />;
   if (draft && preview) return <DocumentReview original={draft} preview={preview} done={next} />;
   return <Dialog open title={preview ? 'Check the preview' : 'Add to Ask'} onClose={close} size="md" confirmDiscard={false}>
@@ -129,9 +146,9 @@ export function Attachments({ status, gateway, close, spent }: Props) {
               <img alt={'Preview page ' + (i+1)} className="mx-auto max-h-64 object-contain" src={'data:image/jpeg;base64,' + p.data}/>
               <figcaption>Page {i+1} of {preview.pages.length}</figcaption>
             </figure>)}</div>
-          <p>Location metadata removed. Check for personal details still visible in the picture. This local test sends only the preview images and demo settings to a mock. In a live version OpenAI would read them and may retain them for up to 30 days to check for misuse.</p>
+          <p>Location metadata removed. Check for personal details still visible in the picture. StockPilot sends these preview images and demo settings to OpenAI. OpenAI may keep them for up to 30 days to check for misuse.</p>
           <label className="flex gap-2"><input type="checkbox" checked={confirmed} onChange={e => confirm(e.target.checked)} />
-            These are made-up samples. Send these previews to the mock for this review.</label>
+            These are made-up samples. Send these previews to OpenAI for this review.</label>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" disabled={!confirmed} onClick={send}>Read sample</Button>
             <Button onClick={next}>Discard</Button>

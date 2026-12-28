@@ -14,7 +14,8 @@ export const test = base.extend<{ continuity: boolean; voiceEnabled: boolean; at
   attachmentsEnabled: false,
   voiceEnabled: false,
   gateway: async ({ voiceEnabled, attachmentsEnabled, continuity }, use) => {
-    const h = harness({ ...ENV, ...(continuity && { CONSENT_VERSION:'2027-01-v2', AI_CONTINUITY_ENABLED:'true' }), APP_ORIGIN: '', AI_ATTACHMENTS_ENABLED: String(attachmentsEnabled),
+    const h = harness({ ...ENV, ...(continuity && { CONSENT_VERSION:'2027-01-v2', AI_CONTINUITY_ENABLED:'true' }), APP_ORIGIN: '',
+      ...(attachmentsEnabled && { CONSENT_VERSION:'2027-01-v3', AI_ATTACHMENTS_ENABLED:'true' }),
       ...(voiceEnabled && { AI_VOICE_DAY_MINUTES: '10', AI_VOICE_MONTH_MINUTES: '60' }) });
     let jwt = await accessJwt('tester@example.com');
     const requests: string[] = [];

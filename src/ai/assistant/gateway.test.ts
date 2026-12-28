@@ -2,7 +2,8 @@ import { expect, it, vi } from 'vitest';
 import { calcContext } from '../../insights/calculations';
 import { defaultSettings, emptyData } from '../../domain/types';
 import { quoteBytes, type Quote } from './quote';
-import { CONTINUITY_CONSENT, Gateway, type Turn } from './gateway';
+import { sample } from '../attachments/fixtures';
+import { AttachmentsUnavailable, CONTINUITY_CONSENT, Gateway, hasContinuity, type Status, type Turn } from './gateway';
 import { answer, event, meta, mockStatus, requestTools, signed, usage } from './mock';
 
 const ctx = calcContext(emptyData(), defaultSettings(), '2026-12-27');
@@ -25,6 +26,53 @@ it('checks status, records and withdraws the required consent with same-origin c
     ['/api/ai/status', 'GET'], ['/api/ai/consent', 'POST'], ['/api/ai/consent', 'DELETE']]);
   expect(request.mock.calls[1][1]).toMatchObject({ credentials: 'same-origin', redirect: 'error',
     body: JSON.stringify({ version: mockStatus.consent.required }) });
+});
+
+const uploads: Status = {
+  ...mockStatus, features: { chat: true, attachments: true, continuity: true }, userScope: 'A'.repeat(22),
+  consent: { required: '2027-01-v3', given: '2027-01-v3' },
+  limits: { ...mockStatus.limits, attachments: { maxPhotos: 4, maxPages: 10, maxSide: 2048, maxImageBytes: 2097152,
+    maxTotalBytes: 12582912, mediaTypes: ['image/jpeg'], documentsPerDay: 30 } },
+};
+const preview = { pages: ['first','second'].map(data => ({ mediaType: 'image/jpeg' as const, data })), pdf: true, hashes: [] };
+
+it('checks status without sending bytes before same-origin extraction with v3, independent of hostname', async () => {
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(uploads))
+    .mockImplementationOnce(async (_, init) => Response.json({
+      requestId: JSON.parse(String(init?.body)).requestId, document: sample(), usage: { allowance: mockStatus.allowance }
+    }));
+  expect(hasContinuity(uploads)).toBe(true);
+  await new Gateway(request).extract(preview, 'purchase_document', ctx, 'demo', uploads, input().signal);
+  expect(request.mock.calls).toEqual([
+    ['/api/ai/status', expect.objectContaining({ method:'GET', cache:'no-store', body:undefined })],
+    ['/api/ai/attachments/extract', expect.objectContaining({ method:'POST', credentials:'same-origin',
+      headers:expect.objectContaining({'X-StockPilot-Consent':'2027-01-v3'}) })],
+  ]);
+});
+
+it('refuses real data, stale consent, missing limits and non-boolean flags before any fetch', async () => {
+  const request = vi.fn<typeof fetch>();
+  const g = new Gateway(request);
+  const attempt = (s: Status, dataset: 'demo' | 'real' = 'demo') =>
+    expect(g.extract(preview, 'purchase_document', ctx, dataset, s, input().signal)).rejects.toThrow(AttachmentsUnavailable);
+  await attempt({ ...uploads, realRecords:true }, 'real');
+  await attempt({ ...uploads, consent: { required: CONTINUITY_CONSENT, given: CONTINUITY_CONSENT } });
+  await attempt({ ...uploads, consent: { ...uploads.consent, given: null } });
+  await attempt({ ...uploads, limits: mockStatus.limits });
+  await attempt({ ...uploads, features: {chat:true, attachments:'true' as unknown as boolean} });
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('cancelling the status check or tightening limits prevents a prepared upload', async () => {
+  const controller = new AbortController();
+  const changed = structuredClone(uploads);
+  changed.limits.attachments!.maxSide = 1000;
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(changed))
+    .mockImplementationOnce(async () => { controller.abort(); return Response.json(uploads); });
+  const extract = () => new Gateway(request).extract(preview, 'purchase_document', ctx, 'demo', uploads, controller.signal);
+  await expect(extract()).rejects.toThrow(AttachmentsUnavailable);
+  await expect(extract()).rejects.toThrow();
+  expect(request.mock.calls.map(([url]) => url)).toEqual(['/api/ai/status','/api/ai/status']);
 });
 
 it('replays complete tool batches and encrypted history with a fresh UUID only for a new message', async () => {
