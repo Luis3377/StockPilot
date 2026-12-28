@@ -499,7 +499,10 @@ One shape for chat and voice:
   first to fit, and the server never trims.
 
 **Built as:**
-- All four keys are required. `pairs` holds 1 to 6; `drafts` may be `[]`.
+- All four keys are required. `pairs` holds 0 to 6 and `drafts` 0 to 20, but not both empty. Drafts
+  alone are a quote: a call can leave a card on screen with no completed exchange (its spoken reply
+  cut off), and the quote is the only way the chat learns that card's id. (Changed 2026-12-28 from
+  1 to 6 pairs, which refused what ChatGPT's browser side, at `1b98f33`, rightly sends.)
 - Text is 1 to 1,000 characters (a label 1 to 80), not blank, with newlines and tabs but no other
   control characters, like typed messages.
 - A draft `id` is 1 to 64 characters of `[A-Za-z0-9_-]` (answering my own §12.9 question; ChatGPT to

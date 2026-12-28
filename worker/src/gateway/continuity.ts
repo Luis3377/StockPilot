@@ -44,7 +44,7 @@ export const quoteBytes = (quote: unknown) => new TextEncoder().encode(JSON.stri
 export function quoteProblem(v: unknown): string | null {
   if (!isObject(v) || !exactKeys(v, ['type', 'source', 'pairs', 'drafts']) || v.type !== 'quote') return 'a quote must have type, source, pairs and drafts only';
   if (!SOURCES.includes(v.source as QuoteSource)) return 'a quote has an unknown source';
-  if (!Array.isArray(v.pairs) || v.pairs.length < 1 || v.pairs.length > QUOTE_LIMITS.maxPairs) return `a quote needs 1 to ${QUOTE_LIMITS.maxPairs} pairs`;
+  if (!Array.isArray(v.pairs) || v.pairs.length > QUOTE_LIMITS.maxPairs) return `a quote holds at most ${QUOTE_LIMITS.maxPairs} pairs`;
   for (const p of v.pairs) {
     if (!isObject(p) || !exactKeys(p, ['user', 'assistant'])) return 'a quoted pair must have user and assistant only';
     if (!text(p.user, QUOTE_LIMITS.maxText) || !text(p.assistant, QUOTE_LIMITS.maxText)) return `quoted text must be 1 to ${QUOTE_LIMITS.maxText} characters`;
@@ -55,6 +55,9 @@ export function quoteProblem(v: unknown): string | null {
     if (typeof d.id !== 'string' || !DRAFT_ID.test(d.id)) return 'a quoted draft has a bad id';
     if (!text(d.label, QUOTE_LIMITS.maxLabel)) return `a draft label must be 1 to ${QUOTE_LIMITS.maxLabel} characters`;
   }
+  // Drafts alone are a quote: a call can leave a card on screen with no completed exchange (its
+  // spoken reply cut off), and the quote is the only way the chat learns that card's id.
+  if (v.pairs.length === 0 && v.drafts.length === 0) return 'a quote needs a pair or a draft';
   if (quoteBytes(v) > QUOTE_LIMITS.maxBytes) return `a quote is over ${QUOTE_LIMITS.maxBytes} bytes`;
   return null;
 }
