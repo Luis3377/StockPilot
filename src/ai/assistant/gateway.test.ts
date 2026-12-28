@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { calcContext } from '../../insights/calculations';
 import { defaultSettings, emptyData } from '../../domain/types';
-import { Gateway, type Turn } from './gateway';
+import { quoteBytes, type Quote } from './quote';
+import { CONTINUITY_CONSENT, Gateway, type Turn } from './gateway';
 import { answer, event, meta, mockStatus, requestTools, signed, usage } from './mock';
 
 const ctx = calcContext(emptyData(), defaultSettings(), '2026-12-27');
@@ -152,4 +153,39 @@ it('rejects unsigned or malformed wrappers, mismatched calls and replays from ea
   const g = new Gateway(request), { history } = await g.chat(input());
   await expect(g.chat({ ...input(), history })).rejects.toThrow('invalid_stream');
   expect(request).toHaveBeenCalledTimes(3);
+});
+
+const continuity = { ...mockStatus, features:{...mockStatus.features,continuity:true},
+  consent:{required:CONTINUITY_CONSENT,given:CONTINUITY_CONSENT},userScope:'A'.repeat(22) };
+const quote: Quote = {type:'quote',source:'voice',pairs:[{user:'How many?',assistant:'Three'}],drafts:[]};
+
+it('fails closed for old consent, missing scope, switched-off quotes and stale drafts',async ()=>{
+  const request = vi.fn<typeof fetch>().mockImplementation(async()=>Response.json(continuity));
+  const g = new Gateway(request);
+  await expect(g.chat({...input(),quote})).rejects.toThrow('continuity_off');
+  await expect(g.chat({...input(),status:{...continuity,consent:mockStatus.consent},quote})).rejects.toThrow();
+  await expect(g.chat({...input(),status:{...continuity,userScope:undefined},quote})).rejects.toThrow();
+  expect(request).not.toHaveBeenCalled();
+  for (const invalid of [{...quote,source:'text' as const},{...quote,drafts:[{id:'stale',label:'gone'}]}])
+    await expect(g.chat({...input(),status:continuity,quote:invalid})).rejects.toThrow('invalid quote');
+  expect(request.mock.calls.every(([path])=>path==='/api/ai/status')).toBe(true);
+});
+
+it('bounds quotes across calls without rewriting signed history',async ()=>{
+  const earlier = {...quote,pairs:Array.from({length:6},(_,i)=>({user:String(i),assistant:'a'.repeat(500)})),
+    drafts:[{id:'old',label:'old'}]};
+  const signedReply = signed({type:'message',content:'earlier'});
+  const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(continuity))
+    .mockResolvedValueOnce(response(answer('ok')));
+  const g = new Gateway(request);
+  const next = {...quote,pairs:[{user:'later',assistant:'茶'.repeat(980)}]};
+  const result = await g.chat({...input(),status:continuity,quote:next,
+    history:[[earlier,{type:'message',role:'user',content:'old'},signedReply]]});
+  const [old,latest] = result.history.map(group=>group[0] as Quote);
+  expect(latest).toEqual(next);
+  expect(old.pairs).toEqual(earlier.pairs.slice(-1));
+  expect(old.drafts).toEqual([]);
+  expect(quoteBytes(old)+quoteBytes(latest)).toBeLessThanOrEqual(4096);
+  expect(result.history[0].at(-1)).toBe(signedReply);
+  expect(earlier.drafts).toHaveLength(1);
 });
