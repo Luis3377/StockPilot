@@ -64,7 +64,9 @@ export function lowStockSection(items: Item[]): InsightSection {
   const tracked = items.filter((i) => i.lowStockThreshold !== null);
   const findings = tracked
     .filter(isLowStock)
-    .sort((a, b) => a.quantity - (a.lowStockThreshold ?? 0) - (b.quantity - (b.lowStockThreshold ?? 0)))
+    // Most urgent first: out of stock (nothing left to sell), then the furthest below its alert level.
+    .sort((a, b) => Number(b.quantity === 0) - Number(a.quantity === 0) ||
+      a.quantity - (a.lowStockThreshold ?? 0) - (b.quantity - (b.lowStockThreshold ?? 0)))
     .map((item) => ({
       item,
       detail:

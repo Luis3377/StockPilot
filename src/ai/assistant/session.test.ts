@@ -238,6 +238,15 @@ describe('December 27 reseller trial · demo records', () => {
     ]) });
   });
 
+  it('lists restock candidates in an explicit order, out of stock first, whatever sells fastest', () => {
+    const r = run('restock_candidates', { limit: null }) as { order: string; items: { name: string; priority: number; status: string; units_sold_last_30_days: number }[] };
+    expect(r.order).toMatch(/^Restock in priority order: out of stock first/);
+    expect(r.items.map(i => [i.priority, i.status])).toEqual([[1, 'out'], [2, 'low'], [3, 'low'], [4, 'low']]);
+    expect(r.items[0].name).toContain('Cedar & Sage');
+    // Lavender sells fastest but still has stock, so it comes after the item that has none.
+    expect(Math.max(...r.items.map(i => i.units_sold_last_30_days))).toBe(r.items[1].units_sold_last_30_days);
+  });
+
   it('keeps the lot total on correction and discloses missing eBay costs without saving', () => {
     const before = structuredClone(ctx.data);
     const session = new ToolSession(ctx);

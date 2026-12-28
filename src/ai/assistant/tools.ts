@@ -45,7 +45,7 @@ export const tools = [
     by: choice('profit', 'revenue', 'units', 'margin'), period, limit,
   }),
   tool('slow_movers', 'Stock without a sale for at least min_days. Null uses Settings.', { min_days: optional(count(36500)), limit }),
-  tool('restock_candidates', 'Low-stock alerts and recent sales, without ordering anything.', { limit }),
+  tool('restock_candidates', 'Low-stock alerts in priority order (out of stock first), with recent sales. Keep that order. Buys nothing.', { limit }),
   tool('propose_purchase', 'One unsaved review card per line. Require exactly one of total_cost or unit_cost. Ask if unclear. Dates YYYY-MM-DD. Money in currency units.', {
     items: { type: 'array', minItems: 1, maxItems: 20, items: object({ name: string(), quantity, ...purchase }) },
   }),

@@ -173,7 +173,8 @@ export function read(ctx: CalcContext, call: ReadCall) {
       const alerts = lowStockSection(items);
       const pace = salesByItem(salesInRange(sales, periodRange('last_30', today)));
       return { ...current, summary: alerts.insufficient ?? alerts.summary, count: alerts.findings.length,
-        items: alerts.findings.slice(0, limit).map(({ item }) => ({ ...brief(item), alert_level: item.lowStockThreshold,
+        order: 'Restock in priority order: out of stock first, then the furthest below its alert level. Sales pace is for context only.',
+        items: alerts.findings.slice(0, limit).map(({ item }, i) => ({ priority: i + 1, ...brief(item), alert_level: item.lowStockThreshold,
           units_sold_last_30_days: selling ? (pace.find(p => p.key === item.id)?.unitsSold ?? 0) : undefined })) };
     }
   }

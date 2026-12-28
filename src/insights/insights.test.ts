@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { answerQuestion, matchItem, parseTimeframe, SUGGESTED_QUESTIONS } from './assistant';
-import { buildInsights } from './rules';
+import { buildInsights, lowStockSection } from './rules';
 import { buildDemoData } from '../data/demo';
 import { addItem, recordSale } from '../domain/actions';
 import { periodRange } from '../domain/dates';
@@ -21,6 +21,15 @@ describe('rule-based insights', () => {
     expect(names).toContain('Soy Candle — Lavender 8oz');
     expect(names).not.toContain('Soy Candle — Vanilla Bean 8oz');
     expect(report.lowStock.severity).toBe('critical');
+  });
+
+  it('lists out-of-stock items before low ones, even when a low one is further below its alert level', () => {
+    const shelf = demo.items.slice(0, 2).map((item, i) => ({ ...item, id: 'shelf-' + i }));
+    // Low: 3 left of an alert level of 10 (7 short). Out: none left of an alert level of 2 (2 short).
+    const low = { ...shelf[0], name: 'Low item', quantity: 3, lowStockThreshold: 10 };
+    const out = { ...shelf[1], name: 'Out item', quantity: 0, lowStockThreshold: 2 };
+    expect(lowStockSection([low, out]).findings.map((f) => f.item.name)).toEqual(['Out item', 'Low item']);
+    expect(lowStockSection([out, low]).findings.map((f) => f.item.name)).toEqual(['Out item', 'Low item']);
   });
 
   it('finds slow-moving items using the configured threshold', () => {
