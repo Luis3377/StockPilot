@@ -5,6 +5,35 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-28 — Price-paid database guard and receipt fields in backups (`claude/price-paid` @ `9784da9`)
+
+Built at Cowork's request, on the branch only (`docs/PRICE_PAID_GUARD.md`). Disposable data only.
+
+| Check | Result |
+| --- | --- |
+| Unit: `src/data/pricePaidGuard.test.ts` (12) | Pass. Tests 1 to 7 of the proposal, plus document fields and a save through the app |
+| Unit: whole suite, typecheck, build | Pass, 878 tests |
+| Real browsers vs `12e628e` (`scripts/price-paid-guard-check/run.sh`) | **17/17.** Older tab shows "updated in another tab"; database at 3 with the lot; a second tab of this build follows and keeps saving; the older build reloaded or opened later says "saved by a newer version"; a profile without price paid stays at 2 and opens in the older build. The older tab logs "connection is closing" after letting go (its tab-sync listener; harmless, fixed in this build) |
+| Version guard vs `281d57b` (`scripts/version-guard-check/run.sh`) | Pass (its "newer version" is now 4) |
+| Upgrade check (`scripts/upgrade-check/run.sh`) | Pass, no differences |
+| Full browser suite, desktop + iPhone 13 | 569 passed, 0 failed, 21 skipped, no retries (19.2 min, on `df0e963`; `9784da9` then changed only how the database is reopened, and the two-tab check passed again on it) |
+| Trial merge into `codex/ai-full` @ `93fd13f` | Clean. 940 unit tests pass. An equal-split receipt lot made through the real review path makes a version-2 backup; `12e628e` refuses it ("newer version") and still opens its own backups. Browser specs: `attachments`, `lots`, `restore-drill`, `version-guard` and `ask-gateway`, desktop + iPhone 13: 90 passed, no retries (the receipt save in the AI build is the first save that raises the database) |
+
+## 2026-12-28 — Continuity server side (`claude/ai-core` @ `9012067`)
+
+Contract §12, switched off. `worker/test/gateway-continuity.test.ts`: 23 tests with a fake OpenAI,
+covering tests 1 to 10 of §12.8 and the 13 shared vectors (`worker/test/fixtures/quote-vectors.json`).
+All 292 Worker tests pass; Worker and app typechecks are clean. With the switch off, requests and
+instructions are unchanged (test 1).
+
+## 2026-12-28 — Owner-only AI test, stage closed: live (Cowork's check)
+
+Run 52190274806 succeeded on its second try; the first stopped at the secrets check before
+uploading anything, because Luis approved just before his Cloudflare token was saved. Cowork set the
+Access secrets and verified build `80cd568-my6i0xvv`: signed out goes to Access sign-in; signed in as
+Luis, status says enabled false and `not_configured`, chat answers 503, nothing spent, real records
+off, voice 0 minutes, no OpenAI key set.
+
 ## 2026-12-27 — `codex/ai-full` @ `93fd13f` (ChatGPT): Claude's review
 
 `93fd13f8e2040a2724b53d686367cda6d4d74898` merges, in one commit:

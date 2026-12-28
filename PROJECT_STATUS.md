@@ -1,6 +1,42 @@
 # Project status
 
-_Last updated: 2026-12-27 (iPhone keyboard fix `12e628e` live in the private beta as build `12e628e-my6b2vfh`, run 8 approved by Luis, waiting for his iPhone retest; AI gateway with voice sessions built and tested with mocks on `claude/ai-core` @ `3baa70a`, nothing deployed; owner-only live voice trial done, $0.09, voice off; owner-only AI test on `claude/ai-owner-test`)_
+_Last updated: 2026-12-28 (owner-only AI test stage closed live and verified by Cowork at its own address, AI off; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `9012067`; live beta still `12e628e`)_
+
+## Owner test stage closed live; guard and continuity built · 2026-12-28
+
+**Stage closed is live and verified (Cowork).** Run 52190274806 succeeded on its second try (the
+first stopped safely: Luis approved just before his Cloudflare token was saved). Build
+`80cd568-my6i0xvv` at its own address behind Cloudflare Access, Luis only. Cowork checked:
+- signed out goes to the Access sign-in;
+- status says `enabled: false`, `not_configured`;
+- chat answers 503, nothing is spent;
+- real records are off, voice is at 0 minutes, and no OpenAI key is set.
+
+Cowork is asking Luis for a go for stage chat. **Claude doesn't touch `claude/ask-owner-deploy`
+until Cowork relays his words.** Cowork's full browser suite passed on `codex/ai-full` @ `93fd13f`
+(684 passed, 0 failed, 22 skipped); it stays off the owner address for now.
+
+Built today, free branch work, nothing deployed:
+1. **Price-paid database guard,** `claude/price-paid` @ `9784da9` (`docs/PRICE_PAID_GUARD.md`):
+   - database version 3 on a browser's first save of records older builds would damage, written
+     inside the upgrade;
+   - 12 unit tests, and a real two-tab check against the live beta `12e628e` (17 checks,
+     `scripts/price-paid-guard-check/run.sh`);
+   - the version-guard check against `281d57b` and the upgrade check still pass;
+   - full browser suite: 569 passed, 0 failed, 21 skipped, no retries (19.2 min, on `df0e963`; `9784da9` then changed only how the database is reopened, and the two-tab check passed again on it).
+   **Shipping it is Luis's decision**, because it can't be undone in a browser.
+2. **Receipt fields count as backup version 2** (review note 1), in the same commit:
+   `sourceDocument` and `sourceIdentifier` make a backup version 2, which older builds refuse.
+   Trial-merged into `codex/ai-full` @ `93fd13f`:
+   - clean merge, 940 unit tests pass;
+   - an equal-split receipt lot made through ChatGPT's review path now makes a version-2 backup,
+     and `12e628e` refuses it;
+   - browser specs in the merged tree: `attachments`, `lots`, `restore-drill`, `version-guard` and `ask-gateway`, desktop + iPhone 13: 90 passed, no retries (the receipt save in the AI build is the first save that raises the database).
+3. **Continuity between voice and text, server side,** `claude/ai-core` @ `9012067` (contract §12):
+   - switched off (`AI_CONTINUITY_ENABLED = "false"`);
+   - 23 new tests, 292 Worker tests in all;
+   - ChatGPT builds `quote.ts` and the browser side against the shared test vectors.
+   Turning it on needs a new consent version and Luis's go.
 
 ## Owner-only AI test candidate, price paid, receipts · 2026-12-27 (evening)
 
@@ -301,9 +337,10 @@ the owner's explicit approval.
 
 ## Decisions needed from the owner
 
-- **Price paid, database guard (before price paid reaches the beta):** version 3 on a browser's
-  first price-paid save (recommended), or version 3 for everyone in that build. Both are irreversible
-  per browser. `docs/PRICE_PAID_GUARD.md` on `claude/price-paid`.
+- **Price paid, database guard (before price paid or the receipt reader reaches the beta):** ship the
+  guard as built on `claude/price-paid` @ `9784da9` (version 3 on a browser's first save of such
+  records), or version 3 for everyone in that build. Both are irreversible per browser.
+  `docs/PRICE_PAID_GUARD.md`.
 - **AI gateway (before any deploy; Cowork is putting these to Luis):** where it's hosted on the same
   origin (Pages Functions recommended, `docs/ai/CONTRACT.md` §2), the dollar caps (test values $0.50 a
   day and $3 a month per person, $2 and $10 total), the model (`gpt-6-luna` or `gpt-6.1-terra`), the
