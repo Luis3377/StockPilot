@@ -68,7 +68,8 @@ test('a newer StockPilot opens in another tab: this one stops using the records 
   await addItem(page, { name: 'Lamp', quantity: 1, cost: '5' });
 
   const newerTab = await context.newPage();
-  await otherTabOpens(newerTab, 3); // not blocked: this tab lets go at once
+  // Version 4: newer than any this build knows (it follows 3 itself, docs/PRICE_PAID_GUARD.md).
+  await otherTabOpens(newerTab, 4); // not blocked: this tab lets go at once
   const replaced = page.getByTestId('replaced-by-newer-tab');
   await expect(replaced.getByRole('heading', { level: 1, name: 'StockPilot was updated in another tab' })).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(AA).analyze()).violations).toEqual([]);

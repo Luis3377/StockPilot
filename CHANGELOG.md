@@ -15,6 +15,12 @@ All notable user-visible changes to StockPilot. Format follows
   in stock, and the history records the change.
 - A backup holding such a lot is version 2, so older versions refuse it instead of loading it as
   split by estimates. Every other backup is unchanged.
+- So is a backup holding what the receipt reader records (the document a lot or item came from, an
+  item's reviewed barcode or SKU), which older versions would drop without a word.
+- The browser's database moves from version 2 to 3 on the first save of such records, in the same
+  step as that save. An older StockPilot open in another tab stops using the records and asks for a
+  reload; one opened later says the records were saved by a newer version. Browsers that never save
+  such records stay at version 2 and still open in older versions. This can't be undone in a browser.
 
 ## [Unreleased] — Ask StockPilot · private beta
 

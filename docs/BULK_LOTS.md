@@ -204,14 +204,12 @@ word, and its next save would lose the prices. Two guards:
    try again."* Every other backup stays version 1, readable by every build, and gains no fields.
    This build reads both.
 2. **The browser database (proposed, not built: needs the owner).** IndexedDB holds the records
-   for every build served from the same address, and an older build there would misread them the
-   same way. The version guard ([VERSION_GUARD.md](VERSION_GUARD.md)) already handles a database
-   version 3: older tabs let go and say *"StockPilot was updated in another tab"*, and older builds
-   refuse to open it. Proposal: raise the database to version 3 **the first time a price-paid lot
-   is saved** in a browser (not on load), so browsers that never use it stay at version 2 and can
-   still open older builds. Like version 2, it is irreversible per browser. Not needed for the
-   owner-only AI test, which runs at its own address with no older build. Needed before price paid
-   reaches the beta.
+   for every build served from the same address. An older build's next save of anything would
+   rewrite every lot there without its prices paid. Proposal: raise the database to version 3 **on
+   a browser's first price-paid save**, in the same step as that save, which the version guard
+   already handles in every older beta build. Irreversible per browser. Needed before price paid
+   reaches the beta. Full design, costs, alternative and tests:
+   [PRICE_PAID_GUARD.md](PRICE_PAID_GUARD.md).
 
 ## Designed for future market prices
 
