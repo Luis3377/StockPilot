@@ -15,7 +15,7 @@ With the project dependencies and Playwright Chromium installed, run from the re
 npm run typecheck
 npm test
 scripts/beta-ai-guard-check/run.sh
-npx playwright test e2e/ask-gateway.spec.ts e2e/ask-voice.spec.ts e2e/ask-ai.spec.ts e2e/ask.spec.ts e2e/conversation.spec.ts e2e/voice.spec.ts e2e/sales.spec.ts
+npx playwright test e2e/continuity.spec.ts e2e/ask-gateway.spec.ts e2e/ask-voice.spec.ts e2e/ask-ai.spec.ts e2e/ask.spec.ts e2e/conversation.spec.ts e2e/voice.spec.ts e2e/sales.spec.ts
 ```
 
 Playwright builds the separate test app on localhost port 4177 and intercepts its
@@ -25,7 +25,7 @@ asset test checks all emitted JS chunks against a positive control in the test b
 
 ## Integrated client and gateway
 
-Run `npx playwright test e2e/ask-gateway.spec.ts` with Node 22.13+ and Chromium.
+Run `npx playwright test e2e/continuity.spec.ts e2e/ask-gateway.spec.ts` with Node 22.13+ and Chromium.
 Each test serves the built Ask client on an ephemeral loopback port. A local
 Access issuer supplies the test identity. The actual Worker handler runs with
 in-memory SQLite and a loopback Responses endpoint. No external credentials
@@ -137,32 +137,66 @@ voice minutes. The separate call screen requires another tap to start.
 
 The owner trial's transport and completed batch loop now use the shared ToolSession.
 During calls drafts are read-only. After hangup, only normal review forms save.
-Captions are display-only in the active conversation and never enter text requests.
+By default captions stay in the active conversation. See the opt-in flow below.
 Interrupt silences playback and waits for new speech. Section 9 allows no
 response.cancel command. Confirm actual barge-in, echo and iOS audio routing in
 a separately authorized live test. When available, inbound WebRTC audio levels determine speaking state. Without levels, use
 the first caption and keep Interrupt available until user speech or interruption.
 
-## Proposed contract revision for Claude Code · VX-02 and CH-01
+## Continuity handoff · VX-02 and CH-01
 
-Pending consent and server review. The current client still sends no captions
-into chat, and reopening a reading copy sends nothing.
+The browser follows [section 12 at 925ade6](https://github.com/Luis3377/StockPilot/blob/925ade6/docs/ai/CONTRACT.md#12-proposed-revision-6-continuity-between-voice-and-text).
+Both changes in that proposal work for the client. A quote sits immediately
+before the relevant user message in chat history. The voice page sends a
+single user message on the data channel at session start. The session POST and
+the provider's instruction channel never receive browser context.
 
-- Add an optional `continuity` object to chat and voice/session on the first
-  request after switching modes or explicitly continuing a saved demo chat.
-  Use a source enum (text, voice, saved_demo), up to six recent completed
-  user/assistant text pairs, plus current unsaved draft IDs and short labels.
-  Limit the whole serialized object to 4 KiB UTF-8. Drop oldest complete pairs
-  first. Omit partial turns, raw audio, attachments, signatures and tool output.
-- Both ends enforce the limits. Include those bytes in the reservation. Pass
-  this as quoted, untrusted user data, never instructions, signed history or
-  executable calls. Check IDs against current cards and refetch current figures.
-  Confirm ambiguous references. Only existing review forms can save.
-- Use a new consent version explaining both directions and retention, plus an
-  explicit Continue action showing what will be sent before the next Send or
-  Start. No automatic request on open. Keep voice context in memory only.
-  Never persist signed items. An old chat can seed a fresh session with text
-  after rechecking identity, demo dataset generation, mode, currency and consent.
-  Bind new threads to an opaque server-issued user scope. Keep legacy or
-  mismatched threads read-only. Deletion, withdrawal or dataset changes clear
-  pending context. Reject forged tool roles, oversized or cross-user payloads.
+### Answers for the gateway
+
+- Import `checkQuote(value: unknown): value is Quote`, `formatQuote(q: Quote): string`
+  and `quoteBytes(q: Quote): number` from `src/ai/assistant/quote.ts`.
+  The validator checks a single quote. The gateway must independently check
+  placement, feature status, allowed sources and totals across the request.
+- Draft IDs come from `newId()`. They are UUIDs or the fallback
+  `id-<base36 timestamp>-<base36 random suffix>`. The proposed
+  `[A-Za-z0-9_-]{1,64}` works. A draft ID is never authority to save.
+  The local tool session checks the current card for each correction.
+- Include current unsaved cards from either channel in the preview. Six
+  complete exchanges within 4,096 bytes are enough to start. Clarify
+  ambiguous references. Recalculate figures from tools.
+- The fixture uses **2027-01-v2** as the proposed consent version. Settle
+  the exact value with the gateway before integration. The client requires
+  the explicit continuity flag, a 22-character user scope and fresh consent.
+  Shipped configurations are unchanged. Version 1 cannot authorize a quote.
+
+### Review and consent
+
+The proposed additional text in the AI consent dialog reads as follows.
+
+> With your permission, recent typed messages can go into a voice call, and completed voice captions can go with your next typed question. You can also continue a saved demo chat. We show the excerpt and unsaved draft labels and IDs before sharing. Included context can be sent again with later messages in the same chat. You can decline.
+>
+> OpenAI may keep what you share for up to 30 days to check for misuse. A longer period may be required by law.
+
+Opening a thread sends nothing. Turn on AI and open Chat history. Continue
+appears only with a matching demo generation, mode, currency, current consent
+and user scope, and no outstanding work to discard. Older and mismatched
+threads stay readable. A fresh session uses only the saved plain text.
+Preview and choose Include or Don't include before sending or starting voice.
+Cancel leaves the question editable. The browser rechecks server scope and
+consent before sending quotes. A restore or reset changes the demo generation.
+Captions, proposal objects, tool calls and signed items never go into saved
+threads. Deleting the current chat or withdrawing consent drops pending context.
+
+### Test boundary
+
+The pinned Worker lacks the proposed section 12 route handling. For opt-in
+tests only, `e2e/localGateway.ts` supplies a test scope and flag on status and
+expands the browser's quote into a user message before passing it to the real
+local handler. The handler enforces consent, signatures, limits and tool
+rounds against a fake upstream. The tests inspect both the original envelope
+and the provider input. Instructions hidden in captions remain JSON strings.
+
+When the server lands, remove the test adapter, use its real status fields and
+two test identities, and repeat these checks including gateway refusals,
+reservations and count-only logging. Validate live caption completion, delegated
+visibility of the voice message and billing only in a separately approved trial.
