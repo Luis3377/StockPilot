@@ -2,14 +2,15 @@
 
 _Last updated: 2026-12-28 (owner-only AI test stage chat uploaded after Luis's approval, voice off; continuity candidate `claude/ai-next` @ `0f7adb9`, not uploaded; before that: stage closed live and verified by Cowork at its own address; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
 
-## Owner test stage voice waiting for Luis; `claude/ai-next` @ `59e783a` · 2026-12-28
+## Owner test stage voice uploaded; `claude/ai-next` @ `59e783a` · 2026-12-28
 
 - **Stage voice:** Luis approved live voice at 8:28 PM CT, relayed by Cowork. His words: "I approve
   enabling paid live voice for my account only, using demo inventory, with the proposed 5-minute
   daily and 15-minute monthly limits within my existing spending limits."
   - Pushed: `claude/ask-owner-deploy` @ `f3330ef`, with only the stage file changed and the same
     app `80cd568`.
-  - Run 52210294210: the build passed, and the upload waits for Luis's approval.
+  - Run 52210294210: Luis approved it and the upload succeeded (voice 5 minutes a day, 15 a
+    month). Cowork checks it next.
   - Real inventory, tester access and attachments stay off.
 - **Stage chat result (Cowork):** six real questions, all answers matching StockPilot's figures. The
   ledger's 968 micros agree with OpenAI's $0.00097. Two follow-ups are fixed in `claude/ai-next`:

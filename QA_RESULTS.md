@@ -37,12 +37,13 @@ formula):**
   (input × 0.1 + output × 0.5 − cost) ÷ 0.09, give or take rounding. From the next reviewed app,
   each line also carries cached, cache-write and reasoning tokens.
 
-## 2026-12-28 — Owner-only AI test, stage voice: run waiting for Luis
+## 2026-12-28 — Owner-only AI test, stage voice: uploaded
 
 Luis's go (8:28 PM CT, relayed by Cowork) covers live voice for him only, demo inventory, 5 minutes a
 day and 15 a month. `claude/ask-owner-deploy` @ `f3330ef` ("Ask owner stage: voice, app 80cd568")
-changes only the stage file. Run 52210294210: build passed; upload waits for Luis's approval in the
-`ask-owner` environment.
+changes only the stage file. Run 52210294210: build passed, Luis approved, upload succeeded. The log
+shows all six secrets set and "Stage voice: AI chat ON and voice ON, 5 minutes a day and 15 a month
+(paid)" on app `80cd568`. Cowork's checks after the upload are in `docs/OWNER_STAGE_VOICE.md`.
 
 ## 2026-12-28 — Continuity candidate `claude/ai-next` @ `0f7adb9` (not uploaded)
 
