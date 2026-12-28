@@ -104,6 +104,25 @@ test('voice → text → voice keeps a draft ID, a tool round and a follow-up wi
   expect(context.drafts[0].id).toBe(first[0].drafts[0].id);
   await click(p,'End call');
 });
+test('a call whose spoken reply was cut off still hands its draft to the typed chat',async ({page:p,gateway:g})=>{
+  await setup(p,g);
+  await click(p,'Talk to StockPilot');
+  await start(p);
+  await emit(p,audio('Three blue lamps for thirty'),event('created'));
+  await emit(p,event('output_item.done',{type:'function_call',name:'propose_purchase',
+    call_id:'one',arguments:JSON.stringify({items:[line]})}),event('completed'),event('created'));
+  await emit(p,spoken('I drafted'));
+  await click(p,'End call');
+  await text(p,'Make it 12');
+  await expect(p.getByRole('dialog')).toContainText('0 exchanges and 1 unsaved draft');
+  await click(p,'Include');
+  // The Worker takes a quote of drafts alone: the chat changes the call's card by its id.
+  await expect(chat(p)).toContainText('Answer 2');
+  await expect(p.getByTestId('assistant-card')).toContainText('12 × Blue lamp');
+  const [first] = quotes(g);
+  expect(first).toEqual([{type:'quote',source:'voice',pairs:[],drafts:[expect.objectContaining({label:expect.stringContaining('Blue lamp')})]}]);
+});
+
 test('declining either direction sends no excerpt, cancelling preserves input',async ({page:p,gateway:g})=>{
   await setup(p,g);
   await call(p);
