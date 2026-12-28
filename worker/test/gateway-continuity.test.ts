@@ -140,6 +140,13 @@ describe('continuity between voice and text (contract §12)', () => {
     }
     expect(await send(h, [quote({ pairs: [{ user: 'x'.repeat(1000), assistant: 'b' }], drafts: Array.from({ length: 20 }, (_, i) => draft(i)) }), userMessage('ok')])).toBe(200);
     expect(await send(h, [quote({ drafts: [{ id: 'd1', label: 'x'.repeat(80) }] }), userMessage('ok')])).toBe(200);
+    // Drafts alone (a call's reply was cut off, its card is still on screen) go; an empty quote doesn't.
+    answered(h);
+    const draftsOnly = quote({ pairs: [], drafts: [draft(1)] });
+    expect(await send(h, [draftsOnly, userMessage('make it 12')])).toBe(200);
+    await h.settle();
+    expect(input(h, h.sent.length - 1)[0]).toEqual({ type: 'message', role: 'user', content: formatQuote(draftsOnly) });
+    expect((await refusal(h, [quote({ pairs: [], drafts: [] }), userMessage('ok')])).body.error.detail).toBe('quote');
     // Totals across the request: drafts only on the last quote, and 6 pairs and 4,096 bytes in all.
     expect((await refusal(h, [quote(), userMessage('one'), quote({ drafts: [] }), userMessage('two')])).body.error.detail).toBe('quote');
     expect((await refusal(h, [quote({ pairs: Array.from({ length: 4 }, () => pair), drafts: [] }), userMessage('one'), quote({ pairs: Array.from({ length: 3 }, () => pair), drafts: [] }), userMessage('two')])).body.error.detail).toBe('quote');
