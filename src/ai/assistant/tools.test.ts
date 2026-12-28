@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { checkedCall, parseArguments, tools, validArguments } from './tools';
 
-it('exposes only the ten v1 read and proposal tools with strict schemas', () => {
-  expect(tools.map(t => t.name)).toEqual(['find_items', 'get_item', 'get_figures', 'compare_periods',
-    'rank_items', 'slow_movers', 'restock_candidates', 'propose_purchase', 'propose_sale', 'propose_change']);
+it('exposes only the read, list and proposal tools, with strict schemas', () => {
+  expect(tools.map(t => t.name)).toEqual(['find_items', 'get_item', 'get_figures', 'profit_summary', 'compare_periods',
+    'rank_items', 'slow_movers', 'restock_candidates', 'stock_list', 'pick_from_list', 'propose_purchase', 'propose_sale', 'propose_change']);
   for (const t of tools) {
     expect(t.strict).toBe(true);
     expect(t.parameters.additionalProperties).toBe(false);

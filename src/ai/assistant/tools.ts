@@ -38,6 +38,7 @@ export const tools = [
     metric: choice('profit', 'revenue', 'expenses', 'inventory_cost', 'inventory_worth', 'projected_profit', 'spend'),
     period: optional(period),
   }),
+  tool('profit_summary', 'How sales went in one period, in one call: revenue, cost of goods sold, fees, shipping, other expenses, realized profit and margin, with the comparable period before it and the change. Use it instead of several get_figures calls.', { period }),
   tool('compare_periods', 'Compare realized amounts, returning a minus b.', {
     metric: choice('profit', 'revenue', 'expenses'), a: period, b: period,
   }),
@@ -46,6 +47,12 @@ export const tools = [
   }),
   tool('slow_movers', 'Stock without a sale for at least min_days. Null uses Settings.', { min_days: optional(count(36500)), limit }),
   tool('restock_candidates', 'Low-stock alerts in priority order (out of stock first), with recent sales. Keep that order. Buys nothing.', { limit }),
+  tool('stock_list', 'Every item with this stock status and exact counts. out: none left, with or without an alert level (one without may be a one-off that sold). low: some left, at or below its alert level.', {
+    status: choice('out', 'low', 'in_stock', 'all'), limit,
+  }),
+  tool('pick_from_list', 'The record at a position in the last list on screen, for "the second one" or "the last one", in a call or in the chat. Pass list only when two lists were just shown. If it fails, ask which they mean.', {
+    position: { anyOf: [count(50), choice('last')] }, list: optional(choice('stock_list', 'ranking', 'slow_stock', 'restock')),
+  }),
   tool('propose_purchase', 'One unsaved review card per line. Require exactly one of total_cost or unit_cost. Ask if unclear. Dates YYYY-MM-DD. Money in currency units.', {
     items: { type: 'array', minItems: 1, maxItems: 20, items: object({ name: string(), quantity, ...purchase }) },
   }),

@@ -8,6 +8,7 @@ import { BUILD_ID } from '../../lib/buildInfo';
 import { salesEnabled } from '../../lib/modes';
 import type { Card } from './drafts';
 import { ToolSession } from './session';
+import type { ShownList } from './results';
 import { readRound, validAllowance, type Allowance, type StateItem } from './stream';
 
 export const CONSENT_VERSION = '2027-01-v1';
@@ -31,6 +32,10 @@ export type Status = {
 export type Turn = {
   ctx: CalcContext; dataset: DatasetId; status: Status; text: string; cards: Card[]; history: History; quote?: Quote;
   signal: AbortSignal; delta: (text: string) => void; progress?: (name: string) => void;
+  /** Lists on screen so far in this conversation (results.ts), returned updated as `shown`. */
+  shown?: ShownList[];
+  /** True once the page draws `results`: tool outputs then say on_screen. */
+  screen?: boolean;
 };
 
 const validScope = (s: Status) => typeof s.userScope === 'string' && /^[A-Za-z0-9_-]{22}$/.test(s.userScope);
@@ -175,7 +180,7 @@ export class Gateway {
     await this.send('consent', 'DELETE', signal, undefined, version);
   }
 
-  async chat({ ctx, dataset, status, text, cards, history, quote, delta, signal, progress }: Turn) {
+  async chat({ ctx, dataset, status, text, cards, history, quote, delta, signal, progress, shown, screen }: Turn) {
     // A server configuration change alone must never unlock real inventory.
     if (dataset !== 'demo') throw new Error('real_records_not_allowed');
     check(status);
@@ -191,7 +196,7 @@ export class Gateway {
     const latest: Item[] = [{ type: 'message', role: 'user', content: text }];
     if (quote) latest.unshift(quote);
     const seen = new Set(previous.flat().filter(i => i.type === 'function_call_output').map(c => c.call_id));
-    const session = new ToolSession(ctx, cards);
+    const session = new ToolSession(ctx, cards, { shown, screen });
     for (let round = 0; ; round++) {
       const body = encode(previous, latest, turnId, context, limits);
       const res = await this.send('chat', 'POST', signal, body, status.consent.required);
@@ -200,13 +205,14 @@ export class Gateway {
       // Retain only previously completed tool rounds. Never replay the cut-off turn.
       if (result.truncated) return {
         reply: 'That list is too long for one reply. Send it in parts of 20 lines.',
-        history, cards: session.cards, allowance: { ...status.allowance, ...result.allowance },
+        history, cards: session.cards, results: session.results, shown: session.shown, allowance: { ...status.allowance, ...result.allowance },
       };
       latest.push(...result.items);
       if (!result.calls.length) {
         const { reply } = result;
         if (!reply.trim()) throw new Error('invalid_stream');
-        return { reply, history: [...previous, latest], cards: session.cards, allowance: { ...status.allowance, ...result.allowance } };
+        return { reply, history: [...previous, latest], cards: session.cards, results: session.results, shown: session.shown,
+          allowance: { ...status.allowance, ...result.allowance } };
       }
       if (round >= limits.maxToolRounds) throw new Error('tool_rounds_exceeded');
       progress?.(result.calls[0].name);
