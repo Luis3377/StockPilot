@@ -2,7 +2,7 @@ import { futureDateError } from '../../domain/actions';
 import { formatDate, isValidISODate, todayISO } from '../../domain/dates';
 import type { ReceiptDetails } from './costs';
 import { pricePaidForLine, lotTotal, type LotInput } from '../../domain/lots';
-import { formatMoney, multiplyMoney, sumMoney, toCents } from '../../domain/money';
+import { parseMoneyInput, formatMoney, multiplyMoney, sumMoney, toCents } from '../../domain/money';
 import type { AppData, SourceDocument } from '../../domain/types';
 import { validAllowance, type Allowance } from '../assistant/stream';
 
@@ -179,8 +179,8 @@ export function check(d: Draft, data: AppData, hashes: string[], currency: strin
 
 export function receiptDetails(draft: Draft): ReceiptDetails {
   return {
-    total: toCents(Number(draft.total.value)),
-    discount: toCents(Number(draft.discount.value)),
+    total: toCents(parseMoneyInput(draft.total.value) ?? 0),
+    discount: toCents(parseMoneyInput(draft.discount.value) ?? 0),
     prices: draft.items.map(l => pricePaidForLine({
       quantity: quantity(l.quantity.value)!,
       lineTotal: amount(l.lineTotal.value),
