@@ -8,7 +8,7 @@ import type { History } from '../../ai/assistant/gateway';
 import type { Session } from '../../domain/conversation';
 import { salesEnabled } from '../../lib/modes';
 
-export type Turn = { id: number; text: string; reply: string; ai?: boolean; voice?: boolean };
+export type Turn = { id: number; text: string; reply: string; ai?: boolean; voice?: boolean; interrupted?: boolean; complete?: boolean };
 export type AssistantState = {
   thread?: string; history: History; cards: Card[]; active: boolean;
   scope?: ChatScope;

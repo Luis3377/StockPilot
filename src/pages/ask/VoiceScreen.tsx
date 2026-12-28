@@ -1,17 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AudioLines, Captions, ChevronDown, MessageCircle, Mic, MicOff, PhoneOff } from 'lucide-react';
-import { availableSeconds, beginVoice, type VoiceState } from '../../ownerVoice/live';
-import type { Gateway, Status } from '../../ai/assistant/gateway';
-import type { Quote } from '../../ai/assistant/quote';
-import type { Card } from '../../ai/assistant/drafts';
-import { store } from '../../data/store';
-import { calcContext } from '../../insights/calculations';
-import { todayISO } from '../../domain/dates';
+import { availableSeconds } from '../../ownerVoice/live';
+import type { Status } from '../../ai/assistant/gateway';
+import type { VoiceCall } from './useVoiceCall';
+import { phase, time } from './VoiceBar';
+import { useFollowLog } from './useFollowLog';
 import './voice.css';
 
-function time(seconds: number) {
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-}
 function Wave() {
   return <svg viewBox="0 0 320 244" aria-hidden className="voice-wave">
     <defs>
@@ -37,74 +32,23 @@ function Wave() {
 }
 const wave = <Wave />;
 
-export function VoiceScreen({ quote, gateway, status, cards, renderCards, finish, settled }: {
-  quote?: Quote; gateway: Gateway; status: Status; cards: Card[]; renderCards: (cards: Card[]) => ReactNode;
-  settled: (result?: Promise<unknown>) => void;
-  finish: (state?: VoiceState, message?: string) => void;
-}) {
+export function VoiceScreen({ call, status, cards }: { call: VoiceCall; status: Status; cards: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const audio = useRef<HTMLAudioElement>(null);
   const log = useRef<HTMLDivElement>(null);
-  const call = useRef<ReturnType<typeof beginVoice> | null>(null);
-  const [view, setView] = useState<VoiceState>();
   const [captions, setCaptions] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [error, setError] = useState('');
+  const { view, ready, minimize, closing, busy, error, start, closeOther } = call;
   useLayoutEffect(() => {
     const node = dialog.current!;
     node.showModal();
-    const snapshot = store.getState();
-    const unsubscribe = store.subscribe(() => {
-      const next = store.getState();
-      if (next.data !== snapshot.data || next.settings !== snapshot.settings || next.dataset !== snapshot.dataset) call.current?.end();
-    });
-    return () => { unsubscribe(); call.current?.end(); node.close(); };
+    return () => node.close();
   }, []);
-  useLayoutEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [view?.captions, view?.cards, captions]);
-
-  function start() {
-    if (call.current || document.hidden) return;
-    const { data, settings, dataset } = store.getState();
-    try {
-      call.current = beginVoice({ quote, gateway, status, cards, settled, dataset, audio: audio.current!,
-        ctx: calcContext(data, settings, todayISO()), update: setView,
-        ended: (state, message, taken) => {
-          call.current = null;
-          if (taken) { setBusy(true); setView(undefined); setError(message); }
-          else finish(state, message);
-        } });
-    } catch { setError('Voice unavailable. Return to chat.'); }
-  }
-  function leave() {
-    if (call.current) call.current.end();
-    else finish();
-  }
-  async function closeOther() {
-    setClosing(true);
-    try {
-      const close = gateway.voice('close', {}, AbortSignal.timeout(12000), status.consent.required);
-      settled(close);
-      const result = await close;
-      if (typeof BroadcastChannel === 'function') {
-        const bus = new BroadcastChannel('stockpilot.voice');
-        bus.postMessage('closed');
-        bus.close();
-      }
-      finish(undefined, result.closing ? 'The server is still confirming the other call ended.' : 'Other call ended.');
-    } catch { setError('Could not confirm the other call ended. Check that device.'); }
-    finally { setClosing(false); }
-  }
-  const ready = view && !['Connecting', 'Reconnecting'].includes(view.phase);
+  const { unread, jump } = useFollowLog(log, view?.turns, !!view && captions);
   const seconds = view?.seconds ?? availableSeconds(status);
   return <dialog ref={dialog} aria-label="StockPilot Voice" aria-modal="true" className="voice-screen"
-    onCancel={e => { e.preventDefault(); leave(); }}>
-    <audio ref={audio} autoPlay />
+    onCancel={e => { e.preventDefault(); minimize(); }}>
     <div className="voice-shell" data-phase={view?.phase}>
       <header>
-        <button aria-label="Return to chat" onClick={leave}><ChevronDown /></button>
+        <button aria-label={view ? 'Minimize voice' : 'Return to chat'} onClick={minimize}><ChevronDown /></button>
         <strong>StockPilot Voice</strong>
         <button aria-label="Captions" aria-pressed={captions} onClick={() => setCaptions(!captions)}><Captions /></button>
       </header>
@@ -121,24 +65,28 @@ export function VoiceScreen({ quote, gateway, status, cards, renderCards, finish
           <button disabled={closing} onClick={busy ? closeOther : start}>{busy ? 'End the other call' : 'Start voice call'}</button>
         </div> : <>
           <div className="voice-phase" role="status"><AudioLines size={17} />
-            {view.phase === 'Speaking' ? 'StockPilot is speaking' : view.muted && view.phase === 'Listening' ? 'Microphone muted' : view.phase}
+            {phase(view)}
           </div>
-          {view.finalBlock && seconds <= 20 && <p role="alert">About {seconds} seconds left</p>}
-          <div ref={log} className="voice-log" tabIndex={0} aria-label="Call transcript and drafts">
-            {captions && view.captions.map((line, i) => <p key={i} data-speaker={line.who}><span className="sr-only">{line.who} </span>{line.text}</p>)}
+          {view.finalBlock && seconds <= 20 && <p role="alert">At most 20 seconds left</p>}
+          <div ref={log} className="voice-log" tabIndex={0} role="log" aria-relevant="additions" aria-label="Call transcript">
+            {captions && view.turns.map((turn, i) => <div key={i}>
+              {turn.text && <p data-speaker="You"><span className="sr-only">You </span>{turn.text}</p>}
+              {turn.reply && <p data-speaker="StockPilot"><span className="sr-only">StockPilot </span>{turn.reply}</p>}
+            </div>)}
           </div>
+          {unread && <button onClick={() => { jump(); log.current?.focus({ preventScroll: true }); }}>New reply</button>}
           {view.cards.length > 0 && <div className="voice-cards text-left text-ink" aria-label="Unsaved drafts" tabIndex={0}>
-            {renderCards(view.cards)}
+            {cards}
           </div>}
-          {view.phase === 'Speaking' && <button className="voice-interrupt" onClick={() => call.current?.interrupt()}>Interrupt</button>}
+          {view.phase === 'Speaking' && <button className="voice-interrupt" onClick={call.interrupt}>Interrupt</button>}
         </>}
       </div>
       {view && <footer>
-        <button disabled={!ready} aria-pressed={view.muted} onClick={() => call.current?.mute()}>
+        <button disabled={!ready} aria-pressed={view.muted} onClick={call.mute}>
           {view.muted ? <MicOff /> : <Mic />}{view.muted ? 'Unmute' : 'Mute'}
         </button>
-        <button onClick={leave}><PhoneOff />End call</button>
-        <button aria-label="End and return to chat" onClick={leave}><MessageCircle />Chat</button>
+        <button onClick={call.end}><PhoneOff />End call</button>
+        <button aria-label="Show conversation" onClick={minimize}><MessageCircle />Chat</button>
       </footer>}
       <p className="voice-footnote">Check figures on screen before you rely on them.</p>
     </div>

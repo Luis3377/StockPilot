@@ -54,3 +54,11 @@ body:has(.voice-screen[open]) { overflow: hidden; }
   .voice-body { justify-content: flex-start; }
   .voice-shell footer svg, .voice-shell footer button:nth-child(2) svg { padding: .65rem; width: 44px; height: 44px; }
 }
+
+/* Layout only. The voice bar and orb share one controller. */
+.ask-call-bar { display: flex; align-items: center; gap: .25rem; }
+.ask-call-bar [role=status] { flex: 1; }
+.ask-call-bar button { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; }
+.ask-call-bar button:disabled { opacity: .4; }
+.ask-call-bar svg { width: 1.2rem; }
+.ask-new { display: block; margin-inline: auto; min-height: 2rem; color: var(--accent-text); }

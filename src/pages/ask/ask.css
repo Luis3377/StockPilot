@@ -81,9 +81,10 @@ body:has(.ask) .toast-region {
 /* Keep the speech disclosure and errors visible. Leave one row for the
    composer and let just the text grow to three lines. */
 [data-keyboard] > nav,
-[data-keyboard] header,
+[data-keyboard] .sticky > header,
+[data-keyboard] .ask-suggestions,
 [data-keyboard] .demo-banner,
-[data-keyboard] .ask-heading p,
+[data-keyboard] .ask-heading > div > p,
 [data-keyboard] .ask [data-hint="true"] { display: none; }
 [data-keyboard] .ask-demo { display: inline; color: var(--accent-text); }
 [data-keyboard] .ask {
@@ -115,6 +116,13 @@ body:has(.ask) .toast-region {
   }
   [data-keyboard] .ask-scroll { grid-area: 1 / 1 / 2 / -1; }
   [data-keyboard] .ask-heading { grid-row: 2; flex-direction: column; justify-content: center; gap: 0; }
+  /* Keep all three AI controls on one row even with a multi-line composer. */
+  [data-keyboard] .ask-heading:has([role=switch]) {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0;
+  }
+  [data-keyboard] .ask-heading:has([role=switch]) > div:first-child { grid-column: 1 / -1; margin-inline: auto; }
   [data-keyboard] .ask-heading h1 { font-size: .875rem; line-height: 1.25rem; text-align: center; }
   [data-keyboard] .ask-demo { display: block; }
 }
@@ -123,7 +131,7 @@ body:has(.ask) .toast-region {
   body:has(.ask[data-started=true]) .demo-banner { padding-block: .125rem; font-size: .75rem; }
   body:has(.ask[data-started=true]) .demo-banner > span > span { display: none; }
   .ask[data-started=true] { padding: .35rem .75rem; gap: .35rem; }
-  .ask[data-started=true] .ask-heading p { display: none; }
+  .ask[data-started=true] .ask-heading > div > p { display: none; }
   .ask[data-started=true] .ask-compose { display: flex; align-items: center; gap: .25rem; padding-block: .35rem; }
   .ask[data-started=true] .ask-compose textarea { min-width: 0; }
   .ask[data-started=true] .ask-icon { width: 2.5rem; height: 2.5rem; }

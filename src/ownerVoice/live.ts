@@ -6,15 +6,15 @@ import { formatQuote, type Quote } from '../ai/assistant/quote';
 import { hasContinuity, type Gateway, type Status } from '../ai/assistant/gateway';
 import type { Card } from '../ai/assistant/drafts';
 import { ToolSession } from '../ai/assistant/session';
+import { Transcript, type VoiceTurn } from './transcript';
 import { toolEvents } from './events';
 
-export type Caption = { who: 'You' | 'StockPilot'; text: string; complete?: boolean };
 export type VoiceState = {
   phase: 'Connecting' | 'Listening' | 'Thinking' | 'Speaking' | 'Reconnecting';
   muted: boolean;
   seconds: number;
   finalBlock: boolean;
-  captions: Caption[];
+  turns: VoiceTurn[];
   cards: Card[];
 };
 type Options = {
@@ -37,12 +37,13 @@ export function beginVoice({ quote, gateway, status, ctx, dataset, audio, cards,
   }
   if (quote && !hasContinuity(status)) throw Error('continuity_off');
   const contextText = quote && formatQuote(quote);
-  const tools = new ToolSession(ctx, cards);
+  const transcript = new Transcript();
+  let tools = new ToolSession(ctx, cards);
   const controller = new AbortController();
   const { signal } = controller;
-  const state: VoiceState = { phase: 'Connecting', muted: false, seconds: availableSeconds(status), finalBlock: false, captions: [], cards };
+  const state: VoiceState = { phase: 'Connecting', muted: false, seconds: availableSeconds(status), finalBlock: false, turns: [], cards };
   let peer: RTCPeerConnection | undefined, channel: RTCDataChannel | undefined, mic: MediaStream | undefined;
-  let callId = '', starting = false, ready = false, renewing = false, interrupted = false, newInput = false;
+  let callId = '', starting = false, ready = false, renewing = false;
   let until = 0, reserved = 0, remaining = 0, max = status.limits.voice!.maxCallSeconds;
   let reconnect: number | undefined, silence: number | undefined;
   const bus = typeof BroadcastChannel === 'function' ? new BroadcastChannel('stockpilot.voice') : null;
@@ -138,12 +139,8 @@ export function beginVoice({ quote, gateway, status, ctx, dataset, audio, cards,
       show();
     }).finally(() => { renewing = false; });
   }
-  const handle = toolEvents(tools, command => channel!.send(JSON.stringify(command)), () => show('Thinking'), end);
-  function caption(who: Caption['who'], delta: string) {
-    const last = state.captions.at(-1);
-    const append = last?.who === who;
-    state.captions = [...(append ? state.captions.slice(0, -1) : state.captions), { who, text: (append ? last.text : '') + delta }];
-  }
+  // Keep the event queue, seen IDs and limits across inventory updates.
+  const handle = toolEvents({ run: (name, raw) => tools.run(name, raw) }, command => channel!.send(JSON.stringify(command)), () => show('Thinking'), end);
   function receive({ data }: MessageEvent) {
     if (signal.aborted) return;
     try {
@@ -161,10 +158,12 @@ export function beginVoice({ quote, gateway, status, ctx, dataset, audio, cards,
         tick();
       }
       if (!ready) return;
-      const last = state.captions.at(-1);
-      if (last?.who === 'StockPilot' && !interrupted && (msg.type === 'session.output_transcript.done' ||
-          (msg.type === 'response.event' && msg.event?.type === 'response.completed'))) {
-        state.captions = [...state.captions.slice(0,-1), { ...last, complete:true }];
+      const response = msg.type === 'response.event' ? msg.event?.type : undefined;
+      if (msg.type === 'session.output_transcript.done' || response === 'response.completed' ||
+          response === 'response.cancelled' || response === 'response.incomplete') {
+        transcript.finish(response === 'response.cancelled' || response === 'response.incomplete');
+        state.turns = transcript.turns;
+        show();
       }
       if (msg.type === 'response.event') {
         handle(msg);
@@ -172,20 +171,20 @@ export function beginVoice({ quote, gateway, status, ctx, dataset, audio, cards,
         if (msg.event?.type === 'response.failed') end('Voice reply failed. Microphone off.');
         if (['response.cancelled', 'response.incomplete'].includes(msg.event?.type)) show('Listening');
       }
-      if (typeof msg.delta !== 'string') return;
-      if (msg.type === 'session.input_transcript.delta') {
+      if (typeof msg.delta !== 'string' || !msg.delta) return;
+      const input = msg.type === 'session.input_transcript.delta';
+      if (!input && msg.type !== 'session.output_transcript.delta') return;
+      const change = transcript.append(input ? 'user' : 'assistant', msg);
+      if (!change) return;
+      state.turns = transcript.turns;
+      if (change.historical) return show();
+      clearTimeout(silence);
+      if (input) {
         if (state.phase === 'Speaking' || sounding) { audio.muted = true; sounding = false; }
-        newInput = true;
-        clearTimeout(silence);
-        caption('You', msg.delta);
         show('Listening');
         silence = window.setTimeout(() => show('Thinking'), 700);
-      } else if (msg.type === 'session.output_transcript.delta') {
-        if (interrupted && !newInput) return;
-        newInput = interrupted = false;
+      } else {
         audio.muted = false;
-        clearTimeout(silence);
-        caption('StockPilot', msg.delta);
         // Some WebRTC implementations expose no audioLevel. In that case
         // leave Interrupt available until the user speaks or stops playback.
         show(!measured || sounding ? 'Speaking' : 'Listening');
@@ -218,6 +217,7 @@ export function beginVoice({ quote, gateway, status, ctx, dataset, audio, cards,
     mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true }, video: false });
     if (signal.aborted) { mic.getTracks().forEach(t => t.stop()); return; }
     const track = mic.getAudioTracks()[0];
+    track.enabled = !state.muted;
     track.onended = () => end('Microphone disconnected.');
     pc.addTrack(track, mic);
     channel = pc.createDataChannel('oai-events');
@@ -267,6 +267,13 @@ export function beginVoice({ quote, gateway, status, ctx, dataset, audio, cards,
   });
   return {
     end: () => end(),
+    refresh(next: CalcContext) {
+      tools = new ToolSession(next, tools.cards);
+    },
+    remove(ids: string[]) {
+      tools.cards = tools.cards.filter(card => !ids.includes(card.id));
+      show();
+    },
     mute() {
       state.muted = !state.muted;
       mic?.getAudioTracks().forEach(t => { t.enabled = !state.muted; });
@@ -277,10 +284,8 @@ export function beginVoice({ quote, gateway, status, ctx, dataset, audio, cards,
       // playback immediately and let the service detect the next utterance.
       clearTimeout(silence);
       sounding = false;
-      interrupted = true;
-      const last = state.captions.at(-1);
-      if (last?.who === 'StockPilot') state.captions = [...state.captions.slice(0,-1), { ...last, complete:false }];
-      newInput = false;
+      transcript.finish(true);
+      state.turns = transcript.turns;
       audio.muted = true;
       show('Listening');
     },

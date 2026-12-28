@@ -1,7 +1,10 @@
 import { salesEnabled } from '../../lib/modes';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { validAllowance, type Allowance } from '../../ai/assistant/stream';
 import { availableSeconds, type VoiceState } from '../../ownerVoice/live';
+import { useVoiceCall } from './useVoiceCall';
+import { VoiceBar } from './VoiceBar';
+import { ItemOverlay } from './ItemOverlay';
 import { VoiceScreen } from './VoiceScreen';
 import { QuoteReview, type Review } from './QuoteReview';
 import { makeQuote, type Quote, type Pair } from '../../ai/assistant/quote';
@@ -30,6 +33,9 @@ export type AssistantControls = {
   reply: (turn: Turn, last: boolean, prepare?: (text: string) => void) => ReactNode;
   suggestions: string[];
   voice?: () => void;
+  calling: boolean;
+  voiceBar?: ReactNode;
+  liveTurns?: Turn[];
   cards: ReactNode;
   notice: string;
   limit: number;
@@ -73,7 +79,9 @@ function Consent({ status, busy, agree, withdraw, close }: {
   </Dialog>;
 }
 
-function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; remove?: (id: string) => void }) {
+function Cards({ cards, disabled, remove, openItem }: {
+  cards: Card[]; disabled: boolean; remove?: (id: string) => void; openItem?: (id: string) => void;
+}) {
   const dialogs = useDialogs();
   const { money } = useMoney();
   const data = useAppState(s => s.data);
@@ -96,6 +104,7 @@ function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; 
     remove(card.id);
   }
   return cards.map(c => {
+    const itemId = c.kind === 'sale' ? c.fields.item_id : c.itemId;
     const changed = stale(ctx, c);
     const conflict = conflicts.get(c.id);
     const assumed = c.kind === 'sale' ? assumedZero(c.fields) : [];
@@ -114,6 +123,7 @@ function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; 
       {!changed && conflict && <p role="alert">{conflict}</p>}
       {remove && <div className="flex flex-wrap gap-2">
         <Button variant="primary" disabled={disabled || changed || !!conflict} onClick={() => review(c)}>{label}</Button>
+        {openItem && itemId && <Button onClick={() => openItem(itemId)}>View item</Button>}
         <Button disabled={disabled} onClick={() => remove(c.id)}>Discard</Button>
       </div>}
     </article>;
@@ -129,6 +139,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
   const [voiceQuote, setVoiceQuote] = useState<Quote>();
   const [settling, setSettling] = useState(false);
   const [calling, setCalling] = useState(false);
+  const [item, setItem] = useState<string>();
   const [status, setStatus] = useState<Status>();
   const [notice, setNotice] = useState('Checking AI availability…');
   const [progress, setProgress] = useState('');
@@ -195,6 +206,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
             threads().some(t => t.id === assistant.thread && sameScope(t.scope,assistant.scope)))) return;
       } catch { /* unreadable history cannot supply context */ }
       current.current?.abort('changed');
+      call.end();
       setReview(undefined);
       setVoiceQuote(undefined);
       setCalling(false);
@@ -320,22 +332,20 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     }
   }
 
+  function asTurns(state: VoiceState): Turn[] {
+    const start = (turns.at(-1)?.id ?? 0) + 1;
+    return state.turns.map((t,i) => ({ ...t, id:start+i, ai:true, voice:true }));
+  }
   function finished(state?: VoiceState, message = '') {
     setCalling(false);
     setVoiceQuote(undefined);
     setNotice(message);
-    if (state && (state.captions.length || state.cards !== assistant.cards)) {
-      const transcript = state.captions.map(line => line.who + ' · ' + line.text).join('\n');
-      const turn = { id: (turns.at(-1)?.id ?? 0) + 1, ai: true, voice: true, text: 'Voice call',
-        reply: transcript || 'Call finished. Review drafts below.' };
-      const pairs: Pair[] = [];
-      for (const [i,line] of state.captions.entries()) {
-        const prior = state.captions[i-1];
-        if (line.who === 'StockPilot' && line.complete && prior?.who === 'You')
-          pairs.push({user:prior.text,assistant:line.text});
-      }
+    if (state && (state.turns.length || state.cards !== assistant.cards)) {
+      const pairs: Pair[] = state.turns.filter(t => t.complete && t.text && t.reply)
+        .map(t => ({user:t.text, assistant:t.reply}));
       const carry = hasContinuity(status) ? {source:'voice' as const, pairs:pairs.slice(-6)} : undefined;
-      update({ turns: [...turns, turn].slice(-30), assistant: { ...assistant, carry, cards: state.cards } });
+      // Session memory only. appendText is reserved for completed typed exchanges.
+      update({ turns: [...turns, ...asTurns(state)], assistant: { ...assistant, carry, cards: state.cards } });
     }
   }
   async function settled(result?: Promise<unknown>) {
@@ -359,12 +369,21 @@ export function Assistant({ children }: { children: (controls: AssistantControls
       setNotice('Microphone off. Check voice status before another call.');
     } finally { setSettling(false); }
   }
-  const canCall = active && !settling && status && availableSeconds(status) > 0 && !pending && !saving && !checking;
+  const call = useVoiceCall({ quote:voiceQuote, gateway, status, cards:assistant.cards, finish:finished, settled });
+  const liveTurns = useMemo(() => call.view ? asTurns(call.view) : undefined, [turns, call.view?.turns, call.view?.cards]);
+  const visibleCards = call.view?.cards ?? assistant.cards;
+  function removeCards(ids: string[]) {
+    if (call.view) call.remove(ids);
+    else update({ assistant: { ...assistant, cards: assistant.cards.filter(c => !ids.includes(c.id)) } });
+  }
+  const canCall = !calling && active && !settling && status && availableSeconds(status) > 0 && !pending && !saving && !checking;
   const header = <>
     {review && <QuoteReview review={review} decide={decide} cancel={() => setReview(undefined)} />}
-    {calling && status && <VoiceScreen quote={voiceQuote} gateway={gateway} status={status} cards={assistant.cards}
-      renderCards={list => <Cards cards={list} disabled />} finish={finished} settled={settled} />}
-    {status ? <button type="button" role="switch" aria-label="AI" aria-checked={active} disabled={!!pending || saving || checking || locked}
+    <audio ref={call.audio} autoPlay />
+    {calling && status && !call.compact && <VoiceScreen call={call} status={status}
+      cards={<Cards cards={visibleCards} disabled />} />}
+    {item && <ItemOverlay id={item} close={() => setItem(undefined)} />}
+    {status ? <button type="button" role="switch" aria-label="AI" aria-checked={active} disabled={calling || !!pending || saving || checking || locked}
       className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl px-1 text-xs font-semibold disabled:opacity-50"
       onClick={() => active ? local() : setConsent(true)}>
       AI
@@ -377,16 +396,15 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     {consent && status && <Consent status={status} busy={saving}
       close={() => { if (!saving) setConsent(false); }} agree={() => permission(false)} withdraw={() => permission(true)} />}
   </>;
-  const cards = <><BulkReview cards={assistant.cards} disabled={!!pending || !!words.trim()}
-    saved={ids => update({ assistant: { ...assistant, cards: assistant.cards.filter(c => !ids.includes(c.id)) } })} />
-    <Cards cards={assistant.cards} disabled={!!pending || !!words.trim()}
-    remove={id => update({ assistant: { ...assistant, cards: assistant.cards.filter(c => c.id !== id) } })} /></>;
+  const disableCards = !!pending || (!calling && !!words.trim());
+  const cards = <><BulkReview cards={visibleCards} disabled={disableCards} saved={removeCards} />
+    <Cards cards={visibleCards} disabled={disableCards} openItem={setItem} remove={id => removeCards([id])} /></>;
   const last = turns.at(-1);
-  const suggestions = !active || !last?.ai || last.voice || pending ? [] : assistant.cards.length ?
+  const suggestions = calling || !active || !last?.ai || last.voice || pending ? [] : assistant.cards.length ?
     ['Check the draft totals', 'Which costs are missing?'] : salesEnabled(store.getState().settings) ?
     ['Compare with last month', 'Which items earned the most?', 'What should I restock?'] :
     ['What is my collection worth?', 'Show my top items by value'];
-  const attachments = active && status && canAttach(status, store.getState().dataset) ?
+  const attachments = !calling && active && status && canAttach(status, store.getState().dataset) ?
     (close: () => void) => <Attachments status={status} gateway={gateway} close={close}
       unavailable={() => {
         close();
@@ -394,8 +412,10 @@ export function Assistant({ children }: { children: (controls: AssistantControls
         setNotice('AI uploads unavailable. Reopen Ask to check again.');
       }}
       spent={allowance => setStatus(s => s && { ...s, allowance })} /> : undefined;
-  return children({ header, active, attachments, suggestions, reply: (turn, last, prepare) =>
-    <Reply turn={turn} last={last} prepare={prepare} />, voice: canCall ? () => offer() : undefined, cards, hasCards: !!assistant.cards.length, pending, send: offer,
+  return children({ header, active, attachments, suggestions, calling,
+    voiceBar: call.compact && call.view ? <VoiceBar call={call} /> : undefined,
+    liveTurns, reply: (turn, last, prepare) =>
+    <Reply turn={turn} last={last} prepare={prepare} />, voice: canCall ? () => offer() : undefined, cards, hasCards: !!visibleCards.length, pending, send: offer,
     stop: () => current.current?.abort('stopped'), limit: active ? status!.limits.maxMessageChars : 400,
     notice: (pending && progress) || notice || (locked ? 'Finish your local draft to switch to AI.' : '') });
 }
