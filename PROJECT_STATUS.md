@@ -1,6 +1,38 @@
 # Project status
 
-_Last updated: 2026-12-28 (owner-only AI test stage chat uploaded after Luis's approval, voice off; continuity candidate `claude/ai-next` @ `0f7adb9`, not uploaded; before that: stage closed live and verified by Cowork at its own address; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
+_Last updated: 2026-12-28 (voice-in-chat groundwork on `claude/ask-results` @ `189fd5b`, not deployed; stage voice verified; stage continuity prepared on `claude/ask-owner-continuity` @ `70b29c0`, unpushed; earlier: owner-only AI test stage chat uploaded after Luis's approval, voice off; continuity candidate `claude/ai-next` @ `0f7adb9`, not uploaded; before that: stage closed live and verified by Cowork at its own address; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
+
+## Voice inside the chat: results type and groundwork (`claude/ask-results`) · 2026-12-28
+
+- **Luis's direction after his live call** (147 s, Dec 27, 9:25 PM CT), relayed by Cowork: live
+  voice inside the normal chat, whole turns, results as tables and cards while it speaks a short
+  summary, actions on each card, one conversation for voice and text including "the second one", a
+  compact voice bar.
+  - **Approved:** free development and simulated tests only.
+  - **Not approved:** "No additional paid calls, spending, deployments, tester access or real
+    inventory transmission without my separate approval."
+  - He sees Cowork's mockup before the screen is final.
+- **`claude/ask-results` from `a8e79f0`:**
+  - `9872895` publishes the results type (`src/ai/assistant/results.ts`), so ChatGPT can build
+    against it.
+  - `85e4dc4` adds the instructions and the call's lookup budget.
+  - `189fd5b` records the checks.
+  - What it holds:
+    - a typed, versioned result for every local lookup, from our own calculations and record IDs,
+      with local card actions;
+    - `stock_list` (every out-of-stock item) and `profit_summary` (one round);
+    - `pick_from_list` for "the second one", shared by voice and text;
+    - instructions: main point, no tables read aloud, screen only with `on_screen`;
+    - a call budget of 6 lookups plus 1 every 20 s, in place of 12;
+    - the spec `docs/ai/ASK_RESULTS.md`, with typed text in a call and a draft consent for saving
+      spoken turns (`2027-01-v4`, off).
+  - Not deployed. Its Worker changes (tools and instructions) need a new upload, and so Luis's go.
+- **ChatGPT** builds the screen (`live.ts`, `src/pages/ask`, CSS) against `9872895`.
+- **Decision to confirm (Cowork or Luis):** `profit_summary` compares this month with the same days
+  last month, as the dashboard does: +$348.60 on the demo. On Dec 27 Luis heard +$303.69, which was
+  against all of last month.
+- **Still waiting:** Luis's go for stage continuity (`claude/ask-owner-continuity` @ `70b29c0`,
+  unpushed to the deploy branch).
 
 ## Owner test stage voice verified; stage continuity prepared · 2026-12-28
 

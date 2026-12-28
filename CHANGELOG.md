@@ -4,6 +4,18 @@ All notable user-visible changes to StockPilot. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The app is versioned `0.1.0` in
 `package.json`. Until a release is tagged, changes are grouped by the branch that introduced them.
 
+## [Unreleased] — `claude/ask-results` (not deployed)
+
+- Ask can list every item by stock status, including every out-of-stock item, not only those with a
+  restock alert.
+- Asked how a period went, Ask answers in one step: revenue, cost of goods, fees, shipping, other
+  expenses, realized profit and margin, compared with the period before, as the dashboard compares.
+- "The second one" refers to the row on screen, in a call or in the chat. When it's unclear, Ask
+  asks.
+- Ask gives the main point first, never reads a whole list aloud, and mentions the screen only when
+  something is shown there.
+- A voice call is no longer cut off after 12 lookups: it gets 6, plus 1 more every 20 seconds.
+
 ## [Unreleased] — `claude/ai-next` (not deployed)
 
 - Running low lists out-of-stock items first, then the furthest below their alert level. Asked what

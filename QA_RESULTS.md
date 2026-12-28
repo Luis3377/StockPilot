@@ -5,6 +5,17 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-28 — `claude/ask-results` @ `85e4dc4`: results type, new lookups, call budget (not deployed)
+
+| Check | Result |
+| --- | --- |
+| App unit tests | 971 passed (952 before; 17 new for results and lookups, 2 more for the call budget) |
+| Worker unit tests and typecheck | 308 passed (1 new instructions test, voice instructions pinned) |
+| Typecheck (`tsc -b`) | Pass. My first commit's test had a settings field that doesn't exist (`salesEnabled`); fixed in `85e4dc4` |
+| Ask, voice, continuity and attachments browser specs, desktop + iPhone 13 | 187 passed, 1 skipped, 0 failed |
+| Owner rehearsal, every stage, real Worker bundle, fake OpenAI | All PASS, continuity included |
+| Demo checks | `stock_list` out lists all 6 out-of-stock items (1 has an alert level). `profit_summary` this month: $540.47, the same as `get_figures`; +$348.60 against the same days last month |
+
 ## 2026-12-28 — Stage continuity prepared on `59e783a` (not pushed to the deploy branch)
 
 - **The stage commit:** `claude/ask-owner-continuity` @ `70b29c0`, "Ask owner stage: continuity,
