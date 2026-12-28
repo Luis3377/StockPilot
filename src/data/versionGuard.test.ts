@@ -1,7 +1,10 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
-import { DB_VERSION, IndexedDbStorage, StorageTooNewError, openStorage } from './storage';
+import { DB_VERSION, IndexedDbStorage, NEWER_RECORDS_DB_VERSION, StorageTooNewError, openStorage } from './storage';
+
+/** A database version newer than any this build knows. */
+const UNKNOWN = NEWER_RECORDS_DB_VERSION + 1;
 
 // The version guard with disposable, in-memory databases (a fresh IDBFactory per test). "Old app"
 // below is the Oct 2026 release's behaviour, reproduced with the raw API: it opens version 1, creates
@@ -88,15 +91,15 @@ describe('version guard', () => {
     const factory = new IDBFactory();
     let replaced = false;
     await IndexedDbStorage.open(factory, { onVersionChange: () => (replaced = true) });
-    const newer = await req(factory.open('stockpilot', DB_VERSION + 1)); // not blocked
+    const newer = await req(factory.open('stockpilot', UNKNOWN)); // not blocked
     expect(replaced).toBe(true);
-    expect(newer.version).toBe(DB_VERSION + 1);
+    expect(newer.version).toBe(UNKNOWN);
     newer.close();
   });
 
   it('records saved by a newer version are never hidden behind an empty, unsaved session', async () => {
     const factory = new IDBFactory();
-    (await req(factory.open('stockpilot', DB_VERSION + 1))).close();
+    (await req(factory.open('stockpilot', UNKNOWN))).close();
     await expect(IndexedDbStorage.open(factory)).rejects.toBeInstanceOf(StorageTooNewError);
     const global = globalThis as { indexedDB: IDBFactory };
     const saved = global.indexedDB;

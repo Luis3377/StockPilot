@@ -1,9 +1,9 @@
-# Keeping older builds away from lots split by price paid (proposal)
+# Keeping older builds away from lots split by price paid
 
-_Proposal by Claude Code, 2026-12-27, for Luis's decision, reviewed by Cowork and ChatGPT. Branch
-`claude/price-paid`. **Not built.** The backup guard (part 1) is built. The database guard (part 2)
-needs Luis's approval before it is built, and it must be in place before price paid reaches the
-beta. It changes no records and adds no migration._
+_Claude Code, branch `claude/price-paid`. Proposed 2026-12-27; **built 2026-12-28** at Cowork's request
+(Luis asked the team to keep moving on work that needs no further approval). Both parts are built on
+this branch only: no beta or production build has them. **Shipping part 2 is Luis's decision**,
+because it can't be undone in a browser (below). It changes no records and adds no migration._
 
 ## The problem
 
@@ -26,18 +26,27 @@ An older build reaches the same records in three ways:
 All three happen at one address, because IndexedDB is per address. There is no offline cache (no
 service worker), so a reload always gets the newest build.
 
+## One test for both parts: `newerRecords(data)`
+
+`src/data/newerRecords.ts` says whether a dataset holds records an older build would damage:
+- a lot split by price paid, now or in its history;
+- a line's price paid, or a cost set by hand;
+- **the receipt reader's fields** (added 2026-12-28, Claude's review note 1 on `codex/ai-full`):
+  `sourceDocument` on a lot or item (the fingerprint behind the duplicate check) and
+  `sourceIdentifier` on an item (the reviewed barcode or SKU). Older builds drop both silently. This
+  branch doesn't define them, so they're read by name; `sanitize.ts` validates them where they're
+  defined.
+
+The backup version and the database version both use it, so they can't disagree.
+
 ## Part 1, built: backups
 
-`backupVersionFor(data)` writes **backup version 2** only when the data holds price-paid information:
-- a lot split by price paid, now or in its history;
-- a line's price paid;
-- a cost set by hand.
+`backupVersionFor(data)` writes **backup version 2** exactly when `newerRecords(data)` finds
+something. Every older build refuses `version > 1`: *"This backup was made by a newer version of
+StockPilot. Update the app and try again."* Every other backup stays version 1, gains no fields, and
+opens in every build. Tests: `src/data/backupPricePaid.test.ts`, `src/data/pricePaidGuard.test.ts`.
 
-Every older build refuses `version > 1`: *"This backup was made by a newer version of StockPilot.
-Update the app and try again."* Every other backup stays version 1, gains no fields, and opens in
-every build. Tests: `src/data/backupPricePaid.test.ts`.
-
-## Part 2, proposed: the browser database goes to version 3 on the first price-paid save
+## Part 2, built: the browser database goes to version 3 on the first price-paid save
 
 The version guard (`docs/VERSION_GUARD.md`, database version 2, in every beta build since RC1
 `d91e75b`) already makes every guarded build react to a **version 3** correctly:
@@ -52,8 +61,8 @@ So the price-paid build only has to raise the version at the right moment.
 ### When: the first save that holds price-paid data (recommended)
 
 The database stays at **version 2** until a save would store price-paid data, using the same test
-as the backup (`backupVersionFor(data) === 2`). That save raises it to **version 3** and writes
-the records in **one step**. The records go in the upgrade transaction itself, so either the
+as the backup (`newerRecords`). That save raises it to **version 3** and writes the records in **one
+step**. The records go in the upgrade transaction itself, so either the
 database is version 3 and holds the save, or it is still version 2 and holds neither.
 
 Saves that can do it, all through `putData`, so none can be missed:
@@ -61,18 +70,20 @@ Saves that can do it, all through `putData`, so none can be missed:
 - an edit that switches a lot to price paid or corrects its prices;
 - restoring a backup that holds price-paid lots.
 
-**One rule enforced at the lowest level:** `putData` refuses to write price-paid data on a version-2
-connection. Whatever path a save takes, a version-2 database never holds price-paid data, which is
-exactly what keeps it safe for older builds.
+**One rule enforced at the lowest level:** `putData` never writes such records into a version-2
+database. On a version-2 connection it raises the version instead, with the records inside the
+upgrade. Whatever path a save takes, a version-2 database never holds price-paid data, which is
+exactly what keeps it safe for older builds. (Built as "raise", not "refuse": refusing would only
+move the same raise up into the store.)
 
 What the person sees:
 - **Usually nothing.** Their save works as usual.
 - **Another tab of an older build** shows "StockPilot was updated in another tab" (built).
 - **Another tab of this build** lets go, reopens at version 3, and reloads the records, as when
   another tab saves.
-- **A tab that doesn't let go.** Only the pre-guard release, which never ran on the beta address,
-  can do that. The save waits and says *"Close your other StockPilot tabs to save this lot."* Nothing
-  is written until they're closed.
+- **A tab that doesn't let go.** No build since the version guard does that. If one did, the save
+  waits behind the existing "Close your other StockPilot tabs" screen and nothing is written until
+  it's closed; the app then comes back with the change saved (`onUnblocked`).
 - **The upgrade fails** (for example, storage is full). The save fails through the existing "couldn't
   save" message. The database stays at version 2 with nothing new in it.
 
@@ -92,7 +103,9 @@ a version number: that would create a version-1 database, which the pre-guard re
 - **A lesson or demo data with a price-paid lot** would raise every browser that runs it. Keep both
   without price paid until a lesson for it is planned. The receipt reader in the owner AI build
   writes demo lots split by price paid at its own address: that's fine there.
-- **Size:** about 60 lines in `src/data/storage.ts` and its tests. No store, key or record changes.
+- **Size:** about 110 lines in `src/data/storage.ts` (it also follows a version change in this
+  build's other tabs: every transaction starts on the current connection), 30 in
+  `src/data/newerRecords.ts`, 2 in `store.ts`. No store, key or record changes.
 
 ### Alternative: version 3 for everyone in the build that ships price paid
 
@@ -102,21 +115,27 @@ price paid, and every open older tab says "updated in another tab" on deploy day
 rebuild of an older commit would then lock everyone out until it is replaced.
 **Claude recommends the first-save version.** It locks exactly the browsers that need it.
 
-### Tests before it ships (disposable data only)
+### Tests (disposable data only): all pass
 
-Unit tests (`fake-indexeddb`, in `src/data/versionGuard.test.ts`):
+Unit tests (`fake-indexeddb`, in `src/data/pricePaidGuard.test.ts`, 12 tests, plus the 6 in
+`src/data/versionGuard.test.ts`, whose "newer version" is now 4):
 1. A save without price paid leaves the database at 2.
 2. The first price-paid save raises it to 3 and holds the save. An upgrade aborted part-way leaves
    version 2 with the earlier records unchanged, and the save is reported as failed.
-3. `putData` refuses price-paid data on a version-2 connection.
+3. No write puts price-paid data into a version-2 database: real, demo and practice all raise it,
+   and with a version-2 connection that never lets go, the save waits and writes nothing until it
+   closes.
 4. A version-3 database opens; a version-4 one is refused as too new.
 5. A second connection of this build lets go, reopens at 3 and sees the new lot.
 6. A connection that opened at version 2 (as an older build does) is told to let go, and opening at 2
    afterwards fails.
 7. Restoring a version-2 backup raises the database; restoring a version-1 backup doesn't.
 
-Real browsers (`scripts/version-guard-check/run.sh` with the old build set to `12e628e`: two tabs in
-one Chromium profile):
+Also: a document field raises it too, and erasing the records doesn't lower it; a save made through
+the app raises it once and carries on.
+
+Real browsers (`scripts/price-paid-guard-check/run.sh`, old build `12e628e` by default: tabs in one
+Chromium profile and origin; 17 checks, all pass):
 
 8. With the old build open, saving a price-paid lot in the new build makes the old tab say
    "updated in another tab", and the new tab has the lot.
@@ -125,8 +144,13 @@ one Chromium profile):
    every record.
 11. Two tabs of the new build: one saves a price-paid lot, and the other keeps working with it.
 
-These must keep passing: `scripts/upgrade-check/run.sh` (records saved by the live beta open
-unchanged) and the existing version guard tests.
+Still passing: `scripts/upgrade-check/run.sh` (no differences), `scripts/version-guard-check/run.sh`
+against `281d57b` (its "newer version" is now 4), `e2e/version-guard.spec.ts` (likewise).
+
+Found on the way: an older build that has let go keeps listening to other tabs, and each later save
+makes it try to read the closed database ("connection is closing" in its console). Harmless: it
+can't write, and it shows Reload. It can't be fixed in `12e628e`; this build ignores other tabs once
+replaced, and the check reports those errors from the older build as known.
 
 ### Where it matters
 
@@ -145,6 +169,7 @@ database number counts the browser database's (version 2 was the version guard).
 
 ## Decision for Luis
 
-**Approve the database guard as proposed:** version 3 on a browser's first price-paid save,
-irreversible for that browser. The alternative is version 3 for everyone in the build that ships price
-paid. Only once approved does Claude build it, with the tests above, on this branch.
+**Before price paid or the receipt reader reaches the beta or production:** ship the database guard
+as built (version 3 on a browser's first save of such records, irreversible for that browser), or
+the alternative (version 3 for everyone in that build). Building it on this branch changed nobody's
+data.

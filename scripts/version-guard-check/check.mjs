@@ -151,17 +151,17 @@ await second.goto(`${ORIGIN}/new/#/inventory`);
 await second.getByText('Saved by the new version').first().waitFor({ timeout: 10000 });
 check(!(await second.getByTestId('waiting-for-old-tab').count()), 'a second tab of the same version doesn’t wait');
 
-// 6. A future version (database version 3) opens: these tabs let go and ask for a reload.
+// 6. A future version (database version 4, newer than this build knows) opens: these tabs let go and ask for a reload.
 log('6. a newer version takes over');
 const future = await ctx.newPage();
 await future.goto(`${ORIGIN}/new/version.json`);
-const v3 = await future.evaluate(() => new Promise((resolve, reject) => {
-  const open = indexedDB.open('stockpilot', 3);
+const v4 = await future.evaluate(() => new Promise((resolve, reject) => {
+  const open = indexedDB.open('stockpilot', 4);
   open.onerror = () => reject(open.error);
   open.onblocked = () => resolve('blocked');
   open.onsuccess = () => { const v = open.result.version; open.result.close(); resolve(v); };
 }));
-check(v3 === 3, `the newer version opened without waiting (got ${v3})`);
+check(v4 === 4, `the newer version opened without waiting (got ${v4})`);
 for (const [label, p] of [['first new tab', newTab], ['second new tab', second]]) {
   await p.getByTestId('replaced-by-newer-tab').waitFor({ timeout: 10000 });
   check(true, `${label} shows "StockPilot was updated in another tab"`);

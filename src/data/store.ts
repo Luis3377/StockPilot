@@ -109,6 +109,10 @@ export class AppStore {
         adapter ??
         (await openStorage({
           onBlocked: () => this.set({ status: 'waiting' }),
+          // Only after a wait during a save (opening sets 'ready' itself once it has loaded).
+          onUnblocked: () => {
+            if (this.state.status === 'waiting' && this.adapter) this.set({ status: 'ready' });
+          },
           onVersionChange: () => this.set({ status: 'replaced' }),
         }));
       let settings = sanitizeSettings(await this.adapter.getSettings());
@@ -155,6 +159,8 @@ export class AppStore {
     this.channel.onmessage = async (event: MessageEvent<TabMessage>) => {
       const msg = event.data;
       if (!msg || msg.from === TAB_ID || !this.adapter) return;
+      // A newer StockPilot took the database over: this tab has let go and can't read it.
+      if (this.state.status === 'replaced') return;
       this.noteOtherVersion(msg);
       // A tab saying it's open: answer, so it learns this tab's version too. Nothing to reload.
       if (msg.kind === 'hello') return this.post('here');
