@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { appendText, clearThreads, deleteThread, HISTORY_KEY, renameThread, threads } from './history';
+import { chatScope, sameScope, changeGeneration, appendText, clearThreads, deleteThread, HISTORY_KEY, renameThread, threads } from './history';
 
 beforeEach(() => {
   const entries = new Map<string, string>();
@@ -41,4 +41,16 @@ it('can clear unreadable history without touching other browser data', () => {
   clearThreads();
   expect(threads()).toEqual([]);
   expect(localStorage.getItem('other')).toBe('keep');
+});
+
+it('requires a matching person, demo generation, mode and currency to continue', () => {
+  const scope = chatScope('A'.repeat(22),'reseller','USD')!;
+  appendText(undefined,{text:'old',reply:'old'},scope);
+  const prior = threads()[0].scope;
+  expect(sameScope(prior,chatScope(scope.userScope,'reseller','USD'))).toBe(true);
+  for (const mismatch of [undefined,{...scope,userScope:'B'.repeat(22)},{...scope,mode:'collector'},{...scope,currency:'EUR'}])
+    expect(sameScope(prior,mismatch)).toBe(false);
+  changeGeneration();
+  expect(sameScope(prior,chatScope(scope.userScope,'reseller','USD'))).toBe(false);
+  expect(threads()).toHaveLength(1);
 });

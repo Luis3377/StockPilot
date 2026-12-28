@@ -8,6 +8,7 @@ import { upsertSnapshot } from '../domain/actions';
 import { startLedger, trackChanges } from '../domain/ledger';
 import { assertClosedMonthsUnchanged } from '../domain/close';
 import { assertFinalizedYearsUnchanged } from '../domain/yearEnd';
+import { changeGeneration } from '../ai/assistant/history';
 import { newId } from '../domain/ids';
 import { DomainError } from '../domain/errors';
 import { emptyData, defaultSettings, type AppData, type DatasetId, type PhotoRecord, type Settings } from '../domain/types';
@@ -139,6 +140,7 @@ export class AppStore {
     const raw = await this.storage.getData(dataset);
     if (raw === undefined || raw === null) {
       if (dataset === 'demo') {
+        if (import.meta.env.MODE === 'askai') changeGeneration();
         const demo = startLedger(buildDemoData(undefined, currency));
         await this.storage.putData('demo', demo);
         return demo;
@@ -368,6 +370,7 @@ export class AppStore {
     });
     const oldPhotoIds = (await this.storage.listPhotos(dataset)).map((p) => p.id);
     await this.storage.putPhotos(photos);
+    if (import.meta.env.MODE === 'askai' && dataset === 'demo') changeGeneration();
     await this.storage.putData(dataset, data);
     this.set({ data, datasetRevision: this.state.datasetRevision + 1 });
     await this.storage.deletePhotos(oldPhotoIds).catch(() => undefined);

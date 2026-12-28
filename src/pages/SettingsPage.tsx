@@ -1,4 +1,4 @@
-import { HISTORY_KEY, clearThreads } from '../ai/assistant/history';
+import { HISTORY_KEY, changeGeneration, clearThreads } from '../ai/assistant/history';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Check, Database, Download, FileCheck, FileUp, FlaskConical, HardDrive, MessageSquare, Monitor, Moon, RotateCcw, ShieldCheck, Sun, Trash2, Upload } from 'lucide-react';
@@ -411,7 +411,7 @@ export function SettingsPage() {
                 forgetPhotos(data.items.flatMap((i) => i.photoIds));
                 await store.clearRealData();
                 if (import.meta.env.MODE === 'askai') {
-                  try { clearThreads(); }
+                  try { clearThreads(); changeGeneration(); }
                   catch { toast.error('Records erased. Couldn’t clear saved chats. Check browser storage and try again.'); return; }
                 }
                 toast.success('All data erased.');

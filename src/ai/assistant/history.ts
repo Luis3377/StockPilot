@@ -3,8 +3,31 @@ import { newId } from '../../domain/ids';
 // This is a local reading copy. Neither the signed API history nor tool
 // arguments, draft objects, voice captions or consent live in this store.
 export const HISTORY_KEY = 'stockpilot.ask.demo.text.v1';
+export const GENERATION_KEY = 'stockpilot.ask.demo.generation';
+export type ChatScope = { userScope: string; generation: string; mode: string; currency: string };
+let failed = false;
+
+// Separate from inventory and backups. A reset or a restore must invalidate
+// old conversations even after reloading or restoring identical demo records.
+export function changeGeneration() {
+  try { localStorage.removeItem(GENERATION_KEY); failed = false; }
+  catch { failed = true; }
+}
+export function chatScope(userScope: string, mode: string, currency: string): ChatScope | undefined {
+  try {
+    if (!failed && !localStorage.getItem(GENERATION_KEY)) localStorage.setItem(GENERATION_KEY, newId());
+    const generation = localStorage.getItem(GENERATION_KEY);
+    if (generation && !failed) return { userScope, generation, mode, currency };
+  } catch { /* saved chats stay read-only */ }
+}
+
+export function sameScope(a?: ChatScope, b?: ChatScope) {
+  return !!a && !!b && a.userScope === b.userScope && a.generation === b.generation &&
+    a.mode === b.mode && a.currency === b.currency;
+}
+
 type Exchange = { text: string; reply: string };
-export type Thread = { id: string; title: string; updated: number; turns: Exchange[] };
+export type Thread = { scope?: ChatScope; id: string; title: string; updated: number; turns: Exchange[] };
 function plain(value: unknown): value is string { return typeof value === 'string' && !!value.trim(); }
 export function threads(): Thread[] {
   const data: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
@@ -16,11 +39,11 @@ function write(list: Thread[]) {
   if (list.length) localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
   else localStorage.removeItem(HISTORY_KEY);
 }
-export function appendText(id: string | undefined, exchange: Exchange) {
+export function appendText(id: string | undefined, exchange: Exchange, scope?: ChatScope) {
   const list = threads();
-  const prior = list.find(t => t.id === id);
+  const prior = list.find(t => t.id === id && ((!scope && !t.scope) || sameScope(t.scope, scope)));
   const next = {
-    id: prior?.id ?? newId(), title: prior?.title ?? exchange.text.trim().replace(/\s+/g, ' ').slice(0, 72),
+    scope, id: prior?.id ?? newId(), title: prior?.title ?? exchange.text.trim().replace(/\s+/g, ' ').slice(0, 72),
     updated: Date.now(), turns: [...(prior?.turns ?? []), { text: exchange.text, reply: exchange.reply }].slice(-30),
   };
   // A thread deleted in another tab cannot be recreated from in-memory turns.
