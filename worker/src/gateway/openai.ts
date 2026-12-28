@@ -7,6 +7,7 @@
 // carrying the response with its `output`, `usage`, `incomplete_details` and `error`. Live text is a
 // nicety: if no delta arrives, the final message text is sent once at the end.
 
+import { QUOTE_RULE, formatQuote } from './continuity';
 import { tools } from '../../../src/ai/assistant/tools';
 import type { GatewayConfig } from './config';
 import type { ChatContext, Entry } from './request';
@@ -92,10 +93,18 @@ export function modelTools() {
   return tools.map((t) => ({ type: 'function', name: t.name, description: t.description, parameters: strictSchema(t.parameters), strict: true }));
 }
 
+/** The chat instructions, with the quote rule while continuity is on (contract §12.2). */
+export function chatInstructions(continuity = false): string {
+  return continuity ? INSTRUCTIONS + '\n\n' + QUOTE_RULE : INSTRUCTIONS;
+}
+
 function inputItem(e: Entry): unknown {
   switch (e.type) {
     case 'message':
       return { type: 'message', role: 'user', content: e.content };
+    case 'quote':
+      // One user message the server writes, in the quote's place (contract §12.2).
+      return { type: 'message', role: 'user', content: formatQuote(e) };
     case 'server_item':
       return e.item;
     case 'function_call_output':
@@ -104,10 +113,10 @@ function inputItem(e: Entry): unknown {
 }
 
 /** The whole request body. The browser chooses none of it except the conversation's content. */
-export function providerBody(config: Pick<GatewayConfig, 'model' | 'effort' | 'maxOutputTokens'>, entries: Entry[], context: ChatContext): string {
+export function providerBody(config: Pick<GatewayConfig, 'model' | 'effort' | 'maxOutputTokens'> & { continuity?: boolean }, entries: Entry[], context: ChatContext): string {
   return JSON.stringify({
     model: config.model,
-    instructions: INSTRUCTIONS + '\n' + contextLine(context),
+    instructions: chatInstructions(config.continuity) + '\n' + contextLine(context),
     input: entries.map(inputItem),
     tools: modelTools(),
     tool_choice: 'auto',
