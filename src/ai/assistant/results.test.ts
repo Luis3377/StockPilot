@@ -96,7 +96,7 @@ describe('actions on each card: local only, and only where they apply', () => {
       expect(types.includes('restock')).toBe(r.status !== 'in_stock');
       for (const a of r.actions) expect(a).toMatchObject({ itemId: r.itemId });
     }
-    const collector = calcContext(buildDemoData(today), { ...defaultSettings(), mode: 'collector' as const, salesEnabled: false }, today);
+    const collector = calcContext(buildDemoData(today), { ...defaultSettings(), mode: 'collector' as const, collectorSalesEnabled: false }, today);
     const c = session(collector);
     c.run('find_items', { query: '*', limit: null });
     expect((c.last() as StockList).rows.flatMap(r => r.actions).some(a => a.type === 'record_sale')).toBe(false);
@@ -176,7 +176,7 @@ describe('the lookup gaps found on Dec 27', () => {
     const { run } = session();
     const empty = run('profit_summary', { period: { from: '2020-01-01', to: '2020-01-31' } });
     expect(empty).toMatchObject({ sales: 0, margin: null, realized_profit: { cents: 0 } });
-    const collector = calcContext(buildDemoData(today), { ...defaultSettings(), mode: 'collector' as const, salesEnabled: false }, today);
+    const collector = calcContext(buildDemoData(today), { ...defaultSettings(), mode: 'collector' as const, collectorSalesEnabled: false }, today);
     expect(session(collector).run('profit_summary', { period: thisMonth })).toMatchObject({ error: 'not_allowed' });
   });
 });

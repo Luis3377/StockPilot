@@ -40,6 +40,13 @@ describe('the request the server sends', () => {
     expect(INSTRUCTIONS).toMatch(/Never guess a fee/);
   });
 
+  it('lead with the main point, mention the screen only with on_screen, and look up "the second one"', () => {
+    expect(INSTRUCTIONS).toMatch(/Lead with the main point/);
+    expect(INSTRUCTIONS).toMatch(/Never repeat it row by row: give the main point, how many there are and at most the top three/);
+    expect(INSTRUCTIONS).toMatch(/Mention the screen only when a tool result in this turn has on_screen/);
+    expect(INSTRUCTIONS).toMatch(/"the second one", "the last one"\), call pick_from_list\. Never work it out from memory/);
+  });
+
   it('and are conversational: earlier context, small talk, a next step, general advice marked as general (GW-03)', () => {
     expect(INSTRUCTIONS).toMatch(/warm, natural and conversational/);
     expect(INSTRUCTIONS).toMatch(/Use what was said earlier/);

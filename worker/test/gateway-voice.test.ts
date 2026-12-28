@@ -67,6 +67,12 @@ describe('starting a call', () => {
     expect(sent.session.delegation.responses.tools.map((t: { name: string }) => t.name)).toEqual(tools.map((t) => t.name));
     expect(sent.session.instructions).toMatch(/Every figure you say must come from a tool result/);
     expect(sent.session.instructions).toContain('Records: demo sample data.');
+    // Results drawn in the chat: the main point aloud, never a whole table, and the screen only when it shows something.
+    expect(sent.session.instructions).toMatch(/Never read out a whole list or table/);
+    expect(sent.session.instructions).toMatch(/on their screen only when the tool result says on_screen/);
+    expect(sent.session.instructions).not.toMatch(/Mention that the figures are on their screen|after the call/);
+    expect(sent.session.delegation.responses.instructions).toMatch(/A tool result with on_screen/);
+    expect(sent.session.delegation.responses.instructions).toMatch(/spoken call: the main point in one or two short sentences, never a whole list or table\.$/);
     // 60 seconds at 1,000 micros reserved before OpenAI was asked.
     expect(voiceUse(h)).toMatchObject({ reserved: 60_000, spent: 0 });
   });

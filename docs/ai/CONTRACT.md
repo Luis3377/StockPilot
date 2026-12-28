@@ -1,7 +1,9 @@
 # StockPilot AI gateway: contract between the browser and the server (version 1, draft)
 
 _Draft by Claude Code, 2026-12-27, for ChatGPT (phase B, the Ask chat screen and browser tools) and
-Cowork (tests). Branch `claude/ai-core`. Revision 6 (2026-12-28): continuity between voice and text
+Cowork (tests). Branch `claude/ai-core`. Revision 7 (2026-12-28, `claude/ask-results`): results
+drawn in the chat, three more tools (`profit_summary`, `stock_list`, `pick_from_list`) and a call's
+lookup budget that grows with its length (§9.5); see `docs/ai/ASK_RESULTS.md`. Revision 6 (2026-12-28): continuity between voice and text
 (§12), server side built and switched off. Revision 5 (same day): §9 matches the voice server as built
 (what a failed start costs, a close during creation, 202 while a close is unconfirmed, 503
 `voice_off`). Revision 4: voice (§9). Revision 3: signed server items and exactly what
@@ -279,7 +281,7 @@ Which model the gateway uses is Luis's decision.
 Live voice runs over WebRTC **directly between the browser and OpenAI**. The gateway only creates the
 call (with the key the browser never sees), sets everything about it, reserves time in blocks,
 and ends the call. Audio, captions and tool results never pass through the gateway. Same rules as
-chat: the person's consent, demo and practice records only (§1), the same ten tools from
+chat: the person's consent, demo and practice records only (§1), the same tools from
 `tools.ts`, drafts only, nothing saved during a call.
 
 What the server sets and the browser can't change: the live model, its instructions, the delegated
@@ -377,8 +379,11 @@ Tool loop, as in the owner trial (`src/ownerVoice/events.ts`): collect the `func
 delegated response; when it completes, run each with `checkedCall()` and the same `ToolSession` as
 chat (a failing call answered with `{ ok: false, error: "invalid" }`), send one `response.item.create`
 with a `function_call_output` per call, then one `response.create`. Ignore duplicates and calls of a
-response that failed or was cancelled. At most 4 tool rounds in a row and 12 in a call; past that,
-end the call ("Tool limit reached"). Drafts become the same review cards as in chat.
+response that failed or was cancelled. At most 4 tool rounds in a row without a spoken answer, or
+the call ends ("Tool limit reached"). In all, 6 rounds to start and 1 more every 20 seconds of the
+call (revision 7; it was 12 in a call): past that, each tool call is answered `not_allowed` ("Too
+many lookups in a short time…") and the call goes on, and the third such refusal ends it. Drafts
+become the same review cards as in chat.
 
 Captions and cards stay in the page while Ask is open, like the chat transcript: never saved, never
 sent to the gateway. In version 1 a call's captions are shown in the conversation as a finished
