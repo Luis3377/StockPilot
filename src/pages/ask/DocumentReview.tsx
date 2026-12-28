@@ -21,7 +21,7 @@ function discountedPrice(d: Draft) {
 export function DocumentReview({ original, preview, done }: { original: Draft; preview: Prepared; done: () => void }) {
   const [draft, setDraft] = useState(original);
   const [price, setPrice] = useState(() => discountedPrice(original));
-  const [key, setKey] = useState<string>();
+  const [key, setKey] = useState<string | null>();
   const [ack, setAck] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [form, setForm] = useState<DocumentLot | SourceDocument>();
@@ -31,7 +31,10 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
   const first = draft.items[0];
   useEffect(() => {
     let live = true;
-    purchaseKey(draft.seller.value, draft.documentNumber.value).then(k => { if (live) setKey(k); });
+    purchaseKey(draft.seller.value, draft.documentNumber.value).then(
+      k => { if (live) setKey(k); },
+      () => { if (live) setKey(null); },
+    );
     return () => { live = false; };
   }, [draft.seller.value, draft.documentNumber.value]);
   useEffect(() => { setAccepted(false); }, [data]);
@@ -43,7 +46,7 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
     if (toCents(adjusted) !== toCents(Number(draft.total.value))) errors.push('The lot will cost ' + formatMoney(adjusted, currency) + ', which differs from the printed total.');
   }
   function update(next: Draft) {
-    if (next.seller !== draft.seller || next.documentNumber !== draft.documentNumber) setKey(undefined);
+    if (next.seller.value !== draft.seller.value || next.documentNumber.value !== draft.documentNumber.value) setKey(undefined);
     setDraft(next);
     setAck(false);
     setAccepted(false);
@@ -61,7 +64,7 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
       {hint && <p className={f.issue ? 'text-xs text-warn-text' : 'text-xs text-ink-2'}>{hint}</p>}
     </div>;
   }
-  const blocked = key === undefined || !!errors.length || !ack || (!!duplicates.length && !accepted) ||
+  const blocked = key == null || !!errors.length || !ack || (!!duplicates.length && !accepted) ||
     paid === null || !Number.isFinite(paid) || paid < 0 || !price.trim();
   function review() {
     if (blocked || paid === null) return;
@@ -75,7 +78,7 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
     documentItem={{ identifier: first.identifier.value, brand: first.brand.value, sourceDocument: form, saved: done }}
     draft={{ name: first.name.value, category: first.category, unitCost: paid!, quantity: Number(first.quantity.value),
       condition: first.condition.value, source: '', purchaseDate: todayISO() }} />;
-  return <Dialog open size="lg" title="Check unsaved drafts" hasDraft onClose={done}
+  return <Dialog open entrance="fade" size="lg" title="Check unsaved drafts" hasDraft onClose={done}
     footer={<><Button onClick={done}>Discard</Button><Button variant="primary" disabled={blocked} onClick={review}>Review all</Button></>}>
     <div className="space-y-4 text-sm">
       <details><summary>See original previews</summary>
@@ -128,13 +131,16 @@ export function DocumentReview({ original, preview, done }: { original: Draft; p
       </article>)}
       {warnings.map(w => <p key={w} className="text-warn-text">{w}</p>)}
       {errors.map(e => <p key={e} role="alert" className="text-bad-text">{e}</p>)}
-      {!!duplicates.length && <div className="space-y-2 rounded-xl border border-line p-3">
+      {/* A late duplicate warning must never move an actionable checkbox under a pointer. */}
+      {key === undefined && <p role="status">Checking for duplicate purchases…</p>}
+      {key === null && <p role="alert">Could not check for duplicates. Edit the seller or document number to try again.</p>}
+      {key != null && !!duplicates.length && <div className="space-y-2 rounded-xl border border-line p-3">
         {duplicates.map(s => <p key={s} className="text-warn-text">{s}</p>)}
         <label><input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} /> Add anyway as separate items</label>
         <Button size="sm" onClick={done}>Skip document</Button>
       </div>}
-      <label className="flex gap-2"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />
-        I checked these readings, costs and warnings. Open the final form without saving.</label>
+      {key != null && <label className="flex gap-2"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />
+        I checked these readings, costs and warnings. Open the final form without saving.</label>}
     </div>
   </Dialog>;
 }

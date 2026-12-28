@@ -264,10 +264,12 @@ any row is read with it. Column names aren't records, so this works with real re
 - **StockPilot's server:** reads the body into memory, sends it to OpenAI and drops it. Nothing is
   written to the ledger, logs or storage. Logs carry the route, the outcome, the page count, the
   number of items and fields replaced, tokens and cost: never an image, a field value or a header.
-- **OpenAI:** `store: false` means the response isn't kept for later retrieval. **OpenAI may still
-  keep API inputs for a limited time (up to 30 days under its standard terms) to monitor abuse;
-  to confirm on OpenAI's current data-controls page.** Zero retention needs an agreement with OpenAI:
-  Luis's decision (§10).
+- With `store: false`, OpenAI does not save the response for later retrieval. Its
+  [data controls](https://developers.openai.com/api/docs/guides/your-data) allow up to 30 days
+  of abuse monitoring logs by default, with exceptions for legal requirements and harm prevention.
+  OpenAI scans images and files for possible child sexual abuse material and retains flagged images
+  for human review even with Zero Data Retention. It specifies no time limit for this review.
+  The v3 agreement and each preview disclose the exception.
 - **The browser:** the images stay in memory while the draft is open, and are dropped on Save,
   Discard or leaving Ask. They're never saved to IndexedDB or put in a backup. Saved: the records,
   and the fingerprint with the purchase (§8).

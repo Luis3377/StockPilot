@@ -17,6 +17,8 @@ interface DialogProps {
   /** Shown above the footer buttons, always in view (e.g. a running total). */
   footerTop?: ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  /** Fade keeps controls in place when switching between steps of a form. */
+  entrance?: 'slide' | 'fade';
   /** Set false for forms where an accidental outside tap would lose typing. */
   dismissOnBackdrop?: boolean;
   /**
@@ -73,7 +75,7 @@ function fieldValues(root: Element | null | undefined): Map<Element, string> {
 
 
 /** Accessible modal: a centered dialog on larger screens, a bottom sheet on phones. */
-export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', dismissOnBackdrop = true, confirmDiscard = true, hasDraft = false, onRequestClose, testId, overlayRef }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, footer, footerTop, size = 'md', entrance = 'slide', dismissOnBackdrop = true, confirmDiscard = true, hasDraft = false, onRequestClose, testId, overlayRef }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
@@ -255,7 +257,8 @@ export function Dialog({ open, onClose, title, description, children, footer, fo
         }}
         onSubmitCapture={revealAfterSave}
         className={cn(
-          'animate-sheet-in relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop outline-none sm:max-h-[86vh] sm:rounded-3xl',
+          entrance === 'fade' ? 'animate-fade-in' : 'animate-sheet-in',
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-pop outline-none sm:max-h-[86vh] sm:rounded-3xl',
           widths[size],
         )}
       >

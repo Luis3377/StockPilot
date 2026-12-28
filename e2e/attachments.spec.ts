@@ -132,6 +132,8 @@ test('enabling documents requires fresh agreement even after continuity consent'
   await toggle.click();
   await expect(page.getByText(/sends your photos and documents to OpenAI/)).toBeVisible();
   await expect(page.getByText(/up to 30 days/)).toBeVisible();
+  const scanNotice = /safety scan.*possible child sexual abuse material.*human review.*longer than 30 days/;
+  await expect(page.getByText(scanNotice)).toBeVisible();
   await btn(page,'Keep local answers').click();
   await localOnly(page, gateway);
   await page.keyboard.press('Escape');
@@ -140,6 +142,7 @@ test('enabling documents requires fresh agreement even after continuity consent'
   await expect(toggle).toBeChecked();
   await add(page);
   await pick(page, rotated, true);
+  await expect(page.getByText(scanNotice)).toBeVisible();
   await expect(page.getByRole('checkbox', {name:/Send these previews to OpenAI/})).not.toBeChecked();
   await expect(btn(page,'Read sample')).toBeDisabled();
   expect(gateway.requests).not.toContain('POST /api/ai/attachments/extract');
@@ -400,11 +403,61 @@ async function reviewCosts(page: Page, gateway: LocalGateway, doc: object) {
   await expect(page.getByTestId('receipt-costs')).toBeVisible();
 }
 
-test('shared costs default to price paid and edits must balance in cents', async ({ page, gateway }) => {
-  const doc = sample();
+function lampAndJacket() {
   const items = ['Lamp','Jacket'].map((name,i) => ({ ...bowl, name:field(name), quantity:field('1'),
     lineTotal:field(i ? '30' : '10'), unitPrice:field(i ? '30' : '10') }));
-  await reviewCosts(page, gateway, { ...doc, items, subtotal:field('40'), tax:field('4'), total:field('44') });
+  return { ...sample(), items, subtotal:field('40'), tax:field('4'), total:field('44') };
+}
+
+test('the review checkbox stays under the pointer as the dialog opens', async ({ page, gateway }) => {
+  await setup(page, gateway, lampAndJacket());
+  await add(page);
+  await pick(page, invoice);
+  await expect(btn(page, 'Read sample')).toBeVisible();
+  // Hold the opening animation one frame in. Release the mouse at the same
+  // screen position after the dialog settles, without Playwright re-aiming.
+  await page.addStyleTag({ content: '[role="dialog"] { animation-play-state: paused !important; animation-delay: -16ms !important; }' });
+  await send(page);
+  const box = page.getByRole('checkbox', {name:/I checked/});
+  await box.scrollIntoViewIfNeeded();
+  const target = await box.boundingBox();
+  if (!target) throw Error('Missing review checkbox');
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+  expect(await box.evaluate(el => el.matches(':hover'))).toBe(true);
+  await page.mouse.down();
+  await page.getByRole('dialog').evaluate(panel => panel.getAnimations().forEach(a => a.finish()));
+  await page.mouse.up();
+  await expect(box).toBeChecked();
+  await expect(btn(page, 'Review all')).toBeEnabled();
+});
+
+test('confirmation is unavailable until the latest purchase duplicate check finishes', async ({page, gateway}) => {
+  await setup(page, gateway);
+  await add(page);
+  await pick(page, invoice);
+  await send(page);
+  const box = page.getByRole('checkbox', {name:/I checked/});
+  await box.check();
+  await expect(btn(page, 'Review all')).toBeEnabled();
+  // Hold only the next purchase lookup. A seller edit invalidates the prior check.
+  await page.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    const gate = new Promise<void>(resolve => window.addEventListener('resume-lookup', () => resolve(), {once:true}));
+    crypto.subtle.digest = async (...args) => { await gate; return digest(...args); };
+  });
+  await page.getByLabel('Seller', {exact:true}).fill('Another sample shop');
+  await expect(page.getByText('Checking for duplicate purchases…')).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await expect(btn(page, 'Review all')).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-lookup')));
+  await expect(box).toBeVisible();
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await expect(btn(page, 'Review all')).toBeEnabled();
+});
+
+test('shared costs default to price paid and edits must balance in cents', async ({ page, gateway }) => {
+  await reviewCosts(page, gateway, lampAndJacket());
   await expect(page.getByRole('radio',{name:'By price paid'})).toBeChecked();
   const rows = page.getByTestId('receipt-row');
   const a = page.getByLabel('Final cost for line 1'), b = page.getByLabel('Final cost for line 2');
@@ -486,10 +539,7 @@ async function restore(page: Page, file: BackupFile) {
 
 for (const adjusted of [false, true]) {
   test('receipt with tax, shipping and discount saves exact ' + (adjusted ? 'adjusted' : 'proportional') + ' costs', async ({page,gateway}) => {
-    const items = ['Lamp','Jacket'].map((name,i) => ({ ...bowl, name:field(name), quantity:field('1'),
-      lineTotal:field(i ? '30' : '10'), unitPrice:field(i ? '30' : '10') }));
-    await reviewCosts(page,gateway,{ ...sample(), kind:'receipt', items, subtotal:field('40'),
-      tax:field('4'), shipping:field('2'), discount:field('2'), total:field('44') });
+    await reviewCosts(page,gateway,{ ...lampAndJacket(), kind:'receipt', shipping:field('2'), discount:field('2') });
     const a = page.getByLabel('Final cost for line 1'), b = page.getByLabel('Final cost for line 2');
     await expect(a).toHaveValue('11.00');
     await expect(b).toHaveValue('33.00');
