@@ -2,6 +2,23 @@
 
 _Last updated: 2026-12-28 (owner-only AI test stage chat uploaded after Luis's approval, voice off; continuity candidate `claude/ai-next` @ `0f7adb9`, not uploaded; before that: stage closed live and verified by Cowork at its own address; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
 
+## Owner test stage chat live; `claude/ai-next` @ `9191b3f`; attachments stage drafted · 2026-12-28
+
+- **Stage chat is live and verified by Cowork:** chat on; voice, attachments and real records off;
+  limits $0.50/$3; $0 used; signed-out visitors stopped by Access. Luis is testing it on demo data.
+  Stage voice waits until text works and Luis gives his own words.
+- **`claude/ai-next` @ `9191b3f`:** the browser's quote fix (SP-063: the contract's wording, no
+  control characters, a test over every shared example) is committed there at Cowork's request.
+  Cowork runs everything on it.
+- **Draft for Luis: an owner-only attachments stage,** `docs/OWNER_STAGE_ATTACHMENTS.md`.
+  - What has to be built first: ChatGPT's `codex/ai-attachments-owner`, a new consent version, and
+    a new reviewed app, which is a one-way move for that address because of the price-paid guard.
+  - Cost: about $0.001 a photo and $0.0003 to $0.0005 a page; holds of $0.0032 a photo and $0.0114
+    a 10-page invoice.
+  - Kept inside $0.50 a day by the per-request hold and a proposed 20 documents a day.
+  - OpenAI's retention: inline with `store: false`, so no stored files; abuse logs up to 30 days;
+    flagged images kept for review.
+
 ## Owner test stage chat: uploaded; continuity candidate `claude/ai-next` · 2026-12-28
 
 - Luis's go, 7:40 PM CT, relayed by Cowork: "Yes, I approve enabling paid AI text chat for me only,
