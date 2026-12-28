@@ -25,6 +25,9 @@ export interface Quote {
   drafts: QuoteDraft[];
 }
 
+/** Consent versions whose text describes continuity: the browser's CONTINUITY_CONSENT, and v3. */
+export const CONTINUITY_CONSENTS: readonly string[] = ['2027-01-v2', '2027-01-v3'];
+
 export const QUOTE_LIMITS = { maxBytes: 4096, maxPairs: 6, maxDrafts: 20, maxText: 1000, maxLabel: 80 } as const;
 
 const SOURCES: readonly QuoteSource[] = ['voice', 'text', 'saved_demo'];

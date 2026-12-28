@@ -4,13 +4,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadGatewayConfig, type GatewayEnv } from '../src/gateway/config';
-import { QUOTE_LIMITS, QUOTE_RULE, VOICE_QUOTE_RULE, formatQuote, quoteBytes, quoteProblem, userScopeFor, type Quote } from '../src/gateway/continuity';
+import { ATTACHMENT_CONSENT } from '../../src/ai/assistant/consent';
+import { CONTINUITY_CONSENTS, QUOTE_LIMITS, QUOTE_RULE, VOICE_QUOTE_RULE, formatQuote, quoteBytes, quoteProblem, userScopeFor, type Quote } from '../src/gateway/continuity';
 import { INSTRUCTIONS } from '../src/gateway/openai';
 import { userKeyFor } from '../src/gateway/identity';
 import { CONTEXT, ENV, chatBody, completed, functionCall, harness, message, providerStream, readEvents, reasoning, userMessage, type Harness } from './gatewayHelpers';
 
-const CONSENT = '2027-01-v1';
-const ON = { ...ENV, AI_CONTINUITY_ENABLED: 'true' };
+const CONSENT = '2027-01-v2';
+const ON = { ...ENV, CONSENT_VERSION: CONSENT, AI_CONTINUITY_ENABLED: 'true' };
 const VOICE_ON = { ...ON, AI_VOICE_DAY_MINUTES: '10', AI_VOICE_MONTH_MINUTES: '60' };
 const OFFER = 'v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:1\r\n';
 const MARKER = 'ZEBRA-MARKER-7731';
@@ -77,7 +78,12 @@ describe('continuity between voice and text (contract §12)', () => {
     expect(readFileSync(new URL('../wrangler.gateway.toml', import.meta.url), 'utf8')).toMatch(/^AI_CONTINUITY_ENABLED = "false"$/m);
     expect(loadGatewayConfig(ENV).continuity).toBe(false);
     expect(loadGatewayConfig({ ...ON, AI_ENABLED: 'false' }).continuity).toBe(false);
-    const h = await setup(ENV);
+    // Only with a consent whose text describes it: v2, or v3 (attachments too). Never v1.
+    expect(loadGatewayConfig({ ...ON, CONSENT_VERSION: '2027-01-v1' }).continuity).toBe(false);
+    expect(loadGatewayConfig(ON).continuity).toBe(true);
+    expect(loadGatewayConfig({ ...ON, CONSENT_VERSION: '2027-01-v3' }).continuity).toBe(true);
+    expect(CONTINUITY_CONSENTS).toContain(ATTACHMENT_CONSENT);
+    const h = await setup({ ...ENV, CONSENT_VERSION: CONSENT }); // The switch off, with a consent that would cover it.
     const status = (await (await h.request('GET', 'status')).json()) as { features: Record<string, boolean> };
     expect(status.features).toMatchObject({ chat: true, continuity: false });
     expect(await refusal(h, [quote(), userMessage('change the second one')])).toEqual({ status: 400, body: { error: expect.objectContaining({ code: 'invalid_request', detail: 'continuity_off' }) } });

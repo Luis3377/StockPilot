@@ -3,6 +3,7 @@
 // and every limit, each within range. The reasons are listed for the owner, never shown to people.
 
 import { ATTACHMENT_CONSENT } from '../../../src/ai/assistant/consent';
+import { CONTINUITY_CONSENTS } from './continuity';
 import { MAX_MONTHLY_BUDGET_USD } from '../config';
 import { IMAGE_TOKENS, PRICES, VOICE_PRICES, type Price } from './cost';
 import { emailList, type AccessConfig } from './identity';
@@ -225,7 +226,8 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
   return {
     voice,
     attachments,
-    continuity: problems.length === 0 && text(env.AI_CONTINUITY_ENABLED) === 'true',
+    // Only a consent that told people about it (contract §12.6): v2, or v3, which covers attachments too.
+    continuity: problems.length === 0 && text(env.AI_CONTINUITY_ENABLED) === 'true' && CONTINUITY_CONSENTS.includes(consentVersion),
     ready: problems.length === 0,
     problems,
     access,
