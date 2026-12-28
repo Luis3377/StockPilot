@@ -8,6 +8,8 @@
 #           Every page is refused until the owner adds the Access settings and his address.
 #   chat    AI chat on (paid), voice 0 minutes. Needs the owner's separate go first.
 #   voice   AI chat on and voice 5 minutes a day, 15 a month (paid). Needs his separate go first.
+#   continuity  As voice, plus shared memory between voice and text (contract §12): consent
+#           2027-01-v2 and AI_CONTINUITY_ENABLED. Attachments stay off. Needs his separate go first.
 #   off     AI off again, voice 0 minutes. Pages stay available to the owner.
 # The push's commit message must be exactly
 #   Ask owner stage: <stage>, app <first 7 characters of REVIEWED_COMMIT>
@@ -37,7 +39,7 @@ concurrency:
 
 env:
   # Pinned after review, in the push to claude/ask-owner-deploy. All zeros: never runs.
-  REVIEWED_COMMIT: "80cd5688ef7f7f7b1b04681f85e271eecdae16ff"
+  REVIEWED_COMMIT: "59e783aad19df1d1afa8d0532ef94c1c04bc6e36"
 
 jobs:
   build:
@@ -56,7 +58,7 @@ jobs:
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           stage=$(tr -d '[:space:]' < request/ask-owner-stage)
-          case "$stage" in closed|chat|voice|off) ;; *) echo "Unknown stage '$stage'"; exit 1 ;; esac
+          case "$stage" in closed|chat|voice|continuity|off) ;; *) echo "Unknown stage '$stage'"; exit 1 ;; esac
           [[ "$REVIEWED_COMMIT" =~ ^[0-9a-f]{40}$ && "$REVIEWED_COMMIT" != 0000000000000000000000000000000000000000 ]] || { echo "REVIEWED_COMMIT is not pinned to a reviewed commit"; exit 1; }
           expected="Ask owner stage: $stage, app ${REVIEWED_COMMIT:0:7}"
           if [ "$COMMIT_MESSAGE" != "$expected" ]; then
@@ -75,6 +77,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$REVIEWED_COMMIT"
           grep -qx 'name = "stockpilot-ask-owner"' worker/wrangler.ask-owner.toml
           grep -qx 'AI_ENABLED = "false"' worker/wrangler.ask-owner.toml
+          grep -qx 'ALLOW_REAL_RECORDS = "false"' worker/wrangler.ask-owner.toml
+          # Photos, receipts and shared memory are switched on by a stage below, never by the config.
+          if grep -qE '^(AI_ATTACHMENTS_ENABLED|AI_CONTINUITY_ENABLED) = "true"' worker/wrangler.ask-owner.toml; then
+            echo "The config switches on attachments or continuity by itself"; exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -158,7 +165,7 @@ jobs:
           else
             names=""; echo "The Worker doesn't exist yet"
           fi
-          if [ "$STAGE" = chat ] || [ "$STAGE" = voice ]; then
+          if [ "$STAGE" = chat ] || [ "$STAGE" = voice ] || [ "$STAGE" = continuity ]; then
             for n in ACCESS_TEAM_DOMAIN ACCESS_AUD AI_OWNERS OPENAI_API_KEY USER_KEY_PEPPER STATE_SIGNING_KEY; do
               [[ " $names " == *" $n "* ]] || { echo "Stage $STAGE needs the secret $n first (see the proposal); nothing uploaded"; exit 1; }
             done
@@ -170,12 +177,15 @@ jobs:
             closed|off) vars=() ;;
             chat) vars=(--var AI_ENABLED:true) ;;
             voice) vars=(--var AI_ENABLED:true --var AI_VOICE_DAY_MINUTES:5 --var AI_VOICE_MONTH_MINUTES:15) ;;
+            continuity) vars=(--var AI_ENABLED:true --var AI_VOICE_DAY_MINUTES:5 --var AI_VOICE_MONTH_MINUTES:15
+              --var CONSENT_VERSION:2027-01-v2 --var AI_CONTINUITY_ENABLED:true --var AI_ATTACHMENTS_ENABLED:false) ;;
             *) echo "Unknown stage"; exit 1 ;;
           esac
           case "$STAGE" in
             closed|off) echo "Stage $STAGE: AI off, voice 0 minutes, app $REVIEWED_COMMIT" ;;
             chat) echo "Stage chat: AI chat ON (paid), voice 0 minutes, app $REVIEWED_COMMIT" ;;
             voice) echo "Stage voice: AI chat ON and voice ON, 5 minutes a day and 15 a month (paid), app $REVIEWED_COMMIT" ;;
+            continuity) echo "Stage continuity: AI chat ON and voice ON, 5 minutes a day and 15 a month, shared memory between voice and text ON, consent 2027-01-v2, attachments OFF (paid), app $REVIEWED_COMMIT" ;;
           esac
           npx wrangler deploy -c wrangler.ask-owner.toml "${vars[@]}"
       - name: Generate the two server keys if the Worker has none yet (values never shown)
