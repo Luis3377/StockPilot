@@ -2,12 +2,13 @@
 // creation, renewals and close now belong to the signed-in gateway (§9).
 import type { CalcContext } from '../insights/calculations';
 import { salesEnabled } from '../lib/modes';
-import { CONSENT_VERSION, type Gateway, type Status } from '../ai/assistant/gateway';
+import { formatQuote, type Quote } from '../ai/assistant/quote';
+import { hasContinuity, type Gateway, type Status } from '../ai/assistant/gateway';
 import type { Card } from '../ai/assistant/drafts';
 import { ToolSession } from '../ai/assistant/session';
 import { toolEvents } from './events';
 
-export type Caption = { who: 'You' | 'StockPilot'; text: string };
+export type Caption = { who: 'You' | 'StockPilot'; text: string; complete?: boolean };
 export type VoiceState = {
   phase: 'Connecting' | 'Listening' | 'Thinking' | 'Speaking' | 'Reconnecting';
   muted: boolean;
@@ -17,6 +18,7 @@ export type VoiceState = {
   cards: Card[];
 };
 type Options = {
+  quote?: Quote;
   gateway: Gateway; status: Status; ctx: CalcContext; dataset: string; audio: HTMLAudioElement;
   cards: Card[]; update: (state: VoiceState) => void;
   settled: (result?: Promise<unknown>) => void;
@@ -29,10 +31,12 @@ export function availableSeconds(s: Status) {
   const value = Math.min(v.day.limit - v.day.used, v.month.limit - v.month.used, s.limits.voice.maxCallSeconds);
   return Number.isSafeInteger(value) && value >= s.limits.voice.blockSeconds ? value : 0;
 }
-export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update, ended, settled }: Options) {
-  if (dataset !== 'demo' || !status.enabled || !availableSeconds(status) || status.consent.given !== CONSENT_VERSION) {
+export function beginVoice({ quote, gateway, status, ctx, dataset, audio, cards, update, ended, settled }: Options) {
+  if (dataset !== 'demo' || !status.enabled || !availableSeconds(status) || status.consent.given !== status.consent.required) {
     throw Error('Voice unavailable');
   }
+  if (quote && !hasContinuity(status)) throw Error('continuity_off');
+  const contextText = quote && formatQuote(quote);
   const tools = new ToolSession(ctx, cards);
   const controller = new AbortController();
   const { signal } = controller;
@@ -78,7 +82,7 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
     update({ ...state });
   }
   function closeServer(id: string) {
-    return gateway.voice('close', { callId: id }, AbortSignal.timeout(12000)).catch(async error => {
+    return gateway.voice('close', { callId: id }, AbortSignal.timeout(12000), status.consent.required).catch(async error => {
       if (error.message !== 'not_found') throw error;
       // A second tab already ended this specific call. Refresh rather than
       // reusing its reserved seconds or closing a newer call.
@@ -121,7 +125,7 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
     if (seconds !== state.seconds) { state.seconds = seconds; show(); }
     if (left > 20 || !ready || state.finalBlock || renewing || reconnect || document.hidden) return;
     renewing = true;
-    gateway.voice('renew', { callId }, signal).then(data => {
+    gateway.voice('renew', { callId }, signal, status.consent.required).then(data => {
       if (!signal.aborted) {
         if (Date.now() >= until) return end('Voice time ended. Microphone off.');
         block(data);
@@ -148,11 +152,20 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
       if (msg.type === 'error') return end('Voice interrupted. Microphone off.');
       if (msg.type === 'session.started' && !ready) {
         clearTimeout(timeout);
+        // Keep the quote out of session instructions. It precedes every
+        // tool continuation and cannot itself start a paid response.
+        if (contextText) channel!.send(JSON.stringify({ type: 'response.item.create',
+          item: { type:'message', role:'user', content:[{type:'input_text', text:contextText}] } }));
         ready = true;
         show('Listening');
         tick();
       }
       if (!ready) return;
+      const last = state.captions.at(-1);
+      if (last?.who === 'StockPilot' && !interrupted && (msg.type === 'session.output_transcript.done' ||
+          (msg.type === 'response.event' && msg.event?.type === 'response.completed'))) {
+        state.captions = [...state.captions.slice(0,-1), { ...last, complete:true }];
+      }
       if (msg.type === 'response.event') {
         handle(msg);
         if (msg.event?.type === 'response.created') { clearTimeout(silence); show('Thinking'); }
@@ -180,6 +193,10 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
     } catch { end('Voice connection interrupted.'); }
   }
   async function start() {
+    if (quote) {
+      await gateway.confirmContinuity(status, signal);
+      signal.throwIfAborted();
+    }
     const pc = peer = new RTCPeerConnection();
     pc.onconnectionstatechange = () => {
       if (signal.aborted) return;
@@ -220,7 +237,7 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
     const context = { mode: ctx.settings.mode, currency: ctx.settings.currency, salesEnabled: salesEnabled(ctx.settings), today: ctx.today, dataset };
     // If the user leaves while the server creates a session, close its exact ID on arrival.
     starting = true;
-    const data = await gateway.voice('session', { offer, context }, AbortSignal.timeout(22000));
+    const data = await gateway.voice('session', { offer, context }, AbortSignal.timeout(22000), status.consent.required);
     if (!data.callId || typeof data.callId !== 'string') throw Error('Missing call');
     callId = data.callId;
     if (signal.aborted) return settled(closeServer(callId));
@@ -261,6 +278,8 @@ export function beginVoice({ gateway, status, ctx, dataset, audio, cards, update
       clearTimeout(silence);
       sounding = false;
       interrupted = true;
+      const last = state.captions.at(-1);
+      if (last?.who === 'StockPilot') state.captions = [...state.captions.slice(0,-1), { ...last, complete:false }];
       newInput = false;
       audio.muted = true;
       show('Listening');

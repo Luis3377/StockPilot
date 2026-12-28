@@ -8,7 +8,9 @@ import { Reply } from './Reply';
 
 type Action = { kind: 'rename' | 'delete' | 'view'; id: string } | { kind: 'clear' };
 
-export function ChatHistory({ disabled }: { disabled: boolean }) {
+export function ChatHistory({ disabled, resume, canResume }: {
+  disabled: boolean; resume: (thread: Thread) => void; canResume: (thread: Thread) => boolean;
+}) {
   const { assistant, update, turns } = useAskChat();
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<Thread[]>([]);
@@ -44,7 +46,7 @@ export function ChatHistory({ disabled }: { disabled: boolean }) {
         else deleteThread(action.id);
         if (assistant?.thread && (action.kind === 'clear' || action.id === assistant.thread)) {
           // Leave unsaved cards, local conversations and the message being typed alone.
-          update({ assistant: { ...assistant, thread: undefined, history: [] },
+          update({ assistant: { ...assistant, thread: undefined, history: [], carry: undefined, recent: [] },
             turns: turns.filter(t => !t.ai || t.voice) });
         }
       }
@@ -63,6 +65,10 @@ export function ChatHistory({ disabled }: { disabled: boolean }) {
           <Button size="sm" onClick={back}>All chats</Button>
           <h3 className="break-words text-base font-semibold">{thread.title}</h3>
           <p className="text-ink-2">Saved text only. These earlier answers may be out of date.</p>
+          {canResume(thread) ? <Button variant="primary" onClick={() => {
+            setOpen(false);
+            resume(thread);
+          }}>Continue chat</Button> : <p>Read-only. To continue, use the same demo, account, mode and currency with AI on. Finish current drafts first.</p>}
           {thread.turns.map((turn, i) => <div key={i} className="space-y-2 break-words">
             <p className="ml-auto w-fit max-w-[90%] whitespace-pre-wrap rounded-xl bg-accent-soft px-3 py-2">{turn.text}</p>
             <Reply turn={{ ...turn, id: i }} last={false} />

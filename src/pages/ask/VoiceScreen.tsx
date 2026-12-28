@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AudioLines, Captions, ChevronDown, MessageCircle, Mic, MicOff, PhoneOff } from 'lucide-react';
 import { availableSeconds, beginVoice, type VoiceState } from '../../ownerVoice/live';
 import type { Gateway, Status } from '../../ai/assistant/gateway';
+import type { Quote } from '../../ai/assistant/quote';
 import type { Card } from '../../ai/assistant/drafts';
 import { store } from '../../data/store';
 import { calcContext } from '../../insights/calculations';
@@ -36,8 +37,8 @@ function Wave() {
 }
 const wave = <Wave />;
 
-export function VoiceScreen({ gateway, status, cards, renderCards, finish, settled }: {
-  gateway: Gateway; status: Status; cards: Card[]; renderCards: (cards: Card[]) => ReactNode;
+export function VoiceScreen({ quote, gateway, status, cards, renderCards, finish, settled }: {
+  quote?: Quote; gateway: Gateway; status: Status; cards: Card[]; renderCards: (cards: Card[]) => ReactNode;
   settled: (result?: Promise<unknown>) => void;
   finish: (state?: VoiceState, message?: string) => void;
 }) {
@@ -68,7 +69,7 @@ export function VoiceScreen({ gateway, status, cards, renderCards, finish, settl
     if (call.current || document.hidden) return;
     const { data, settings, dataset } = store.getState();
     try {
-      call.current = beginVoice({ gateway, status, cards, settled, dataset, audio: audio.current!,
+      call.current = beginVoice({ quote, gateway, status, cards, settled, dataset, audio: audio.current!,
         ctx: calcContext(data, settings, todayISO()), update: setView,
         ended: (state, message, taken) => {
           call.current = null;
@@ -84,7 +85,7 @@ export function VoiceScreen({ gateway, status, cards, renderCards, finish, settl
   async function closeOther() {
     setClosing(true);
     try {
-      const close = gateway.voice('close', {}, AbortSignal.timeout(12000));
+      const close = gateway.voice('close', {}, AbortSignal.timeout(12000), status.consent.required);
       settled(close);
       const result = await close;
       if (typeof BroadcastChannel === 'function') {

@@ -3,10 +3,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { validAllowance, type Allowance } from '../../ai/assistant/stream';
 import { availableSeconds, type VoiceState } from '../../ownerVoice/live';
 import { VoiceScreen } from './VoiceScreen';
-import { CONSENT_VERSION, Gateway, type Status } from '../../ai/assistant/gateway';
+import { QuoteReview, type Review } from './QuoteReview';
+import { makeQuote, type Quote, type Pair } from '../../ai/assistant/quote';
+import { hasContinuity, Gateway, type Status } from '../../ai/assistant/gateway';
 import { assumedZero, stale, stockWarnings, type Card } from '../../ai/assistant/drafts';
 import { store, useAppState } from '../../data/store';
-import { appendText } from '../../ai/assistant/history';
+import { appendText, chatScope, sameScope, threads, HISTORY_KEY, GENERATION_KEY, type Thread } from '../../ai/assistant/history';
 import { ChatHistory } from './ChatHistory';
 import { BulkReview } from './BulkReview';
 import { Attachments } from './Attachments';
@@ -17,7 +19,7 @@ import { useMoney } from '../../lib/hooks';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { useDialogs } from '../dialogs/DialogHub';
-import { useAskChat, type Turn } from './AskOutlet';
+import { useAskChat, type AssistantState, type Turn } from './AskOutlet';
 
 const gateway = new Gateway((url, init) => fetch(url, init));
 export type AssistantControls = {
@@ -40,7 +42,7 @@ export type AssistantControls = {
 function Consent({ status, busy, agree, withdraw, close }: {
   status: Status; busy: boolean; agree: () => void; withdraw: () => void; close: () => void;
 }) {
-  const given = status.consent.given === CONSENT_VERSION;
+  const given = status.consent.given === status.consent.required;
   const remaining = (b: Status['allowance']['day']) => {
     const cents = Math.floor(Math.max(0, b.limitMicros - b.usedMicros) / 10000);
     return '$' + (cents / 100).toFixed(2);
@@ -49,9 +51,10 @@ function Consent({ status, busy, agree, withdraw, close }: {
   return <Dialog open title="Use AI for this demo?" onClose={close} size="sm" confirmDiscard={false}>
     <div className="space-y-4 text-sm">
       <p>When you choose AI, StockPilot sends your AI messages, earlier AI turns in this chat and relevant demo results to OpenAI through StockPilot. Leave personal details out.</p>
+      {status.features.continuity && <p>With your permission, recent typed messages can go into a voice call, and completed voice captions can go with your next typed question. You can also continue a saved demo chat. We show the excerpt and unsaved draft labels and IDs before sharing. Included context can be sent again with later messages in the same chat. You can decline.</p>}
       <p>OpenAI may keep what you share for up to 30 days to check for misuse. A longer period may be required by law.</p>
       <p>Completed AI text chats are saved in this browser. Anyone using this browser profile can read them. Delete them in Chat history.</p>
-      {status.features.voice && <p>Starting a voice call shares audio and demo results with OpenAI. Silent time also uses your allowance. Voice captions stay in memory only.</p>}
+      {status.features.voice && <p>Starting a voice call shares audio and demo results with OpenAI. Silent time also uses your allowance. StockPilot keeps captions in memory only.</p>}
       <p>AI may make mistakes. Check every card in the review form before saving. AI use counts against your allowance. You can keep using local answers.</p>
       <div className="space-y-1 rounded-xl bg-surface-2 p-3">
         <strong>AI allowance left</strong>
@@ -113,10 +116,13 @@ function Cards({ cards, disabled, remove }: { cards: Card[]; disabled: boolean; 
   });
 }
 
-const empty = { thread: undefined, history: [], cards: [], active: false };
+const empty: AssistantState = { thread: undefined, history: [], cards: [], active: false };
 const unavailable = 'AI unavailable. Local answers are on.';
 export function Assistant({ children }: { children: (controls: AssistantControls) => ReactNode }) {
   const { turns, session, assistant = empty, update, words } = useAskChat();
+  const { money } = useMoney();
+  const [review, setReview] = useState<Review>();
+  const [voiceQuote, setVoiceQuote] = useState<Quote>();
   const [settling, setSettling] = useState(false);
   const [calling, setCalling] = useState(false);
   const [status, setStatus] = useState<Status>();
@@ -129,7 +135,71 @@ export function Assistant({ children }: { children: (controls: AssistantControls
   const controller = useRef<AbortController | null>(null);
   const current = useRef<AbortController | null>(null);
   const locked = !!(session?.draft || session?.pending || session?.clarification);
-  const active = !locked && !!status && assistant.active && status.consent.given === CONSENT_VERSION;
+  const active = !locked && !!status && assistant.active && status.consent.given === status.consent.required;
+
+  const scopeFor = (s?: Status) => {
+    const { dataset, settings } = store.getState();
+    return dataset === 'demo' && hasContinuity(s) ? chatScope(s!.userScope!,settings.mode,settings.currency) : undefined;
+  };
+  const scope = assistant.scope;
+  function canResume(thread: Thread) {
+    return active && sameScope(scopeFor(status), thread.scope) && !assistant.cards.length && !words.trim() && !locked;
+  }
+  function resume(thread: Thread) {
+    if (!canResume(thread)) return;
+    const scope = scopeFor(status);
+    if (!sameScope(scope,thread.scope)) return;
+    const pairs = thread.turns.map(t => ({user:t.text,assistant:t.reply}));
+    update({ assistant: { ...empty, scope, active:true, thread:thread.id, carry:{source:'saved_demo',pairs} },
+      session:undefined, words:'', turns:thread.turns.map((t,i) => ({id:i+1, ai:true, text:t.text, reply:t.reply})) });
+    setNotice('Saved text reopened. Check older figures before relying on them.');
+  }
+
+  function offer(message?: string) {
+    if (!active || review || calling || pending) return;
+    if (assistant.scope && !sameScope(assistant.scope,scopeFor(status))) return;
+    const source = assistant.carry?.source ?? 'text';
+    const pairs = assistant.carry?.pairs ?? assistant.recent ?? [];
+    const refs = assistant.cards.slice(0,20).map(c => ({
+      id:c.id, label:(c.kind + ' · ' + c.fields.quantity + ' × ' +
+        (c.kind === 'purchase' ? c.item.name : c.name) + ' · ' + money(c.total)).slice(0,80),
+    }));
+    const quote = hasContinuity(status) && (!message || assistant.carry)
+      ? makeQuote(source, pairs, refs) : undefined;
+    if (quote) setReview({ quote,message });
+    else if (message) void send(message);
+    else { setVoiceQuote(undefined); setCalling(true); }
+  }
+  function decide(include: boolean) {
+    if (!review) return;
+    if (assistant.scope && !sameScope(assistant.scope,scopeFor(status))) {
+      setReview(undefined);
+      return;
+    }
+    setReview(undefined);
+    const quote = include ? review.quote : undefined;
+    if (review.message) void send(review.message, quote);
+    else { setVoiceQuote(quote); setCalling(true); }
+  }
+
+  useEffect(() => {
+    if (!assistant.scope) return;
+    function sync(e?: StorageEvent) {
+      if (e?.key && e.key !== HISTORY_KEY && e.key !== GENERATION_KEY) return;
+      try {
+        if (sameScope(assistant.scope,scopeFor(status)) && (!assistant.thread ||
+            threads().some(t => t.id === assistant.thread && sameScope(t.scope,assistant.scope)))) return;
+      } catch { /* unreadable history cannot supply context */ }
+      current.current?.abort('changed');
+      setReview(undefined);
+      setVoiceQuote(undefined);
+      setCalling(false);
+      update({ assistant:{...empty, cards:assistant.cards}, turns:turns.filter(t => !t.ai) });
+    }
+    if (status && !checking) sync();
+    window.addEventListener('storage',sync);
+    return () => window.removeEventListener('storage',sync);
+  }, [assistant,status,checking]);
 
   useLayoutEffect(() => () => {
     current.current?.abort();
@@ -167,16 +237,22 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     setSaving(true);
     const timer = setTimeout(() => op.abort(), 10000);
     try {
-      if (withdraw) await gateway.withdraw(op.signal);
-      else if (status.consent.given !== CONSENT_VERSION) await gateway.agree(op.signal);
+      const version = status.consent.required;
+      if (withdraw) await gateway.withdraw(op.signal, version);
+      else if (status.consent.given !== version) await gateway.agree(op.signal, version);
       op.signal.throwIfAborted();
-      setStatus({ ...status, consent: { ...status.consent, given: withdraw ? null : CONSENT_VERSION } });
-      update({ assistant: { ...assistant, active: !withdraw, history: withdraw ? [] : assistant.history } });
+      const next = { ...status, consent: { ...status.consent, given: withdraw ? null : version } };
+      setStatus(next);
+      setReview(undefined);
+      setVoiceQuote(undefined);
+      update({ assistant: withdraw ? { ...empty, cards:assistant.cards } : { ...assistant, active:true, scope:scopeFor(next) } });
       setNotice(withdraw ? 'Consent withdrawn. Local answers are on.' : '');
     } catch {
       if (!controller.current) return;
       setStatus(undefined);
-      local('Couldn’t confirm the consent change. Local answers are on.');
+      if (withdraw) update({assistant:{...empty, cards:assistant.cards}});
+      else update({assistant:{...assistant,active:false}});
+      setNotice('Couldn’t confirm the consent change. Local answers are on.');
     } finally {
       clearTimeout(timer);
       setSaving(false);
@@ -184,7 +260,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     }
   }
 
-  async function send(text: string) {
+  async function send(text: string, quote?: Quote) {
     if (!status || !active || current.current || consent || locked) return;
     const { data, settings, dataset } = store.getState();
     if (dataset !== 'demo') return;
@@ -202,7 +278,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     });
     try {
       const result = await gateway.chat({ ctx: calcContext(data, settings, todayISO()), dataset, status, text,
-        cards: assistant.cards, history: assistant.history, signal,
+        cards: assistant.cards, history: assistant.history, signal, quote,
         progress: name => {
           if (signal.aborted) return;
           setProgress(name.startsWith('propose_') ? 'Preparing a draft…' :
@@ -215,9 +291,10 @@ export function Assistant({ children }: { children: (controls: AssistantControls
         } });
       signal.throwIfAborted();
       let thread = assistant.thread;
-      try { thread = appendText(thread, { text, reply: result.reply }); }
+      try { thread = appendText(thread, { text, reply: result.reply }, scope); }
       catch { setNotice('This answer is available here but couldn’t be saved in this browser.'); }
-      update({ assistant: { active: true, cards: result.cards, history: result.history, thread },
+      const recent = hasContinuity(status) ? [...(assistant.recent ?? []), {user:text,assistant:result.reply}].slice(-6) : [];
+      update({ assistant: { active: true, cards: result.cards, history: result.history, thread, scope, recent },
         turns: [...turns, { ...turn, reply: result.reply }].slice(-30), words: '' });
       setStatus({ ...status, allowance: result.allowance });
     } catch (error) {
@@ -238,12 +315,20 @@ export function Assistant({ children }: { children: (controls: AssistantControls
 
   function finished(state?: VoiceState, message = '') {
     setCalling(false);
+    setVoiceQuote(undefined);
     setNotice(message);
     if (state && (state.captions.length || state.cards !== assistant.cards)) {
       const transcript = state.captions.map(line => line.who + ' · ' + line.text).join('\n');
       const turn = { id: (turns.at(-1)?.id ?? 0) + 1, ai: true, voice: true, text: 'Voice call',
         reply: transcript || 'Call finished. Review drafts below.' };
-      update({ turns: [...turns, turn].slice(-30), assistant: { ...assistant, cards: state.cards } });
+      const pairs: Pair[] = [];
+      for (const [i,line] of state.captions.entries()) {
+        const prior = state.captions[i-1];
+        if (line.who === 'StockPilot' && line.complete && prior?.who === 'You')
+          pairs.push({user:prior.text,assistant:line.text});
+      }
+      const carry = hasContinuity(status) ? {source:'voice' as const, pairs:pairs.slice(-6)} : undefined;
+      update({ turns: [...turns, turn].slice(-30), assistant: { ...assistant, carry, cards: state.cards } });
     }
   }
   async function settled(result?: Promise<unknown>) {
@@ -269,7 +354,8 @@ export function Assistant({ children }: { children: (controls: AssistantControls
   }
   const canCall = active && !settling && status && availableSeconds(status) > 0 && !pending && !saving && !checking;
   const header = <>
-    {calling && status && <VoiceScreen gateway={gateway} status={status} cards={assistant.cards}
+    {review && <QuoteReview review={review} decide={decide} cancel={() => setReview(undefined)} />}
+    {calling && status && <VoiceScreen quote={voiceQuote} gateway={gateway} status={status} cards={assistant.cards}
       renderCards={list => <Cards cards={list} disabled />} finish={finished} settled={settled} />}
     {status ? <button type="button" role="switch" aria-label="AI" aria-checked={active} disabled={!!pending || saving || checking || locked}
       className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl px-1 text-xs font-semibold disabled:opacity-50"
@@ -280,7 +366,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
       </span>
     </button> : <button type="button" disabled={checking || !!pending} className="min-h-9 shrink-0 text-xs text-accent-text"
       onClick={() => { local(); check(); }}>{checking ? 'Checking…' : 'Retry AI'}</button>}
-    <ChatHistory disabled={!!pending || saving || calling} />
+    <ChatHistory resume={resume} canResume={canResume} disabled={!!pending || saving || calling} />
     {consent && status && <Consent status={status} busy={saving}
       close={() => { if (!saving) setConsent(false); }} agree={() => permission(false)} withdraw={() => permission(true)} />}
   </>;
@@ -298,7 +384,7 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     (close: () => void) => <Attachments status={status} gateway={gateway} close={close}
       spent={allowance => setStatus(s => s && { ...s, allowance })} /> : undefined;
   return children({ header, active, attachments, suggestions, reply: (turn, last, prepare) =>
-    <Reply turn={turn} last={last} prepare={prepare} />, voice: canCall ? () => setCalling(true) : undefined, cards, hasCards: !!assistant.cards.length, pending, send,
+    <Reply turn={turn} last={last} prepare={prepare} />, voice: canCall ? () => offer() : undefined, cards, hasCards: !!assistant.cards.length, pending, send: offer,
     stop: () => current.current?.abort('stopped'), limit: active ? status!.limits.maxMessageChars : 400,
     notice: (pending && progress) || notice || (locked ? 'Finish your local draft to switch to AI.' : '') });
 }
