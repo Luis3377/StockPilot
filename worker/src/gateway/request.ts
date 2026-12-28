@@ -3,12 +3,14 @@
 // must carry a valid signature for this person; tool results must answer the server's calls.
 
 import { MAX_TOOL_OUTPUT_CHARS, type RequestLimits } from './config';
+import { QUOTE_LIMITS, quoteBytes, quoteProblem, type Quote } from './continuity';
 import type { ItemSigner } from './sign';
 
 export type Entry =
   | { type: 'message'; role: 'user'; content: string }
   | { type: 'server_item'; sig: string; item: Record<string, unknown> }
-  | { type: 'function_call_output'; call_id: string; output: string };
+  | { type: 'function_call_output'; call_id: string; output: string }
+  | Quote;
 
 export interface ChatContext {
   mode: 'reseller' | 'collector' | 'business';
@@ -24,6 +26,14 @@ export interface ChatRequest {
   context: ChatContext;
   /** Tool rounds already answered since the latest user message. */
   rounds: number;
+  /** Quote entries (contract §12) and their bytes, for the logs. */
+  quotes: number;
+  quoteBytes: number;
+}
+
+export interface ParseOptions {
+  /** AI_CONTINUITY_ENABLED: quote entries are accepted (contract §12). */
+  continuity?: boolean;
 }
 
 export type Refusal = { ok: false; status: 400 | 413 | 422; code: 'invalid_request' | 'request_too_large' | 'tool_rounds_exceeded'; detail: string };
@@ -47,9 +57,12 @@ export function realDate(value: unknown): value is string {
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
 
-function entry(v: unknown, limits: RequestLimits): Entry | string {
+function entry(v: unknown, limits: RequestLimits, options: ParseOptions): Entry | string {
   if (!isObject(v)) return 'an entry is not an object';
   switch (v.type) {
+    case 'quote':
+      if (!options.continuity) return 'continuity_off';
+      return quoteProblem(v) === null ? (v as unknown as Quote) : 'quote';
     case 'message':
       if (!exactKeys(v, ['type', 'role', 'content']) || v.role !== 'user') return 'only user messages may be sent';
       if (typeof v.content !== 'string' || !v.content.trim()) return 'a message is empty';
@@ -78,8 +91,27 @@ export function parseContext(v: unknown): ChatContext | null {
   return v as unknown as ChatContext;
 }
 
+/**
+ * Contract §12.2: each quote is followed, after any further quotes, by a user message (so never last
+ * and never inside a tool round), none quotes typed turns, and together they hold at most 4,096
+ * bytes, 6 pairs and 20 drafts, with drafts only on the last quote.
+ */
+function quotesProblem(entries: Entry[]): string | null {
+  const quotes = entries.flatMap((e, i) => (e.type === 'quote' ? [{ q: e, i }] : []));
+  for (const { q, i } of quotes) {
+    const next = entries.slice(i + 1).find((e) => e.type !== 'quote');
+    if (next?.type !== 'message') return 'a quote must come immediately before a user message';
+    if (q.source === 'text') return 'typed turns are already in the conversation';
+  }
+  if (quotes.reduce((n, { q }) => n + quoteBytes(q), 0) > QUOTE_LIMITS.maxBytes) return 'quotes over 4,096 bytes';
+  if (quotes.reduce((n, { q }) => n + q.pairs.length, 0) > QUOTE_LIMITS.maxPairs) return 'more than 6 quoted pairs';
+  if (quotes.reduce((n, { q }) => n + q.drafts.length, 0) > QUOTE_LIMITS.maxDrafts) return 'more than 20 quoted drafts';
+  if (quotes.slice(0, -1).some(({ q }) => q.drafts.length > 0)) return 'only the last quote may carry drafts';
+  return null;
+}
+
 /** Shape and size checks; no signatures yet (see verifyConversation). */
-export function parseChatRequest(body: string, limits: RequestLimits): Parsed {
+export function parseChatRequest(body: string, limits: RequestLimits, options: ParseOptions = {}): Parsed {
   if (new TextEncoder().encode(body).length > limits.maxRequestBytes) return refuse('request is too large', 413, 'request_too_large');
   let raw: unknown;
   try {
@@ -93,13 +125,18 @@ export function parseChatRequest(body: string, limits: RequestLimits): Parsed {
   if (raw.items.length > limits.maxItems) return refuse('too many items', 413, 'request_too_large');
   const entries: Entry[] = [];
   for (const item of raw.items) {
-    const parsed = entry(item, limits);
+    const parsed = entry(item, limits, options);
     if (typeof parsed === 'string') return refuse(parsed);
     entries.push(parsed);
   }
+  if (quotesProblem(entries)) return refuse('quote');
   const ctx = parseContext(raw.context);
   if (!ctx) return refuse('context is malformed');
-  return { ok: true, request: { turnId: raw.turnId, entries, context: ctx, rounds: 0 } };
+  const quotes = entries.filter((e): e is Quote => e.type === 'quote');
+  return {
+    ok: true,
+    request: { turnId: raw.turnId, entries, context: ctx, rounds: 0, quotes: quotes.length, quoteBytes: quotes.reduce((n, q) => n + quoteBytes(q), 0) },
+  };
 }
 
 /**
@@ -122,7 +159,7 @@ export async function verifyConversation(request: ChatRequest, userKey: string, 
     } else if (e.type === 'function_call_output') {
       if (!calls.has(e.call_id) || answered.has(e.call_id)) return refuse('a tool result answers no open call');
       answered.add(e.call_id);
-    } else {
+    } else if (e.type === 'message') {
       lastUser = i;
     }
   }

@@ -14,6 +14,7 @@ import type { LiveUpstream } from './voice';
 import { closeAllCalls, voiceClose, voiceRenew, voiceStart } from './voiceRoutes';
 import { outputText, providerBody, providerErrorCode, readProviderStream, type Provider } from './openai';
 import { parseChatRequest, verifyConversation } from './request';
+import { userScopeFor } from './continuity';
 import type { ItemSigner } from './sign';
 import { HEADERS, MESSAGES, failure, json, readBody } from './http';
 
@@ -60,6 +61,9 @@ export interface LogEntry {
   items?: number;
   fieldsReplaced?: number;
   itemsOmitted?: number;
+  /** Chat: quote entries (contract §12) and their bytes. Never the quoted words, labels or draft IDs. */
+  quotes?: number;
+  quoteBytes?: number;
 }
 
 export interface GatewayDeps {
@@ -186,11 +190,13 @@ async function statusBody(deps: GatewayDeps, me: Identity, reason: string | null
     contractVersion: CONTRACT_VERSION,
     enabled,
     reason,
-    features: { chat: enabled, voice: enabled && voice, attachments: enabled && config.attachments.ready },
+    features: { chat: enabled, voice: enabled && voice, attachments: enabled && config.attachments.ready, continuity: enabled && config.continuity },
     voiceReason: !config.voice.ready ? 'not_configured' : voiceOff ? 'close_unconfirmed' : null,
     realRecords: config.allowRealRecords,
     consent: { required: config.consentVersion, given: await deps.ledger.consentOf(me.userKey) },
     user: { label: me.label },
+    // Tags saved chats as this person's (contract §12.5). Issued here only, never accepted.
+    userScope: await userScopeFor(me.email, config.pepper),
     allowance: await deps.ledger.allowance(me.userKey, config.limits, now),
     limits: {
       ...config.request,
@@ -239,11 +245,12 @@ async function chat(request: Request, deps: GatewayDeps, me: Identity, log: (ent
     log({ outcome: 'request_too_large' });
     return failure('request_too_large');
   }
-  const parsed = parseChatRequest(body, config.request);
+  const parsed = parseChatRequest(body, config.request, { continuity: config.continuity });
   if (!parsed.ok) {
-    log({ outcome: parsed.code });
+    log({ outcome: parsed.detail === 'continuity_off' || parsed.detail === 'quote' ? parsed.code + ':' + parsed.detail : parsed.code });
     return failure(parsed.code, { detail: parsed.detail });
   }
+  const quoteLog = parsed.request.quotes ? { quotes: parsed.request.quotes, quoteBytes: parsed.request.quoteBytes } : {};
   const verified = await verifyConversation(parsed.request, me.userKey, deps.signer, config.request);
   if (!verified.ok) {
     log({ outcome: verified.code + (verified.detail === 'bad_signature' ? ':bad_signature' : '') });
@@ -367,7 +374,7 @@ async function chat(request: Request, deps: GatewayDeps, me: Identity, log: (ent
     } finally {
       clearTimeout(timer);
       if (!settled) settled = await settle(null, reserve);
-      log({ outcome, model: config.model, rounds: verified.rounds, toolCalls, invalidToolCalls: invalid, inputTokens: settled.usage?.inputTokens, outputTokens: settled.usage?.outputTokens, reservedMicros: reserve, costMicros: settled.actual });
+      log({ outcome, model: config.model, rounds: verified.rounds, toolCalls, invalidToolCalls: invalid, inputTokens: settled.usage?.inputTokens, outputTokens: settled.usage?.outputTokens, reservedMicros: reserve, costMicros: settled.actual, ...quoteLog });
       await writer.close().catch(() => {});
     }
   })();

@@ -7,7 +7,8 @@
 
 import type { GatewayConfig } from './config';
 import type { CloseOutcome } from './ledger';
-import { INSTRUCTIONS, contextLine, modelTools } from './openai';
+import { VOICE_QUOTE_RULE } from './continuity';
+import { chatInstructions, contextLine, modelTools } from './openai';
 import type { ChatContext } from './request';
 
 export const LIVE_SESSIONS_URL = 'https://api.openai.com/v1/live/sessions';
@@ -96,14 +97,15 @@ export const VOICE_INSTRUCTIONS = [
 ].join(' ');
 
 /** What the server sends to create a call. The page supplies only its SDP offer. */
-export function liveSessionBody(config: Pick<GatewayConfig, 'model' | 'effort' | 'voice'>, context: ChatContext, sdp: string): string {
+export function liveSessionBody(config: Pick<GatewayConfig, 'model' | 'effort' | 'voice'> & { continuity?: boolean }, context: ChatContext, sdp: string): string {
   const facts = contextLine(context);
   return JSON.stringify({
     session: {
       model: config.voice.model,
       store: false,
       client: { data_channel: { allowed_client_events: ['response.item.create', 'response.create', 'session.close'] } },
-      instructions: VOICE_INSTRUCTIONS + ' ' + facts,
+      // While continuity is on, one fixed sentence about quoted messages; never anything the page sent (§12.3).
+      instructions: VOICE_INSTRUCTIONS + (config.continuity ? ' ' + VOICE_QUOTE_RULE : '') + ' ' + facts,
       delegation: {
         type: 'responses',
         responses: {
@@ -114,7 +116,7 @@ export function liveSessionBody(config: Pick<GatewayConfig, 'model' | 'effort' |
           max_output_tokens: 1000,
           reasoning: { effort: config.effort },
           service_tier: 'default',
-          instructions: INSTRUCTIONS + '\n' + facts + '\nThis is a spoken call: keep answers short enough to say aloud.',
+          instructions: chatInstructions(config.continuity) + '\n' + facts + '\nThis is a spoken call: keep answers short enough to say aloud.',
         },
       },
     },

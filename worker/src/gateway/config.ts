@@ -33,6 +33,7 @@ export interface GatewayEnv {
   AI_VOICE_MODEL?: string;
   AI_VOICE_MAX_CALL_MINUTES?: string;
   AI_ATTACHMENTS_ENABLED?: string;
+  AI_CONTINUITY_ENABLED?: string;
   AI_ATTACHMENT_MAX_PAGES?: string;
   AI_PERSON_DOCUMENTS_PER_DAY?: string;
 }
@@ -111,6 +112,8 @@ export interface GatewayConfig {
   request: RequestLimits;
   voice: VoiceConfig;
   attachments: AttachmentConfig;
+  /** Quotes between voice and text (contract §12): switched on, and chat ready. */
+  continuity: boolean;
 }
 
 const MICROS = 1_000_000;
@@ -220,6 +223,7 @@ export function loadGatewayConfig(env: GatewayEnv): GatewayConfig {
   return {
     voice,
     attachments,
+    continuity: problems.length === 0 && text(env.AI_CONTINUITY_ENABLED) === 'true',
     ready: problems.length === 0,
     problems,
     access,

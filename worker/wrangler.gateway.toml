@@ -34,6 +34,8 @@ AI_MAX_OUTPUT_TOKENS = "1500"
 # Demo and practice records only, until the owner approves sending real inventory.
 ALLOW_REAL_RECORDS = "false"
 CONSENT_VERSION = "2027-01-v1"
+# Quotes between voice and text (contract §12). OFF: needs a new consent version and the owner's go.
+AI_CONTINUITY_ENABLED = "false"
 # Dollar caps, enforced before every call (the total can't be set above $100 in code).
 AI_TOTAL_MONTH_USD = "10"
 AI_TOTAL_DAY_USD = "2"
