@@ -78,18 +78,18 @@ export class StorageTooNewError extends Error {
 }
 
 /**
- * Opens the database at `version` (undefined: whatever version it has now). On an upgrade, creates
+ * Opens the database at `version`, never without one. On an upgrade, creates
  * the stores that are missing (from nothing, or from version 1, the Oct 2026 release: the stores are
  * the same, so no record is read, changed or moved) and runs `write` in the upgrade itself.
  */
 function openAt(
   factory: IDBFactory,
-  version: number | undefined,
+  version: number,
   events: StorageEvents,
   write?: (tx: IDBTransaction) => void,
 ): Promise<{ db: IDBDatabase; upgraded: boolean }> {
   return new Promise((resolve, reject) => {
-    const req = version === undefined ? factory.open(DB_NAME) : factory.open(DB_NAME, version);
+    const req = factory.open(DB_NAME, version);
     let upgraded = false;
     let blocked = false;
     let failed: unknown = null;
@@ -131,15 +131,13 @@ async function openForThisBuild(factory: IDBFactory, events: StorageEvents): Pro
   }
 }
 
-/** Reopens after another tab changed the version, at whatever version it has now. */
-async function reopen(factory: IDBFactory, events: StorageEvents): Promise<IDBDatabase> {
-  const { db } = await openAt(factory, undefined, events);
-  if (db.version > NEWEST_KNOWN || db.version < DB_VERSION) {
-    db.close();
-    throw new StorageTooNewError();
-  }
-  return db;
-}
+/**
+ * Reopens after another tab changed the version (or this tab's raise failed), as when opening: 2,
+ * or 3 if it's there now. Never without a version number, which would create a version-1 database
+ * the pre-guard release could open if the database were gone. Behind another tab's raise, the open
+ * at 2 waits for that upgrade, then fails, and the open at 3 succeeds.
+ */
+const reopen = openForThisBuild;
 
 export class IndexedDbStorage implements StorageAdapter {
   readonly kind = 'indexeddb' as const;
