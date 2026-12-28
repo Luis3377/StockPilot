@@ -2,6 +2,22 @@
 
 _Last updated: 2026-12-28 (owner-only AI test stage chat uploaded after Luis's approval, voice off; continuity candidate `claude/ai-next` @ `0f7adb9`, not uploaded; before that: stage closed live and verified by Cowork at its own address; price-paid database guard built on `claude/price-paid` @ `9784da9`, not shipped; continuity server side built and switched off on `claude/ai-core` @ `dda4b3d`; live beta still `12e628e`)_
 
+## Owner test stage voice verified; stage continuity prepared · 2026-12-28
+
+- **Stage voice is verified by Cowork:** chat and voice on, attachments and real records off, 300
+  seconds a day and 900 a month, 0 used. Luis has the call script.
+- **Stage continuity is prepared, not pushed:** `claude/ask-owner-continuity` @ `70b29c0` (app
+  `59e783a`, consent `2027-01-v2`, continuity on, attachments off, the same limits and voice
+  minutes).
+  - `docs/OWNER_STAGE_CONTINUITY.md` says in plain words what `59e783a` changes at the test address
+    compared with `80cd568`, including the price-paid database guard, and why it can't reach the
+    beta's or production's data.
+  - The full browser suite and the rehearsal pass on it.
+  - Luis is asked once voice passes. On his own words, that same commit is pushed to
+    `claude/ask-owner-deploy`.
+- **ChatGPT:** Cowork saw `attachments.spec.ts:403` fail once on `36a1620` alone (12/12 on repeat),
+  and ChatGPT is looking for the cause. It passed in my full run on `59e783a`.
+
 ## Owner test stage voice uploaded; `claude/ai-next` @ `59e783a` · 2026-12-28
 
 - **Stage voice:** Luis approved live voice at 8:28 PM CT, relayed by Cowork. His words: "I approve

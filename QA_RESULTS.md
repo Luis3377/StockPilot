@@ -5,6 +5,21 @@ What was tested, how, and the outcome. Newest first. Defects found are filed in 
 Environment for automated runs (cloud session): Linux, 4 CPUs, Node 22.23, Playwright 1.63,
 Chromium 1243. Projects: `desktop` (1366×900) and `mobile` (iPhone 13 profile on Chromium, touch).
 
+## 2026-12-28 — Stage continuity prepared on `59e783a` (not pushed to the deploy branch)
+
+- **The stage commit:** `claude/ask-owner-continuity` @ `70b29c0`, "Ask owner stage: continuity,
+  app 59e783a", on top of the live deploy branch `f3330ef`. Pushing that branch started only CI. The
+  upload workflow runs only on a push to `claude/ask-owner-deploy`.
+
+| Check | Result |
+| --- | --- |
+| Full browser suite on `59e783a`, desktop + iPhone 13 | 726 passed, 22 skipped, 0 failed, 0 flaky (23 min) |
+| `npm run check` on `59e783a` | Pass |
+| The workflow's build checks on the owner build: AI client present, no test-only hooks, inline script matches the Worker's policy | Pass |
+| The workflow's config checks on `59e783a`: Worker name, AI off, real records off, attachments and continuity not on in the config | Pass |
+| Rehearsal (`scripts/ask-owner-rehearsal`, `claude/ai-next` @ `a8e79f0`, scripts only): stages closed, off, chat and voice as before | All PASS: voice calls, two tabs, phone locked, server cutoff at 65 s, nothing held |
+| Rehearsal, new stage continuity | PASS. Status shows chat, voice and continuity on, attachments off and consent `2027-01-v2`. The owner agrees once to the v2 text. The typed exchange goes into the call in the contract's wording ("typed in the chat"). The call's captions and draft come back with the next typed question, through the bundled Worker ("spoken in a call"), and each only after Include. Uploads are refused. No unexpected request |
+
 ## 2026-12-28 — `claude/ai-next` @ `59e783a`: attachments preparation merged, cost and restock fixes (not uploaded)
 
 ChatGPT's `codex/ai-attachments-owner` @ `36a1620` reviewed and merged on `9191b3f` (clean), then
