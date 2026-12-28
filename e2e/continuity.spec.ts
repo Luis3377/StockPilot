@@ -146,6 +146,8 @@ test('saved demo chat resumes only after preview, with no old signatures or card
   await expect(chat(p)).toContainText('Answer 2');
   expect(quotes(g)[1]).toEqual([{type:'quote',source:'saved_demo',
     pairs:[{user:'Original question',assistant:'Answer 1'}],drafts:[]}]);
+  // The Worker, not the browser, turns the quote into one user message for the model.
+  expect(JSON.stringify(g.sent.at(-1)!.body.input)).toContain('Quoted from earlier in this conversation (from a saved demo chat).');
   expect(JSON.parse((await history(p))!)).toHaveLength(1);
 });
 for (const change of ['another user','reset','legacy'] as const) {
@@ -153,7 +155,7 @@ for (const change of ['another user','reset','legacy'] as const) {
     await setup(p,g);
     await text(p,'Original question');
     await expect(chat(p)).toContainText('Answer 1');
-    if (change==='another user') g.scope = 'B'.repeat(22);
+    if (change==='another user') await g.signInAs('owner@example.com');
     if (change==='legacy') await p.evaluate(()=>{
       const key = 'stockpilot.ask.demo.text.v1', list = JSON.parse(localStorage.getItem(key)!);
       delete list[0].scope;
@@ -177,7 +179,7 @@ test('changing identity during preview blocks the quote before sending the messa
   await call(p);
   await text(p,'Follow-up');
   await expect(button(p,'Include')).toBeVisible();
-  g.scope = 'Z'.repeat(22);
+  await g.signInAs('owner@example.com');
   await click(p,'Include');
   await expect(button(p,'Retry AI')).toBeVisible();
   expect(g.rawChat).toHaveLength(0);
