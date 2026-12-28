@@ -9,8 +9,8 @@ import { loadGatewayConfig } from '../src/gateway/config';
 import { CHROMIUM, base64, jpeg, png, webpLossless, webpLossy } from './attachmentImages';
 import { CONTEXT, ENV, NOW, accessJwt, harness, usage, type Harness } from './gatewayHelpers';
 
-const CONSENT = '2027-01-v1';
-const ON = { ...ENV, AI_ATTACHMENTS_ENABLED: 'true' };
+const CONSENT = '2027-01-v3';
+const ON = { ...ENV, CONSENT_VERSION: CONSENT, AI_ATTACHMENTS_ENABLED: 'true' };
 const REQUEST_ID = '3f2a9c1e-7b4d-4e8a-9c2b-1d3e5f7a9b0c';
 
 const page = (bytes: Uint8Array, mediaType = 'image/jpeg') => ({ mediaType, data: base64(bytes) });
@@ -57,6 +57,24 @@ describe('attachments: off until switched on', () => {
     const r = await extract(h, body([chromium('jpeg')]));
     expect(r.status).toBe(503);
     expect((await r.json()).error.code).toBe('not_configured');
+    expect(h.sent).toHaveLength(0);
+  });
+
+  it.each(['2027-01-v1', '2027-01-v2'])('never unlocks uploads with %s consent', async version => {
+    const h = harness({ ...ON, CONSENT_VERSION: version });
+    expect((await h.request('POST', 'consent', { body: { version } })).status).toBe(200);
+    expect(await (await h.request('GET', 'status')).json()).toMatchObject({ features: { chat: true, attachments: false } });
+    expect((await extract(h, body([chromium('jpeg')]), { consent: version })).status).toBe(503);
+    h.deps.config.consentVersion = CONSENT;
+    h.deps.config.attachments.ready = true;
+    expect((await extract(h, body([chromium('jpeg')]))).status).toBe(403);
+    expect(h.sent).toHaveLength(0);
+  });
+
+  it('keeps uploads demo-only even if other routes allow real records', async () => {
+    const h = await consented({ ...ON, ALLOW_REAL_RECORDS: 'true' });
+    const r = await extract(h, body([chromium('jpeg')], { context: { ...CONTEXT, dataset: 'real' } }));
+    expect((await r.json()).error.code).toBe('real_records_not_allowed');
     expect(h.sent).toHaveLength(0);
   });
 

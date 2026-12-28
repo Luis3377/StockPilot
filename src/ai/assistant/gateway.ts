@@ -1,6 +1,7 @@
 import { checkQuote, quoteBytes, type Quote } from './quote';
 import { decode, type Purpose } from '../attachments/review';
-import type { Limits, Prepared } from '../attachments/media';
+import { ATTACHMENT_CONSENT } from './consent';
+import { bounds, type Limits, type Prepared } from '../attachments/media';
 import type { CalcContext } from '../../insights/calculations';
 import type { DatasetId } from '../../domain/types';
 import { BUILD_ID } from '../../lib/buildInfo';
@@ -32,9 +33,23 @@ export type Turn = {
   signal: AbortSignal; delta: (text: string) => void; progress?: (name: string) => void;
 };
 
+const validScope = (s: Status) => typeof s.userScope === 'string' && /^[A-Za-z0-9_-]{22}$/.test(s.userScope);
+
 export function hasContinuity(s?: Status): boolean {
-  return !!s?.enabled && s.features.continuity === true && s.consent.required === CONTINUITY_CONSENT &&
-    s.consent.given === CONTINUITY_CONSENT && typeof s.userScope === 'string' && /^[A-Za-z0-9_-]{22}$/.test(s.userScope);
+  return !!s?.enabled && s.features.continuity === true && validScope(s) &&
+    [CONTINUITY_CONSENT, ATTACHMENT_CONSENT].includes(s.consent.required) && s.consent.given === s.consent.required;
+}
+
+export class AttachmentsUnavailable extends Error {}
+
+export function canAttach(s: Status, dataset: DatasetId): boolean {
+  if (dataset !== 'demo' || s.features?.attachments !== true || s.consent?.required !== ATTACHMENT_CONSENT ||
+      s.consent.given !== ATTACHMENT_CONSENT || !validScope(s) || !s.limits?.attachments) return false;
+  try {
+    check(s);
+    bounds(s.limits.attachments);
+    return true;
+  } catch { return false; }
 }
 
 // Leave signed items untouched. Only the latest quote can name outstanding
@@ -62,8 +77,9 @@ function fitQuotes(history: History, next: Quote, cards: Card[]): History {
 function check(status: Status) {
   const l = status.limits;
   if (status.contractVersion !== 1 || status.enabled !== true || status.features?.chat !== true ||
-      status.consent?.required !== (status.features.continuity === true ? CONTINUITY_CONSENT : CONSENT_VERSION) ||
-      (status.features.continuity === true && !(typeof status.userScope === 'string' && /^[A-Za-z0-9_-]{22}$/.test(status.userScope))) || typeof status.user?.label !== 'string' ||
+      (status.consent?.required !== ATTACHMENT_CONSENT &&
+        status.consent?.required !== (status.features.continuity === true ? CONTINUITY_CONSENT : CONSENT_VERSION)) ||
+      (status.features.continuity === true && !validScope(status)) || typeof status.user?.label !== 'string' ||
       !validAllowance(status.allowance) || !l ||
       ![l.maxMessageChars, l.maxItems, l.maxRequestBytes, l.maxToolRounds].every(n => Number.isSafeInteger(n) && n > 0)) {
     throw new Error('unavailable');
@@ -103,11 +119,24 @@ export class Gateway {
     return res.json();
   }
 
+  // No file bytes in this check. A picker or queued preview can outlive a change
+  // of user, withdrawal, pause, or a change to the limits used to prepare it.
+  async confirmAttachments(previous: Status, dataset: DatasetId, signal: AbortSignal) {
+    if (!canAttach(previous, dataset)) throw new AttachmentsUnavailable();
+    try {
+      const now = await this.status(AbortSignal.any([signal, AbortSignal.timeout(8000)]));
+      signal.throwIfAborted();
+      if (!canAttach(now, dataset) || now.userScope !== previous.userScope ||
+          JSON.stringify(bounds(now.limits.attachments!)) !== JSON.stringify(bounds(previous.limits.attachments!)))
+        throw new AttachmentsUnavailable();
+    } catch {
+      signal.throwIfAborted();
+      throw new AttachmentsUnavailable();
+    }
+  }
+
   async extract(input: Prepared, purpose: Purpose, ctx: CalcContext, dataset: DatasetId, status: Status, signal: AbortSignal) {
-    check(status);
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) || dataset !== 'demo' ||
-        status.consent.given !== status.consent.required || !status.features.attachments || !status.limits.attachments)
-      throw Error('Only sample documents in the local demo are supported.');
+    await this.confirmAttachments(status, dataset, signal);
     const requestId = crypto.randomUUID();
     const context = { mode: ctx.settings.mode, currency: ctx.settings.currency, today: ctx.today,
       salesEnabled: salesEnabled(ctx.settings), dataset };
@@ -118,6 +147,8 @@ export class Gateway {
       const response = await this.send('attachments/extract', 'POST', signal, body, status.consent.required);
       result = await response.json();
     } catch (e) {
+      if (e instanceof Error && ['not_configured','consent_required','paused','real_records_not_allowed'].includes(e.message))
+        throw new AttachmentsUnavailable();
       if (e instanceof Error && ['document_allowance_used','daily_allowance_used','monthly_allowance_used'].includes(e.message))
         throw Error('Allowance used. Try again after the reset.');
       signal.throwIfAborted();

@@ -5,7 +5,8 @@ import { availableSeconds, type VoiceState } from '../../ownerVoice/live';
 import { VoiceScreen } from './VoiceScreen';
 import { QuoteReview, type Review } from './QuoteReview';
 import { makeQuote, type Quote, type Pair } from '../../ai/assistant/quote';
-import { hasContinuity, Gateway, type Status } from '../../ai/assistant/gateway';
+import { ATTACHMENT_CONSENT } from '../../ai/assistant/consent';
+import { canAttach, hasContinuity, Gateway, type Status } from '../../ai/assistant/gateway';
 import { assumedZero, stale, stockWarnings, type Card } from '../../ai/assistant/drafts';
 import { store, useAppState } from '../../data/store';
 import { appendText, chatScope, sameScope, threads, HISTORY_KEY, GENERATION_KEY, type Thread } from '../../ai/assistant/history';
@@ -42,6 +43,7 @@ export type AssistantControls = {
 function Consent({ status, busy, agree, withdraw, close }: {
   status: Status; busy: boolean; agree: () => void; withdraw: () => void; close: () => void;
 }) {
+  const coversAttachments = status.consent.required === ATTACHMENT_CONSENT;
   const given = status.consent.given === status.consent.required;
   const remaining = (b: Status['allowance']['day']) => {
     const cents = Math.floor(Math.max(0, b.limitMicros - b.usedMicros) / 10000);
@@ -51,10 +53,11 @@ function Consent({ status, busy, agree, withdraw, close }: {
   return <Dialog open title="Use AI for this demo?" onClose={close} size="sm" confirmDiscard={false}>
     <div className="space-y-4 text-sm">
       <p>When you choose AI, StockPilot sends your AI messages, earlier AI turns in this chat and relevant demo results to OpenAI through StockPilot. Leave personal details out.</p>
-      {status.features.continuity && <p>With your permission, recent typed messages can go into a voice call, and completed voice captions can go with your next typed question. You can also continue a saved demo chat. We show the excerpt and unsaved draft labels and IDs before sharing. Included context can be sent again with later messages in the same chat. You can decline.</p>}
+      {coversAttachments && <p>When you confirm a sample, StockPilot sends your photos and documents to OpenAI as preview images, along with your demo settings. Use made-up examples only. CSV imports stay on this device.</p>}
+      {(status.features.continuity || coversAttachments) && <p>With your permission, recent typed messages can go into a voice call, and completed voice captions can go with your next typed question. You can also continue a saved demo chat. We show the excerpt and unsaved draft labels and IDs before sharing. Included context can be sent again with later messages in the same chat. You can decline.</p>}
       <p>OpenAI may keep what you share for up to 30 days to check for misuse. A longer period may be required by law.</p>
       <p>Completed AI text chats are saved in this browser. Anyone using this browser profile can read them. Delete them in Chat history.</p>
-      {status.features.voice && <p>Starting a voice call shares audio and demo results with OpenAI. Silent time also uses your allowance. StockPilot keeps captions in memory only.</p>}
+      {(status.features.voice || coversAttachments) && <p>Starting a voice call shares audio and demo results with OpenAI. Silent time also uses your allowance. StockPilot keeps captions in memory only.</p>}
       <p>AI may make mistakes. Check every card in the review form before saving. AI use counts against your allowance. You can keep using local answers.</p>
       <div className="space-y-1 rounded-xl bg-surface-2 p-3">
         <strong>AI allowance left</strong>
@@ -218,7 +221,10 @@ export function Assistant({ children }: { children: (controls: AssistantControls
       setStatus(s);
       setNotice('');
     }).catch(() => {
-      if (controller.current === op) setNotice(unavailable);
+      if (controller.current === op) {
+        setStatus(undefined);
+        setNotice(unavailable);
+      }
     }).finally(() => {
       clearTimeout(timer);
       if (controller.current === op) setChecking(false);
@@ -379,9 +385,13 @@ export function Assistant({ children }: { children: (controls: AssistantControls
     ['Check the draft totals', 'Which costs are missing?'] : salesEnabled(store.getState().settings) ?
     ['Compare with last month', 'Which items earned the most?', 'What should I restock?'] :
     ['What is my collection worth?', 'Show my top items by value'];
-  const attachments = active && status?.features.attachments && status.limits.attachments &&
-    ['localhost','127.0.0.1','[::1]'].includes(location.hostname) ?
+  const attachments = active && status && canAttach(status, store.getState().dataset) ?
     (close: () => void) => <Attachments status={status} gateway={gateway} close={close}
+      unavailable={() => {
+        close();
+        setStatus(s => s && { ...s, features: { ...s.features, attachments: false } });
+        setNotice('AI uploads unavailable. Reopen Ask to check again.');
+      }}
       spent={allowance => setStatus(s => s && { ...s, allowance })} /> : undefined;
   return children({ header, active, attachments, suggestions, reply: (turn, last, prepare) =>
     <Reply turn={turn} last={last} prepare={prepare} />, voice: canCall ? () => offer() : undefined, cards, hasCards: !!assistant.cards.length, pending, send: offer,

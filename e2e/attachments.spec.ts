@@ -60,6 +60,117 @@ async function send(p: Page) {
 }
 const confirm = (p: Page) => p.getByRole('checkbox', { name: /I checked/ }).check();
 
+async function localOnly(p: Page, gateway: LocalGateway) {
+  await add(p);
+  await expect(btn(p, 'Import inventory CSV')).toBeVisible();
+  for (const label of ['Take photo', 'Choose photo', 'Add file', 'Read sample'])
+    await expect(btn(p, label)).toHaveCount(0);
+  await expect(p.locator('[data-testid="camera"],[data-testid="photos"],[data-testid="files"]')).toHaveCount(0);
+  expect(gateway.requests).not.toContain('POST /api/ai/attachments/extract');
+  expect(gateway.sent).toHaveLength(0);
+}
+
+test.describe('attachments switched off', () => {
+  test.use({ attachmentsEnabled: false });
+
+  test('the regular demo chat has only local import and item photos', async ({page, gateway}) => {
+    await setup(page, gateway);
+    await localOnly(page, gateway);
+  });
+});
+
+test.describe('owner hostname', () => {
+  const owner = 'https://owner.example.invalid';
+  test.use({ baseURL: owner });
+
+  test('a non-loopback hostname can review a PDF using only the local gateway', async ({page, gateway}) => {
+    // Keep the browser origin distinct from localhost. Fulfil every resource on loopback.
+    gateway.deps.config.origin = owner;
+    await page.route(owner + '/**', async route => {
+      const { pathname, search } = new URL(route.request().url());
+      const response = await route.fetch({url: gateway.origin + pathname + search, maxRedirects: 0});
+      await route.fulfill({response});
+    });
+    const { calls } = await setup(page, gateway);
+    expect(new URL(page.url()).origin).toBe(owner);
+    await add(page);
+    await pick(page, invoice);
+    await send(page);
+    await expect(page.getByLabel('Item name').first()).toHaveValue('Blue bowl');
+    expect(calls[0].pages).toHaveLength(2);
+  });
+});
+
+test('missing attachment flag leaves chat usable without any AI uploads', async ({page, gateway}) => {
+  await page.route('**/api/ai/status', async route => {
+    const res = await route.fetch();
+    const json = await res.json();
+    delete json.features.attachments;
+    await route.fulfill({ response: res, json });
+  });
+  await setup(page, gateway);
+  await localOnly(page, gateway);
+});
+
+test('failed status hides every AI upload entry point', async ({page, gateway}) => {
+  await page.route('**/api/ai/status', route => route.fulfill({ status: 503 }));
+  await onboard(page, 'Reseller', true);
+  await nav(page, 'Ask StockPilot');
+  await expect(btn(page, 'Retry AI')).toBeVisible();
+  await localOnly(page, gateway);
+});
+
+test('enabling documents requires fresh agreement even after continuity consent', async ({page, gateway}) => {
+  const v2 = '2027-01-v2';
+  gateway.deps.config.consentVersion = v2;
+  expect((await gateway.request('POST', 'consent', {body:{version:v2}})).status).toBe(200);
+  gateway.deps.config.consentVersion = '2027-01-v3';
+  gateway.deps.config.continuity = true;
+  await onboard(page, 'Reseller', true);
+  await nav(page, 'Ask StockPilot');
+  const toggle = page.getByRole('switch', {name:'AI'});
+  await toggle.click();
+  await expect(page.getByText(/sends your photos and documents to OpenAI/)).toBeVisible();
+  await expect(page.getByText(/up to 30 days/)).toBeVisible();
+  await btn(page,'Keep local answers').click();
+  await localOnly(page, gateway);
+  await page.keyboard.press('Escape');
+  await toggle.click();
+  await btn(page,'Agree and use AI').click();
+  await expect(toggle).toBeChecked();
+  await add(page);
+  await pick(page, rotated, true);
+  await expect(page.getByRole('checkbox', {name:/Send these previews to OpenAI/})).not.toBeChecked();
+  await expect(btn(page,'Read sample')).toBeDisabled();
+  expect(gateway.requests).not.toContain('POST /api/ai/attachments/extract');
+});
+
+test('leaving demo removes the uploader even when the server allows attachments', async ({page,gateway}) => {
+  await setup(page,gateway);
+  await btn(page, 'Exit demo').click();
+  await expect(page.getByRole('switch',{name:'AI'})).toHaveCount(0);
+  await localOnly(page, gateway);
+});
+
+for (const change of ['off before opening', 'off at preview', 'status failure', 'withdrawn', 'different user']) {
+  test('stale chat refuses new uploads without posting bytes · ' + change, async ({page,gateway}) => {
+    await setup(page, gateway);
+    if (change === 'off before opening') gateway.deps.config.attachments.ready = false;
+    await add(page);
+    if (change !== 'off before opening') {
+      await pick(page, rotated, true);
+      await expect(btn(page,'Read sample')).toBeVisible();
+      if (change === 'status failure') await page.route('**/api/ai/status', route => route.abort());
+      else if (change === 'withdrawn') expect((await gateway.request('DELETE', 'consent')).status).toBe(200);
+      else if (change === 'different user') await gateway.signInAs('owner@example.com');
+      else gateway.deps.config.attachments.ready = false;
+      await send(page);
+    }
+    await expect(page.getByText(/AI uploads unavailable/)).toBeVisible();
+    await localOnly(page, gateway);
+  });
+}
+
 test('PDF worker and reader are isolated to the Ask test build', async () => {
   for (const dir of ['dist', 'dist-beta-test', 'dist-ask-test']) {
     const assets = readdirSync(dir + '/assets');

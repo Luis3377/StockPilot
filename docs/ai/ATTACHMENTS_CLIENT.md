@@ -1,8 +1,7 @@
 # Ask attachment client · review notes
 
-Branch `codex/ai-full` combines the frozen owner candidate `80cd568`, gateway
-`8563bfe`, price-paid engine `ead75cc` and attachment client `ad3278e`.
-No service is deployed. The Playwright fixture in `e2e/localGateway.ts` serves
+Branch `codex/ai-attachments-owner` starts at `4c2de7e`. It changes no
+deployment settings. The Playwright fixture in `e2e/localGateway.ts` serves
 the real Ask build and sends extraction and chat requests through the Worker
 handler on loopback. It supplies a test identity, temporary ledger and local
 fake OpenAI upstream. Only the attachment suite sets AI_ATTACHMENTS_ENABLED.
@@ -21,8 +20,9 @@ bash scripts/beta-ai-guard-check/run.sh
 ```
 
 Use Playwright UI mode to inspect the screens. On the isolated Ask build
-the new picker needs loopback, demo mode, an enabled AI switch, valid consent,
-the attachments flag and limits. The public and private beta builds omit the
+the picker needs demo mode, an enabled AI switch, fresh agreement to
+`2027-01-v3`, and a successful status with `features.attachments === true`,
+a user scope and valid image limits. The hostname no longer grants access. The public and private beta builds omit the
 picker and PDF reader. Practice lessons keep their existing Ask lock.
 CSV continues through StockPilot's local importer. Column names stay local too.
 
@@ -79,11 +79,17 @@ CSV continues through StockPilot's local importer. Column names stay local too.
   six-round limit and 1,500 output-token ceiling. The fake upstream reports
   full output usage on each tool response. A token cutoff retains completed
   drafts, discards partial text and asks for shorter lists.
-- **Disclosure** requires a new agreed consent version and explicit authorization
-  before real AI, real files, tester access or deployment. The mock screen
-  identifies the local test and discloses the possible 30-day misuse review.
-  The real gateway must independently enforce sign-in, consent, demo-only
-  status, content validation, timeouts, rate and spend caps.
+- **Disclosure** covers sending photo and document previews to OpenAI,
+  possible 30-day retention and optional chat and voice context. The Worker
+  requires both `AI_ATTACHMENTS_ENABLED=true` and `CONSENT_VERSION=2027-01-v3`
+  for extraction, in addition to normal gateway checks. Earlier agreements do
+  not carry forward. The browser rechecks uncached status on opening the picker
+  and before each upload, including queued files. Failure, withdrawal, a changed
+  account or changed image limits closes the picker. A flag change alone leaves
+  v3 chat usable. The Worker independently checks consent and restricts extraction
+  to demo data even if other endpoints allow real records.
+- The owner-only stage still requires separate authorization before any upload
+  of the build, paid test or change to access. Keep using made-up samples.
 
 ## Dependencies and fixtures
 
